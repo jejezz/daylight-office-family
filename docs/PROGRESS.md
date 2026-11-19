@@ -41,3 +41,5 @@
 - 2026-11-19 Print verified for docx incl. unsaved edits and cancel (EXPERIMENTS 31). Untested: xlsx/pptx print, page range, duplex/copies, system dialog link.
 - 2026-11-19 committed f6bc5d6 (print). Spell check implemented with real dictionaries (hunspell wasm in worker thread, user dictionary), fixed 'clear' bug of the stub; headless tests all pass (tools/spell-check.js); window test pending. EXPERIMENTS 32.
 - 2026-11-19 spell check confirmed working by the user in the window (EXPERIMENTS 32). Uncommitted.
+- 2026-11-19 committed 3b1c482 (spell check). Font list sprites: getFontsSprite/isSupportBinaryFontsSprite/GetFontThumbnailHeight + ascdesktop sprite serving; headless-checked (370 rows = 370 fonts); window test pending. EXPERIMENTS 33.
+- 2026-11-19 font list previews confirmed working in the window (EXPERIMENTS 33). Uncommitted.

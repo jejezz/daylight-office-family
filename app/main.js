@@ -326,7 +326,10 @@ app.whenReady().then(async () => {
   protocol.handle('ascdesktop', (req) => {
     const prefix = 'ascdesktop://fonts/';
     if (!req.url.startsWith(prefix)) { mainLog('ascdesktop 404 ' + req.url); return new Response('no', { status: 404 }); }
-    const p = decodeURIComponent(req.url.slice(prefix.length).split('?')[0]);
+    let p = decodeURIComponent(req.url.slice(prefix.length).split('?')[0]);
+    // font-list sprites: ascdesktop://fonts/fonts_thumbnail[_ea][@2x].png(.bin) -> file in the fonts cache folder
+    // (the native app keeps them next to AllFonts.js; they are generated together with it)
+    if (/^fonts_thumbnail[A-Za-z0-9_@.]*\.png(\.bin)?$/.test(p)) p = path.join(FONTS, p);
     if (!fontPathAllowed(p) || !fs.existsSync(p)) {
       mainLog('ascdesktop font refused/missing ' + p);
       return new Response('not found', { status: 404 });

@@ -158,6 +158,20 @@ const impl = {
     } catch (e) { log('LoadFontBase64 FAILED ' + id + ' ' + e.message); window[id] = '0;'; }
   },
   // ---- constants / feature switches ----
+  // Font list preview sprites (ComboBoxFonts.js). Desktop.call('getFontsSprite', '@1.25x') -> URL of the sprite; the
+  // editor loads url + '.bin' (alpha mask, rle) when isSupportBinaryFontsSprite is true. East-Asian UI languages use the
+  // *_ea sprite (native: lang=zh/ja/ko in the frame URL). Served by main (ascdesktop://fonts/fonts_thumbnail*.png).
+  getFontsSprite(suffix) {
+    let p = typeof suffix === 'string' ? suffix : (suffix === true ? '@2x' : '');
+    if (p.indexOf('_ea') < 0) {
+      let lang = '';
+      try { const m = /[?&]lang=([^&]*)/.exec(location.search) || /[?&]lang=([^&]*)/.exec(window.parent.location.search); lang = m ? m[1] : ''; } catch (e) { /* ignore */ }
+      if (/^(zh|ja|ko)([-_]|$)/i.test(lang)) p = '_ea' + p;
+    }
+    return 'ascdesktop://fonts/fonts_thumbnail' + p + '.png';
+  },
+  isSupportBinaryFontsSprite: true,
+  GetFontThumbnailHeight() { return 28; },
   GetSupportedScaleValues() { return [1, 1.25, 1.5, 1.75, 2]; },
   getEngineVersion() { return parseInt(process.versions.chrome, 10); },
   CheckNeedWheel() { return true; },
