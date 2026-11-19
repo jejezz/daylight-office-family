@@ -1,0 +1,124 @@
+# EXPERIMENTS (2026-11-19) - prerequisites from BRIDGE-INVENTORY section 6
+
+No app window was started. DesktopEditors.exe was not run. Only x2t.exe was run as a child process.
+
+## 1. Font cache (read-only search, copy)
+
+Found three user-data font caches written earlier by the old app (all with the same file set):
+- `%LOCALAPPDATA%\ONLYOFFICE\DesktopEditors\data\fonts\` (stock app, 2026-11-17)  <- copied
+- `%LOCALAPPDATA%\Daylight\DesktopEditors\data\fonts\` (generation 1 app, 2026-11-19)
+- `%LOCALAPPDATA%\DAYLIGHTOF\DesktopEditors\data\fonts\` (older gen 1 name, 2026-11-17)
+Nothing under `daylight-office-family\build` (no AllFonts.js there).
+
+Copied all 25 files of the ONLYOFFICE one to `build\fonts-cache\` (untracked):
+- `AllFonts.js` (184 KB, UTF-8 with BOM). Format: `window["__all_fonts_js_version__"] = 2;` then `window["__fonts_files"] = [ "<absolute font path>", ... ]` plus the font-info arrays. **Paths are absolute and machine specific** (e.g. `C:/Users/<user>/AppData/Local/Microsoft/FontCache/4/CloudFonts/Aptos Display/...ttf`), so the cache is valid only on this PC and must be regenerated per PC. Korean fonts are present (7 matches for Malgun/Batang/Gulim).
+- `AllFonts.js.1`, `AllFonts.js.2`: variants. The native side serves `.1` to editors older than major version 6 (see cefview.cpp:5352-5360 and 5645). Not needed for us.
+- `font_selection.bin` (119 KB): used by x2t via `<m_sFontDir>`. The native waits for this file before calling x2t.
+- `fonts_thumbnail*.png` and `*.png.bin` (normal and `_ea` East-Asian variants, scales 1x, 1.25x, 1.5x, 1.75x, 2x): font-list preview sprites (`getFontsSprite`, `GetFontThumbnailHeight`).
+- `fonts.log`: list of scanned font files (header `ONLYOFFICE_FONTS_VERSION_15`).
+
+Standalone allfontsgen: **not found**. Searched `daylight-office-family` (whole tree, names `allfontsgen*`, `docbuilder.exe`): no match; the install root and `converter\` have no such exe. Generation is done inside `ascdocumentscore.dll` (core `CApplicationFontsWorker`). Still unknown: whether any binary in the install (`x2t.exe`, `doctrenderer.dll`) can generate AllFonts.js by itself (DoctRenderer.config has an `<allfonts>` entry, meaning doctrenderer reads it, not writes it). Next idea: build `allfontsgen` from the core repo, or write our own generator that emits the same format.
+
+## 2. x2t by hand: docx -> Editor.bin  (SUCCESS)
+
+Script: `tools\x2t-docx-to-bin.ps1` (ASCII, Windows PowerShell 5.1). It references `..\daylight-office-family\external\upstream-10.0.0.169\converter\x2t.exe` (nothing copied), fonts from `build\fonts-cache`, themes from `...\editors\sdkjs\slide\themes`, temp dir `build\x2t-out\tmp`.
+Params XML (written to `build\x2t-out\params.xml`): `m_sFileFrom`, `m_sFileTo`, `m_nFormatTo=8193` (0x2001, CANVAS_WORD), `m_sThemeDir`, `m_bDontSaveAdditional=true`, `m_sFontDir`, `m_sTempDir`.
+Input: `daylight-office-family\tests\data\hello.docx`.
+Result: exit code 0 on the first try; `Editor.bin` = 220,370 bytes, header text `DOCY;v10;0;` (the sdkjs "DOCY" serialized format, `AscCommon.c_oSerFormat.Signature`); a `media\` folder (empty for this file) and `tmp\docx_unpacked\` were created next to it.
+Extra check (manual, not scripted): Editor.bin -> docx with `m_nFormatTo=65` also exit 0, `roundtrip.docx` 25,576 bytes. Content of the round trip was not inspected, so "valid docx" is not verified.
+Not tested: xlsx (0x2002) / pptx (0x2003) / password / `m_bFromChanges` (applying changes) / CSV params.
+
+## 3. How Editor.bin reaches sdkjs (read from sdkjs/common/Local/common.js:184-225)
+
+`DesktopOfflineAppDocumentEndLoad(url, data, len)`:
+- `url` -> `AscCommon.g_oDocumentUrls.documentUrl`; if it does not start with `file:` it is prefixed with `file://`. Images are then resolved as `documentUrl + "/media/" + name` (`getImageUrl`), i.e. the **media folder next to Editor.bin must be reachable via that URL** (file:// or a custom protocol).
+- If `data` starts with `binary_content://`, sdkjs calls `AscDesktopEditor.GetOpenedFile(data)` (sync) and expects an ArrayBuffer; otherwise `getBinaryArray(data, len)` decodes `data` (looks like base64 string / length). Not verified which text encoding `getBinaryArray` expects; read it next.
+- Then `editor.openDocument(file)`, `DesktopAfterOpen`, `asc_onDocumentPassword`.
+
+## Status / first concrete question for step 2
+
+Prerequisites 1 and 2 are met on this PC (fonts cache reuse + x2t child process). A minimal Electron shell can start.
+First question: **which web-apps entry page and which init sequence make the editor call `LocalStartOpen`** (so that our preload can answer with `DesktopOfflineAppDocumentEndLoad`)? Concretely: with `window.AscDesktopEditor` stubbed, does `web-apps/apps/documenteditor/main/index.html` (served from the upstream install `editors\web-apps`) reach `LocalStartOpen` without a server? Then choose `binary_content://` + `GetOpenedFile` (no big base64 string) vs base64 `data`; the first is the likely better one.
+Other unknowns: AllFonts.js is served by request interception (needs a custom protocol or `webRequest` redirect); font paths are PC specific; whether sdkjs needs `window["native"]["GenerateAllFonts"]` fallback.
+
+## 4. Electron prototype (written, NOT yet run) - 2026-11-19
+
+Files: `app/package.json`, `app/main.js`, `app/preload.js`, `tools/run-proto.ps1`. `app/node_modules` and `build/` are git-ignored.
+Electron **39.8.10** (Chromium 142), exact pin. Why not the newest (45.4.1): Electron 40+ `install.js` needs Node >= 22.12 (`require()` of ESM); this PC has Node 20.15 and its installer failed with ERR_REQUIRE_ESM. 39.x installs on Node 20. Upgrading Node would allow a newer Electron later. `electron.exe --version` was run once (prints v39.8.10, no window).
+
+Entry page: **`editors/web-apps/apps/api/documents/index.html`**, not documenteditor/main/index.html. That is the page the desktop app wraps: it builds a `DocsAPI.DocEditor` with `document.url = '_offline_'`, `createUrl: 'desktop://create.new'`, and api.js adds `targetApp='desktop'` when `window.AscDesktopEditor` exists; the real editor then loads in an **iframe** (documenteditor/main/index.html). Query: `lang=ko&title=&filetype=docx&doctype=word&mode=edit`.
+
+main.js: custom privileged protocol `app://upstream/<path>` -> old upstream install tree (read by path, not copied). `.../sdkjs/common/AllFonts.js` -> `build/fonts-cache/AllFonts.js`; `fonts_thumbnail*.png` -> font cache if present. 404s and renderer console messages go to the log. Path escape out of the upstream root is refused.
+Window settings: `contextIsolation:false` (sdkjs reads `window["AscDesktopEditor"]` directly and uses return values synchronously, and a Proxy that logs unknown names cannot cross a contextBridge), `nodeIntegration:false`, `nodeIntegrationInSubFrames:true` (so the preload also runs in the editor iframe), `sandbox:false` (preload needs `fs`). Only our own app:// content is loaded.
+
+preload.js: `window.AscDesktopEditor` = Proxy over a stub object. Every property read, call (with args and return value) and set is appended to `build/bridge-log/bridge-<timestamp>.log` with a short caller line; renderer console output and 404s are written by main. Unknown names return `undefined` (not a fake function) so feature checks keep their meaning.
+Implemented: `LocalStartOpen` (then async `DesktopOfflineAppDocumentEndLoad(file:///.../build/x2t-out, "binary_content://proto-1", 0)`), `GetOpenedFile` (sync, returns ArrayBuffer of Editor.bin copied into a page-realm Uint8Array), `LoadFontBase64` (sets `window[id]="size;base64"` from the font path), `IsLocalFile`=true, `CheckUserId`, `CreateEditorApi`, constants (`GetSupportedScaleValues`, `getEngineVersion`=Chromium major, `CheckNeedWheel`, `is*Support` switches), no-op notifications (`SetDocumentName`, `onDocumentModifiedChanged`, `execCommand`, ...).
+Stubbed/absent: saving, printing, dialogs, clipboard hooks, drag-and-drop, plugins, spell check, recents/start screen, media, signatures, encryption.
+
+Self-checks done (no window): `node --check` on main.js and preload.js passes; both ps1 files parse with no errors and are ASCII.
+Start command: `powershell -NoProfile -ExecutionPolicy Bypass -File tools\run-proto.ps1` (runs x2t, then opens the Electron window). Exit: close the window, Ctrl+C in the shell, or `Stop-Process -Name electron -Force`.
+
+Open unknowns (to be answered by the first run's log):
+- Does api.js -> iframe reach `LocalStartOpen` without further native calls? `web-apps` Desktop.js (`execCommand('editor:config'...)`, `webapps:entry`, `window.native_message_cmd`, `RendererProcessVariable`) may expect native-to-page messages (`on_native_message`) we do not send yet.
+- Does the iframe get its own `window.AscDesktopEditor` (subframe preload) and does `api.js` in the parent also need it (it checks `window.AscDesktopEditor`; present in the parent too).
+- Do wasm / worker / font requests work through the app:// handler (MIME, Range), and do `file://` image URLs (`<documentUrl>/media/...`) load from an app:// page (probably blocked: needs a mapping).
+- Whether AllFonts.js font paths (absolute, `C:/...`) pass; `LoadFontBase64` has no allow-list yet (prototype only).
+- Korean IME, clipboard, drag-and-drop remain untested.
+
+## 5. First run of the prototype (run by the user, launch 1) - 2026-11-19
+
+Result (user screenshot + `build/bridge-log/bridge-2026-11-19T04-43-04-901Z.log`): **the editor UI rendered** (ribbon, Korean UI, dark theme, empty page with placeholder lines, title "hello.docx") and then an error dialog "error while opening the file" appeared. Document text did not show.
+Evidence from the log:
+- Preload ran in both the wrapper page and the editor iframe (nodeIntegrationInSubFrames works). Desktop mode detection works (`webapps:entry`, `webapps:features`, `editor:config`, `editor:onready` execCommand calls came from web-apps Desktop.js).
+- `IsLocalFile()` was called by sdkjs, but **`LocalStartOpen` was never called**. The flow died first: `UpdateSystemPlugins` threw `AscDesktopEditor.GetInstallPlugins is not a function` (sdk-all-min.js:952, log line 27) -> sdkjs "changesError" -> open error dialog. `GetInstallPlugins` must return a JSON string `[{url,pluginsData:[]},{url,pluginsData:[]}]` (see sdkjs/common/Local/common.js:437-475).
+- Other unknown names hit: `GetFontThumbnailHeight` (default 28 is used when absent, harmless), `getFontsSprite` (x5, from Desktop.js:724, guarded), `getViewportSettings` (x2, guarded).
+- Other console messages: ServiceWorker registration fails on app:// (harmless, offline cache only); 404 for `.../resources/help/en/Contents.json` (help pages, ignorable); Electron CSP warning.
+- Calls that worked and were used: GetSupportedScaleValues (x2), CreateEditorApi, isSupportNetworkFunctionality, IsProtectionSupport, IsLocalFile, execCommand (several).
+- The font cache was NOT yet exercised (no LoadFontBase64 call yet; no text rendered).
+Fix applied after the run (not yet re-run): `GetInstallPlugins` stub in app/preload.js. Launch count so far: 1 (by the user; my own launch attempts were denied by the permission check).
+Next expected hurdles after this fix: `LocalStartOpen` -> EndLoad -> font loading (`LoadFontBase64`, AllFonts.js interception) and image URLs under `<documentUrl>/media/`.
+
+## 6. Second run (user, launch 2) - 2026-11-19
+
+Log `bridge-2026-11-19T04-44-47-164Z.log`. Progress: `GetInstallPlugins` worked; **`LocalStartOpen` was called**, our `DesktopOfflineAppDocumentEndLoad(file:///.../build/x2t-out, "binary_content://proto-1")` ran, sdkjs called `CheckUserId` and `GetOpenedFile("binary_content://proto-1")` -> ArrayBuffer 220370 (the binary_content:// path is confirmed to work). Still the same error dialog, new cause:
+1. `LocalFileGetSourcePath` missing (sync, called by `DesktopOfflineUpdateLocalName` right after open; returns the source file path) -> TypeError -> open error.
+2. Fonts: sdkjs does NOT use `LoadFontBase64` in this mode. `sdkjs/common/Local/common.js:131` overrides `CFontFileLoader.LoadFontAsync` to XHR **`ascdesktop://fonts/<absolute font path>`** (also used for wasm modules: `"ascdesktop://fonts/" + wasmBinaryFile.substr(8)`, i.e. it expects a `file:///` page origin; plugin content uses `ascdesktop://plugin_content/`). 15 such requests were blocked by CORS (unregistered scheme).
+3. Also missing/ignored: `isSupportBinaryFontsSprite` (Desktop.js:718, guarded), `getViewportSettings`, `getFontsSprite`.
+Fixes applied after this run (not yet re-run): `LocalFileGetSourcePath` returns the docx path; registered privileged scheme `ascdesktop` with a handler serving `ascdesktop://fonts/<path>` only for paths listed in AllFonts.js or under the upstream/font-cache dirs; switched the page origin from `app://upstream` to **`file://`** (the `substr(8)` wasm logic and `<documentUrl>/media/` image URLs assume file://), with `protocol.handle('file')` redirecting only `sdkjs/common/AllFonts.js` and `fonts_thumbnail*.png` to `build/fonts-cache`. `run-proto.ps1` passes `--docx`.
+Unknown: whether Electron's `protocol.handle('file')` interception works for an iframe/script on file:// origin (to be seen in the next log: "404"/AllFonts errors), and wasm loading via ascdesktop.
+Launch count: 2 (both by the user).
+
+## 7. Third run (user, launch 3) - 2026-11-19
+
+Log `bridge-2026-11-19T04-46-15-034Z.log`, screenshot: editor skeleton only (grey ribbon placeholders, blank page, no error dialog) - the loader never finished.
+Cause: `404 file:///.../editors/sdkjs/common/AllFonts.js` -> requirejs "Script error for allfonts". The file:// handler's regex was `[\/]` (backslash lost while generating the code), so it never matched the Windows path `...\sdkjs\common\AllFonts.js`, and the request went to the (non-existent) install file. The `file://` origin itself works: both frames got the preload, execCommand/`GetSupportedScaleValues` were called, the font allow-list loaded (590 entries). Fix: regex now `[\/]`. Launch count: 3 (user). Not yet re-run.
+
+## 8. Fourth run (user, launch 4) - 2026-11-19
+
+Log `bridge-2026-11-19T04-47-24-034Z.log`. Progress: the AllFonts.js interception works, the editor loaded fully (ribbon with Korean UI, undo/redo enabled), no `ascdesktop://fonts` errors, no CORS errors. Open sequence in the log: `LocalStartOpen` -> EndLoad -> `CheckUserId` -> `GetOpenedFile` (220370) -> `LocalFileGetSourcePath` -> `SetDocumentName("hello.docx")` -> `doc:onready`. The page area still shows placeholder lines and a warning dialog "error while using the document" appeared.
+Errors now:
+1. `native.LocalFileRecents is not a function` (Desktop.js:393, called right after `doc:onready`; web-apps expects a no-arg call, native answers later via a message). Stub added (no-op).
+2. `TypeError: Cannot read properties of undefined (reading 'theme')` in sdk-all-min.js (stack only shows a wrapper at line 1521, real site unknown) - may be a cascade of (1) or may need `window.RendererProcessVariable` (`{theme:{id,type,system}, localthemes, rtl}`) that the native app injects before page load (read in Desktop.js:77 and desktopinit.js:52-74). Not verified.
+3. `button.menu.on is not a function` (HeaderFooterTab.js:101) - probably a cascade of a failed ribbon init after (1)/(2); unverified.
+4. Harmless: 404 `.../resources/help/en/Contents.json`, 404 `.../documenteditor/main/undefined`, permissions-policy messages, `getFontsSprite`/`getViewportSettings`/`isSupportBinaryFontsSprite`/`GetFontThumbnailHeight` reads.
+Also seen: `title:mousemove` execCommand flood (custom title bar drag; harmless, to be ignored or mapped to window drag later).
+Fix applied: LocalFileRecents no-op. Next run decides whether (2) and (3) disappear; if not, add RendererProcessVariable in preload and capture a stack for the 'theme' error (e.g. log `error.stack` in the window error handler). Launch count: 4 (user).
+
+## 9. Fifth run (user, launch 5) - 2026-11-19
+
+Log `bridge-2026-11-19T04-48-37-001Z.log`. **Milestone: the document content rendered in Electron.** The page shows the three lines of hello.docx (English, Korean "hangul display test" line, digits) in Times New Roman with the ribbon font box populated, so x2t Editor.bin -> sdkjs, AllFonts.js interception and `ascdesktop://fonts/` all work, and Korean glyphs render.
+Still failing: sdkjs calls `LocalFileGetOpenChangesCount()` (sync, count of changes restored from a recovery file) right after `onDocumentContentReady`; missing -> TypeError -> warning dialog "error while using the document" (the dialog is a consequence, content is already drawn). Stub added: returns 0. Also added `LocalFileGetSaved` -> true (assumption). `reading 'theme'` TypeError is still present and its real source is still unknown; the window error handler now logs `error.stack` and unhandled rejections so the next log shows it. Launch count: 5 (user).
+
+## 10. Sixth run (user, launch 6) - 2026-11-19
+
+Log `bridge-2026-11-19T04-49-27-285Z.log`. Text still renders; `LocalFileGetOpenChangesCount`/`LocalFileGetSaved` stubs are called many times (cheap, constant). The warning dialog persists, now with a known cause: the new stack logging shows `systemThemeSupported` (Desktop.js:755) reading `nativevars.theme` where `nativevars = window.RendererProcessVariable` is undefined; called from `Themes.js:540` <- `ViewTab._fill_themes` (ViewTab.js:263), an unhandled promise rejection that sdkjs's error hook turns into the dialog. So the earlier mysterious `reading 'theme'` error = missing `RendererProcessVariable`, which the native app injects before page scripts (`{theme:{id,type,system}, localthemes, rtl, os, helpUrl, defaultPrinterName, keyboard}`).
+Fix applied (not yet re-run): preload defines `window.RendererProcessVariable = {theme:{id:'theme-dark',type:'dark',system:'dark'}, localthemes:{}, defaultPrinterName:''}`. Also seen: `SpellCheck` read (missing, sdkjs checks existence; fine for now). Launch count: 6 (user).
+
+## 11. Seventh run (user, launch 7) - 2026-11-19: step 2 goal reached
+
+Log `bridge-2026-11-19T04-50-27-479Z.log` (146 lines). Screenshot: full editor (ribbon with style gallery, rulers, Korean UI, dark theme), hello.docx content rendered (English + Korean + digits), **no error dialog, no JS errors, no unhandled rejections** in the log. So the minimal chain works end to end in Electron 39 (Chromium 142): web-apps + sdkjs from the old install tree over file://, x2t docx -> Editor.bin by child process, `LocalStartOpen` -> `DesktopOfflineAppDocumentEndLoad` -> `GetOpenedFile` (binary_content://), fonts via `ascdesktop://fonts/` + AllFonts.js from the copied cache.
+Bridge surface actually used for open+render (everything else was never touched): `LocalStartOpen`, `GetOpenedFile`, `CheckUserId`, `LocalFileGetSourcePath`, `SetDocumentName`, `onDocumentContentReady`, `LocalFileGetOpenChangesCount`, `LocalFileGetSaved`, `onDocumentModifiedChanged`, `IsLocalFile`, `CreateEditorApi`, `GetInstallPlugins`, `LocalFileRecents`, `GetSupportedScaleValues`, `isSupportNetworkFunctionality`, `IsSignaturesSupport`, `IsProtectionSupport`, `execCommand` (18 calls), plus `window.RendererProcessVariable`. About 17 functions. `LoadFontBase64` is not used in this mode.
+Still unknown-name reads (all harmless so far): `getFontsSprite` x5, `getViewportSettings` x2, `isSupportBinaryFontsSprite`, `GetFontThumbnailHeight`, `SpellCheck` x2 (no spell check). Harmless 404s: help `Contents.json`, `.../main/undefined`.
+Not verified: editing (typing, Korean IME), undo, save, anything beyond display; the edited state of the doc (modified flag callbacks are called with false only); xlsx/pptx entry pages; fonts list thumbnails (font sprite) in the font dropdown; media/image docs.
+Proposed next steps, in order: (1) typing + Korean IME composition + hanja check by the user in this window; (2) save: `LocalFileSaveChanges` collects changes, `LocalFileSave` + x2t `m_bFromChanges` back to docx (needs the change-file format; read fileconverter.h save path); (3) open dialog/`OpenFilenameDialog` and a second window/tab with another docx; (4) xlsx and pptx entry pages (`cell`, `slide` Local/api.js use more sync calls, e.g. `LocalFileGetImageUrl`); (5) images via `LocalFileGetImageUrl` and `<documentUrl>/media/`; (6) font list sprite, spell check, print.
+Launch count total: 7, all by the user (my own launches were blocked by the permission check).

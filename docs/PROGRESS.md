@@ -1,0 +1,22 @@
+# PROGRESS
+
+## 2026-11-19 — 1단계: 브리지 목록 (읽기 전용)
+- `docs/BRIDGE-INVENTORY.md` 작성. 옛 저장소 `external\` 의 기존 복제본(web-apps v10.0.0.166, sdkjs v10.0.0.167, desktop-sdk v10.0.0.156, desktop-apps v10.0.0.169)을 읽기 전용으로 사용했다. 새로 복제하지 않았다(정확한 169 태그 아님 — 문서 0절 참고).
+- 결론: 프로토타입 가능성 높음(조건부). x2t 는 이미 자식 프로세스+XML 방식. 최대 위험은 AllFonts.js/font_selection.bin 생성(core 라이브러리)과 인쇄 스트림→PDF.
+- 클래스별 개수는 대략치(함수 이름 단위, 약 100개 호출 중 A≈70, B≈15, C≈4, D≈8, drop≈45).
+- `.gitignore` 추가(external/ build/ dist/ node_modules/). 커밋 안 함. 앱·빌드 실행 안 함.
+
+## 2026-11-19 - prerequisite experiments (details: docs/EXPERIMENTS.md)
+- Fonts: reused the stock app's user-data cache (25 files) copied to `build\fonts-cache\` (untracked). AllFonts.js holds absolute font paths, PC specific. No standalone allfontsgen exists in the tree.
+- x2t: `tools\x2t-docx-to-bin.ps1` converts hello.docx -> Editor.bin (exit 0, 220,370 bytes, DOCY;v10). Reverse (bin -> docx) also exit 0, not inspected.
+- Next: minimal Electron shell; first question is how/when sdkjs calls LocalStartOpen and whether to hand Editor.bin as binary_content:// or base64.
+
+## 2026-11-19 - step 2: Electron shell prototype written (not run)
+- `app/` (Electron 39.8.10, pinned; 45.x needs Node >= 22.12, PC has 20.15), `tools/run-proto.ps1`. Entry page is `api/documents/index.html` (offline wrapper), editor in an iframe. Bridge stub logs to `build\bridge-log\`. Details and unknowns: docs/EXPERIMENTS.md section 4.
+- Not launched. Start: `powershell -NoProfile -ExecutionPolicy Bypass -File tools\run-proto.ps1`
+- 2026-11-19 first run (by user): editor UI renders in Electron; open fails on missing GetInstallPlugins (before LocalStartOpen). Stub added; needs re-run. See docs/EXPERIMENTS.md section 5.
+- 2026-11-19 second run: open reaches EndLoad/GetOpenedFile (binary_content:// works); blocked by missing LocalFileGetSourcePath and ascdesktop://fonts/ scheme. Fixed both, switched origin to file://; needs re-run (EXPERIMENTS section 6).
+- 2026-11-19 fourth run: fonts/AllFonts interception OK, editor UI fully loads and open sequence completes; remaining errors LocalFileRecents (fixed), a 'theme' TypeError (unknown), HeaderFooterTab menu error. Details EXPERIMENTS section 8.
+- 2026-11-19 fifth run: hello.docx content (incl. Korean) renders in Electron. Remaining: LocalFileGetOpenChangesCount (fixed, stub), a 'theme' TypeError (stack logging added). EXPERIMENTS section 9.
+- 2026-11-19 sixth run: warning dialog traced to missing window.RendererProcessVariable (theme); added. EXPERIMENTS section 10.
+- 2026-11-19 seventh run: clean. hello.docx renders with no errors; open chain uses ~17 bridge functions. Step 2 (minimal prototype) DONE. Next: typing/IME check, save via x2t, open dialog/tabs, xlsx/pptx, images. See EXPERIMENTS section 11.
