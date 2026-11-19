@@ -9,7 +9,12 @@ const { spawnSync } = require('child_process');
 const x2t = require('../app/x2t.js');
 
 const ROOT = x2t.ROOT;
-const OLD = path.join(ROOT, '..', 'daylight-office-family');
+// old repo sits next to this one; from a worktree (.claude/worktrees/<name>) walk up until it is found
+let OLD = path.join(ROOT, '..', 'daylight-office-family');
+for (let d = ROOT, i = 0; i < 6; i++, d = path.dirname(d)) {
+  const c = path.join(path.dirname(d), 'daylight-office-family');
+  if (fs.existsSync(path.join(c, 'tests', 'make-xlsm.py'))) { OLD = c; break; }
+}
 const TREES = [
   ['stock tree (unpatched engine)', x2t.UPSTREAM_DEFAULT],
   ['overlay tree (patched engine)', path.join(OLD, 'build', 'app')],
@@ -44,8 +49,8 @@ function panes(file) {
 
 (async () => {
   const src = path.join(work, 'frozen.xlsx');
-  const r0 = spawnSync('python', ['-I', path.join(OLD, 'tests', 'make-frozen-xlsx.py'), 'make', src], { encoding: 'utf8' });
-  expect('test workbook made', r0.status === 0 && fs.existsSync(src));
+  const r0 = spawnSync('python', ['-I', path.join(OLD, 'tests', 'make-xlsm.py'), 'make', src], { encoding: 'utf8' });
+  expect('test workbook made', r0.status === 0 && fs.existsSync(src), r0.status === 0 ? '' : (r0.stderr || r0.error || '').toString().trim());
   console.log('source:', panes(src).join(' | '));
   const bin = path.join(work, 'Editor.bin');
   const c = await x2t.runX2t({ from: src, to: bin, format: 8194, tempDir: path.join(work, 't0') });
