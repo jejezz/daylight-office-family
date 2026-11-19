@@ -84,3 +84,6 @@
 
 ## 2026-11-19 - interface font list fixed (user feedback)
 - Font box: system families only (Korean names shown in the Korean UI), "서울남산체 (Daylight 기본)" added, default = OS system font. Why the old list failed and what to remember for AllFonts.js: docs/EXPERIMENTS.md section 53. Headless checks ALL PASS; window test pending.
+
+## 2026-11-19 - scripts for a new PC
+- `bootstrap.ps1` (Node/npm check, `npm ci`, old repo + editor tree check, `-PrepareUpstream` runs the old repo's bootstrap, copies the font cache of an installed editor app to `build\fonts-cache`; `-CheckOnly`), `build.ps1` (npm packages, `node --check`, all headless checks; `-Overlay` builds the branded tree via the old repo's build; `-SkipTests`), `run.ps1` (start screen with the overlay tree if present, `-Stock`, `-Docx`, `-Theme`, `-AutoQuit`, `-Upstream`; wraps `tools\run-proto.ps1`). bootstrap `-CheckOnly` and build.ps1 verified on this PC; run.ps1 only parse-checked (no window opened).
