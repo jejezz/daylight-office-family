@@ -110,3 +110,6 @@
 
 ## 2026-11-19 - own font list wired in
 - main.js / x2t.js use `build\fonts-own` (fallback `build\fonts-cache`); run.ps1 generates it per editor tree (about 12 s, `-NoFontGen`), bootstrap.ps1 generates instead of copying. Headless checks pass; window test pending (first `run.ps1` will take ~12 s longer). EXPERIMENTS 57.
+
+## 2026-11-19 - font selection data (found in the window test)
+- Opening a document failed with the own font list: the engine needs `g_fonts_selection_bin` (CFontSelectList.Init). Step B done: `app/fonts-gen.js` writes it (+ `font_selection.bin`), fields identical to the stock records on 481 faces; run.ps1 regenerates build\fonts-own once. Window re-test pending. EXPERIMENTS 58.

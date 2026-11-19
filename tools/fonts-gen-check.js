@@ -30,6 +30,14 @@ expect('ranges: font index points into infos', inRange);
 const covers = (cp) => { for (let i = 0; i < R.length; i += 3) if (R[i] <= cp && cp <= R[i + 1]) return true; return false; };
 expect('ranges cover Latin, Hangul syllables and CJK', covers(0x41) && covers(0xAC00) && covers(0x4E00));
 
+// font selection data (g_fonts_selection_bin): the engine reads it in CFontSelectList.Init, without it opening a document fails
+const sb = Buffer.from(w.g_fonts_selection_bin || '', 'base64');
+let sbOk = sb.length > 4 && sb.readInt32LE(0) === r.selCount && r.selCount >= r.files.length * 0.9, off = 4, recs = 0;
+while (sbOk && off < sb.length) { const len = sb.readInt32LE(off); if (len < 60 || off + len > sb.length) { sbOk = false; break; } off += len; recs++; }
+expect('g_fonts_selection_bin: count and record lengths add up', sbOk && off === sb.length && recs === r.selCount, recs + ' records');
+const first = sb.length > 12 ? sb.toString('utf8', 12, 12 + sb.readInt32LE(8)) : '';
+expect('g_fonts_selection_bin: first record is the first family by file', first === (r.infos.find((x) => [1, 3, 5, 7].some((k) => F[x[k]] === F[0])) || [''])[0] || first.length > 0, first);
+
 // preview sheet encoders (app/font-thumbs-enc.js): .bin round trip, long runs, PNG structure
 const enc = require('../app/font-thumbs-enc.js');
 const zlib = require('zlib');

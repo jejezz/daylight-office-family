@@ -103,6 +103,30 @@ function coverage(fd, t) {
   return r;
 }
 
+// fields of one font-selection record (g_fonts_selection_bin, read by CFontSelectList in sdkjs): OS/2 values scaled to 1000 units / em
+function selection(fd, t, base, nm, family) {
+  const o2 = t['OS/2'] ? readAt(fd, t['OS/2'].off, Math.min(t['OS/2'].len, 100)) : Buffer.alloc(0);
+  const upm = t.head ? readAt(fd, t.head.off + 18, 2).readUInt16BE(0) || 1000 : 1000;
+  const sc = (v) => Math.trunc((v * 1000) / upm);
+  const u16 = (i) => (o2.length >= i + 2 ? o2.readUInt16BE(i) : 0);
+  const i16 = (i) => (o2.length >= i + 2 ? o2.readInt16BE(i) : 0);
+  const u32 = (i) => (o2.length >= i + 4 ? o2.readUInt32BE(i) : 0);
+  const ver = u16(0);
+  const sig = readAt(fd, base, 4).toString('latin1');
+  const others = [];
+  for (const r of (nm[1] || [])) if (r.platform === 3 && r.text && r.text !== family && !others.includes(r.text)) others.push(r.text);
+  return {
+    names: others,
+    fixed: t.post ? readAt(fd, t.post.off + 12, 4).readUInt32BE(0) !== 0 : false,
+    panose: [...o2.subarray(32, 42), ...Array(10).fill(0)].slice(0, 10),
+    ur: [u32(42), u32(46), u32(50), u32(54)],
+    cp: ver >= 1 ? [u32(78), u32(82)] : [0, 0],
+    weight: u16(4), width: u16(6), famClass: i16(30), fmt: sig === 'OTTO' ? 2 : 1,
+    avg: sc(i16(2)), asc: sc(i16(68)), desc: sc(i16(70)), gap: sc(i16(72)),
+    xh: ver >= 2 ? sc(i16(86)) : 0, cap: ver >= 2 ? sc(i16(88)) : 0, type: u16(8),
+  };
+}
+
 // one face of a file -> {family, italic, bold, cover} or null
 function readFace(fd, base) {
   const t = tables(fd, base);
@@ -121,7 +145,7 @@ function readFace(fd, base) {
   // localized family names (win platform): used for the East-Asian preview sheet
   const loc = (ids) => { const l = (nm[1] || []).concat(nm[16] || []).find((r) => r.platform === 3 && ids.includes(r.lang) && r.text); return l ? l.text : ''; };
   const local = { ko: loc([0x412]), ja: loc([0x411]), zh: loc([0x804, 0x404, 0xC04, 0x1004, 0x1404]) };
-  return { family, bold, italic, local, cover: coverage(fd, t) };
+  return { family, bold, italic, local, cover: coverage(fd, t), sel: selection(fd, t, base, nm, family) };
 }
 
 function readFile(file) {
@@ -190,6 +214,25 @@ function buildRanges(infos, covers) {
   return out;
 }
 
+// font_selection.bin: count, then one record per face (little endian; layout of CFontSelect.fromStream, version 2)
+function selectionBin(recs) {
+  const i32 = (v) => { const b = Buffer.alloc(4); b.writeInt32LE(v); return b; };
+  const u32 = (v) => { const b = Buffer.alloc(4); b.writeUInt32LE(v >>> 0); return b; };
+  const u16 = (v) => { const b = Buffer.alloc(2); b.writeUInt16LE(v & 0xFFFF); return b; };
+  const str = (t) => { const b = Buffer.from(t, 'utf8'); return Buffer.concat([i32(b.length), b]); };
+  const parts = [i32(recs.length)];
+  for (const r of recs) {
+    const body = Buffer.concat([
+      str(r.family), i32(r.names.length), ...r.names.map(str), str(r.file.split('/').join('\\')),
+      i32(r.index), i32(r.italic ? 1 : 0), i32(r.bold ? 1 : 0), i32(r.fixed ? 1 : 0), i32(10), Buffer.from(r.panose),
+      ...r.ur.map(u32), ...r.cp.map(u32), u16(r.weight), u16(r.width), u16(r.famClass), u16(r.fmt),
+      u16(r.avg), u16(r.asc), u16(r.desc), u16(r.gap), u16(r.xh), u16(r.cap), u16(r.type),
+    ]);
+    parts.push(i32(body.length + 4), body); // the record length counts its own 4 bytes
+  }
+  return Buffer.concat(parts);
+}
+
 // opts: {dirs: [{dir, recursive}], files: [path], onlyFiles: bool}; returns {js, stats}
 function generate(opts) {
   opts = opts || {};
@@ -201,10 +244,12 @@ function generate(opts) {
   files.sort();
   const fam = new Map(); // family -> {slots: [fileIdx, face]x4, cover}
   const bad = [];
+  const selRecs = [];
   files.forEach((f, fi) => {
     let faces;
     try { faces = readFile(f); } catch (e) { bad.push(f + ': ' + e.message); return; }
     faces.forEach((face, idx) => {
+      if (face) selRecs.push(Object.assign({ file: f, index: idx, family: face.family, bold: face.bold, italic: face.italic }, face.sel));
       if (!face) return;
       let e = fam.get(face.family);
       if (!e) { e = { slots: [-1, -1, -1, -1, -1, -1, -1, -1], cover: [], local: face.local }; fam.set(face.family, e); }
@@ -225,7 +270,9 @@ function generate(opts) {
   js += 'window["__fonts_infos"] = [\n' + infos.map((x) => '[' + x.map((v) => (typeof v === 'string' ? q(v) : v)).join(',') + ']').join(',\n') + '\n];\n\n';
   js += 'window["__fonts_ranges"] = [\n' + ranges.join(',') + '\n];\n';
   const local = names.map((n) => fam.get(n).local);
-  return { js, files, infos, ranges, bad, local };
+  const selBin = selectionBin(selRecs);
+  js += '\nwindow["g_fonts_selection_bin"] = "' + selBin.toString('base64') + '";\n';
+  return { js, files, infos, ranges, bad, local, selBin, selCount: selRecs.length };
 }
 
 // scan, write AllFonts.js into outDir (and fonts.log like the native tool); extra = [{dir, recursive}] or files
@@ -237,6 +284,7 @@ function writeAllFonts(outDir, opts) {
   fs.renameSync(tmp, path.join(outDir, 'AllFonts.js'));
   const loc = {};
   r.infos.forEach((x, i) => { if (r.local[i].ko || r.local[i].ja || r.local[i].zh) loc[x[0]] = r.local[i]; });
+  fs.writeFileSync(path.join(outDir, 'font_selection.bin'), r.selBin);
   fs.writeFileSync(path.join(outDir, 'fonts-local.json'), JSON.stringify(loc)); // localized names for the East-Asian preview sheet
   fs.writeFileSync(path.join(outDir, 'fonts.log'), 'DAYLIGHT_FONTS_GEN_1\n' + r.files.join('\n') + '\n');
   return r;

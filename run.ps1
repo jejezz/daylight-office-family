@@ -36,7 +36,7 @@ Write-Host ('editor tree: ' + $Upstream)
 # ---- fonts: own AllFonts.js + preview sheets for THIS PC and this editor tree (about 12 s; only when missing or the tree changed) ----
 $own = Join-Path $root 'build\fonts-own'
 $srcFile = Join-Path $own 'fonts-source.txt'
-$need = (-not (Test-Path (Join-Path $own 'AllFonts.js'))) -or (-not (Test-Path (Join-Path $own 'fonts_thumbnail.png.bin'))) -or (-not (Test-Path $srcFile)) -or ((Get-Content $srcFile -Raw).Trim() -ne $Upstream)
+$need = (-not (Test-Path (Join-Path $own 'AllFonts.js'))) -or (-not (Test-Path (Join-Path $own 'fonts_thumbnail.png.bin'))) -or (-not (Test-Path (Join-Path $own 'font_selection.bin'))) -or (-not (Test-Path $srcFile)) -or ((Get-Content $srcFile -Raw).Trim() -ne $Upstream)
 if ($need -and -not $NoFontGen) {
   Write-Host 'fonts: generating build\fonts-own ...'
   & node (Join-Path $root 'tools\gen-allfonts.js') --out $own --upstream $Upstream --thumbs
