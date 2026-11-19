@@ -9,12 +9,9 @@ const { spawnSync } = require('child_process');
 const x2t = require('../app/x2t.js');
 
 const ROOT = x2t.ROOT;
-// old repo sits next to this one; from a worktree (.claude/worktrees/<name>) walk up until it is found
-let OLD = path.join(ROOT, '..', 'daylight-office-family');
-for (let d = ROOT, i = 0; i < 6; i++, d = path.dirname(d)) {
-  const c = path.join(path.dirname(d), 'daylight-office-family');
-  if (fs.existsSync(path.join(c, 'tests', 'make-xlsm.py'))) { OLD = c; break; }
-}
+// the overlay tree (patched engine) only exists when the old repo built it; sits next to this one
+const OLD = path.join(ROOT, '..', 'daylight-office-family');
+const PY = process.platform === 'win32' ? 'python' : 'python3';
 const TREES = [
   ['stock tree (unpatched engine)', x2t.UPSTREAM_DEFAULT],
   ['overlay tree (patched engine)', path.join(OLD, 'build', 'app')],
@@ -49,7 +46,7 @@ function panes(file) {
 
 (async () => {
   const src = path.join(work, 'frozen.xlsx');
-  const r0 = spawnSync('python', ['-I', path.join(OLD, 'tests', 'make-xlsm.py'), 'make', src], { encoding: 'utf8' });
+  const r0 = spawnSync(PY, ['-I', path.join(ROOT, 'tests', 'make-frozen-xlsx.py'), 'make', src], { encoding: 'utf8' });
   expect('test workbook made', r0.status === 0 && fs.existsSync(src), r0.status === 0 ? '' : (r0.stderr || r0.error || '').toString().trim());
   console.log('source:', panes(src).join(' | '));
   const bin = path.join(work, 'Editor.bin');

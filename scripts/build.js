@@ -29,15 +29,17 @@ for (const f of fs.readdirSync(__dirname).filter((n) => n.endsWith('.js'))) {
 if (bad) fail(bad + ' file(s) with syntax errors');
 C.say('ok');
 
-const tree = C.stockTree(old);
+const tree = C.findStockTree(old);
 if (!a.flags.has('skip-tests')) {
   C.step('3. headless checks (no window)');
   const needTree = new Set(['spell-check.js', 'frozen-check.js']); // these load x2t / the spell engine of an editor tree
+  const py = C.capture(C.WIN ? 'python' : 'python3', ['--version']).code === 0; // frozen-check makes its test workbook with Python
   const checks = ['start-check.js', 'start-page-check.js', 'about-check.js', 'spell-check.js', 'frozen-check.js', 'fonts-gen-check.js'];
   const failed = [];
   for (const c of checks) {
     process.stdout.write('  ' + c);
     if (needTree.has(c) && !C.hasTree(tree) && !C.hasTree(C.overlayTree(old))) { console.log('  SKIPPED (no editor tree; run npm run bootstrap -- --prepare-upstream)'); continue; }
+    if (c === 'frozen-check.js' && !py) { console.log('  SKIPPED (Python not found; only this check needs it)'); continue; }
     const r = C.capture(process.execPath, [path.join(C.ROOT, 'tools', c)], { maxBuffer: 64 << 20 });
     const lines = r.out.split(/\r?\n/).filter(Boolean);
     if (r.code === 0 && /ALL PASS/.test(lines[lines.length - 1] || '')) console.log('  ALL PASS');

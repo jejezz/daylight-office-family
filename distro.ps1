@@ -48,17 +48,19 @@ Step '1. prerequisites'
 if (Get-Command node -ErrorAction SilentlyContinue) { Ok ('node ' + (& node --version)) } else { Todo 'node not found (run npm run bootstrap)' }
 $electron = Join-Path $root 'app\node_modules\electron\dist\electron.exe'
 if (Test-Path $electron) { Ok 'electron (app\node_modules)' } else { Todo 'Electron is not installed (run npm run bootstrap)' }
-if ($OldRepo -ne '' -and (Test-Path $OldRepo)) { Ok ('old repo ' + $OldRepo) } else { Todo 'old repo daylight-office-family not found next to this one (-OldRepo <folder>)' }
-if ($OfficeTree -eq '' -and $OldRepo -ne '') {
-  $cands = @((Join-Path $OldRepo 'build\app'), (Join-Path $OldRepo 'external\upstream-10.0.0.169'))
+if ($OldRepo -ne '' -and (Test-Path $OldRepo)) { Ok ('old repo (optional, for the branded tree) ' + $OldRepo) } else { Write-Host '  note  no old repo: the stock (not branded) editor tree is shipped'; $OldRepo = '' }
+if ($OfficeTree -eq '') {
+  # branded overlay tree of the old repo when it exists, else our own external\upstream-*, else one the old repo made earlier
+  $cands = @($(if ($OldRepo) { Join-Path $OldRepo 'build\app' }), (Join-Path $root 'external\upstream-10.0.0.169'), $(if ($OldRepo) { Join-Path $OldRepo 'external\upstream-10.0.0.169' })) | Where-Object { $_ }
   $OfficeTree = $cands | Where-Object { (Test-Path (Join-Path $_ 'editors\web-apps')) -and (Test-Path (Join-Path $_ 'converter\x2t.exe')) } | Select-Object -First 1
 }
 if ($OfficeTree -and (Test-Path (Join-Path $OfficeTree 'converter\x2t.exe'))) {
   $kind = if ($OfficeTree -like '*\build\app') { 'branded overlay tree' } else { 'stock tree (not branded)' }
   Ok ('editor tree: ' + $OfficeTree + '  [' + $kind + ']')
 } elseif (-not $Overlay) { Todo 'no editor tree (npm run bootstrap -- --prepare-upstream, or npm run build -- --overlay, or -OfficeTree <folder>)' }
-$iscc = if ($OldRepo) { Join-Path $OldRepo 'external\innosetup\ISCC.exe' } else { '' }
-if ($StageOnly -or ($iscc -and (Test-Path $iscc))) { Ok ('Inno Setup ' + $iscc) } else { Todo 'Inno Setup compiler missing (old repo external\innosetup\ISCC.exe)' }
+$iscc = Join-Path $root 'external\innosetup\ISCC.exe'
+if (-not (Test-Path $iscc) -and $OldRepo) { $iscc = Join-Path $OldRepo 'external\innosetup\ISCC.exe' }
+if ($StageOnly -or (Test-Path $iscc)) { Ok ('Inno Setup ' + $iscc) } else { Todo 'Inno Setup compiler missing (npm run distro downloads it into external\innosetup)' }
 $pkg = Get-Content (Join-Path $root 'app\package.json') -Raw | ConvertFrom-Json
 if ($Version -eq '') { $Version = $pkg.version }
 Ok ('version ' + $Version)
@@ -70,17 +72,19 @@ if ($problems.Count -gt 0) { Write-Host ''; Write-Host ('NOT READY: ' + $problem
 if ($CheckOnly) { Write-Host ''; Write-Host 'READY. Run distro.ps1 without -CheckOnly to build the installer.'; exit 0 }
 
 # ---- 2. optional overlay tree, checks ----
-$buildArgs = @((Join-Path $root 'scripts\build.js'), '--old-repo', $OldRepo)
+$buildArgs = @((Join-Path $root 'scripts\build.js'))
+if ($OldRepo) { $buildArgs += @('--old-repo', $OldRepo) }
 if ($Overlay) { $buildArgs += '--overlay' }
 if ($SkipTests) { $buildArgs += '--skip-tests' }
 Step ('2. scripts\build.js ' + $(if ($SkipTests) { '(syntax only)' } else { '(syntax + headless checks)' }) + $(if ($Overlay) { ' + overlay tree' } else { '' }))
 & node @buildArgs
 if ($LASTEXITCODE -ne 0) { throw 'build failed: fix the checks before making an installer' }
-if ($OfficeTree -eq '') { $OfficeTree = Join-Path $OldRepo 'build\app' } # the overlay step just made it
+if ($OfficeTree -eq '' -and $OldRepo) { $OfficeTree = Join-Path $OldRepo 'build\app' } # the overlay step just made it
 
 # ---- 3. layout + installer ----
 Step '3. tools\package.ps1'
-$pa = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $root 'tools\package.ps1'), '-Version', $Version, '-OldRepo', $OldRepo, '-OfficeTree', $OfficeTree)
+$pa = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $root 'tools\package.ps1'), '-Version', $Version, '-OfficeTree', $OfficeTree)
+if ($OldRepo) { $pa += @('-OldRepo', $OldRepo) }
 if ($StageOnly) { $pa += '-StageOnly' }
 if ($Zip) { $pa += '-Zip' }
 $t0 = Get-Date

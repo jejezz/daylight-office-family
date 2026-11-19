@@ -18,6 +18,11 @@ const version = a.opts.version || pkg.version;
 
 if (C.WIN) {
   // Windows keeps its PowerShell installer pipeline; this only maps the options (--check-only -> -CheckOnly, --old-repo -> -OldRepo ...)
+  const iscc = [path.join(C.ROOT, 'external', 'innosetup', 'ISCC.exe'), path.join(old, 'external', 'innosetup', 'ISCC.exe')];
+  if (!a.flags.has('check-only') && !a.flags.has('stage-only') && !iscc.some((f) => fs.existsSync(f))) {
+    console.log('Inno Setup is missing: downloading it (10.6 MB, SHA-256 and signature are checked) into external/innosetup');
+    if (C.run(process.execPath, [path.join(__dirname, 'prepare-upstream.js'), '--inno', '--download']) !== 0) fail('Inno Setup could not be installed');
+  }
   const cap = (s) => s.split('-').map((p) => p[0].toUpperCase() + p.slice(1)).join('');
   const args = ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(C.ROOT, 'distro.ps1')];
   for (const f of a.flags) args.push('-' + cap(f));
@@ -36,7 +41,7 @@ C.ok('node ' + process.version);
 const electron = C.electronPath();
 const electronApp = electron ? electron.replace(/\/Contents\/MacOS\/[^/]+$/, '') : '';
 if (electron && electronApp.endsWith('.app')) C.ok('electron ' + electronApp); else todo('Electron is not installed (npm run bootstrap)');
-const tree = a.opts['office-tree'] ? path.resolve(a.opts['office-tree']) : C.stockTree(old);
+const tree = a.opts['office-tree'] ? path.resolve(a.opts['office-tree']) : C.findStockTree(old);
 if (C.hasTree(tree)) C.ok('editor tree: ' + tree); else todo('no editor tree at ' + tree + ' (npm run bootstrap -- --prepare-upstream)');
 C.ok('version ' + version);
 const brand = JSON.parse(fs.readFileSync(path.join(C.APP, 'brand.json'), 'utf8'));
@@ -78,6 +83,12 @@ for (const d of ['editors', 'converter', 'dictionaries', 'fonts']) {
   const src = path.join(tree, d);
   if (!fs.existsSync(src)) { if (d === 'fonts') continue; fail('editor tree has no ' + d + ' folder'); }
   must(C.capture('ditto', [src, path.join(res, 'office', d)]), 'ditto ' + d);
+}
+// Seoul Namsan (assets/fonts/seoul-namsan, free use, no selling) goes into office/fonts: the start page and the font list look there
+{
+  const nd = path.join(C.ROOT, 'assets', 'fonts', 'seoul-namsan'), fd = path.join(res, 'office', 'fonts');
+  fs.mkdirSync(fd, { recursive: true });
+  for (const f of fs.readdirSync(nd)) fs.copyFileSync(path.join(nd, f), path.join(fd, f === 'LICENSE.txt' ? 'SeoulNamsan-LICENSE.txt' : f));
 }
 for (const f of ['LICENSE.txt', '3DPARTYLICENSE.txt']) if (fs.existsSync(path.join(tree, f))) fs.copyFileSync(path.join(tree, f), path.join(res, 'office', f));
 // icon: app.ico (256 px PNG inside) -> daylight.icns; without it the app simply keeps Electron's icon name missing, so fail loudly

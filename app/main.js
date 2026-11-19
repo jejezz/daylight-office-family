@@ -36,7 +36,7 @@ const LOGDIR = path.resolve(arg('logdir', path.join(x2t.dataDir(), 'bridge-log')
 // legacy mode (scripts/run.js --docx): Editor.bin already made by tools/x2t-docx-to-bin.js
 const LEGACY_BIN = arg('bin', '');
 const LEGACY_TITLE = arg('title', 'hello.docx');
-const LEGACY_DOCX = path.resolve(arg('docx', path.join(ROOT, '..', 'daylight-office-family', 'tests', 'data', 'hello.docx')));
+const LEGACY_DOCX = path.resolve(arg('docx', path.join(ROOT, 'tests', 'data', 'hello.docx')));
 
 fs.mkdirSync(LOGDIR, { recursive: true });
 const LOGFILE = path.join(LOGDIR, 'bridge-' + new Date().toISOString().replace(/[:.]/g, '-') + '.log');
@@ -488,8 +488,8 @@ function refreshSystemFonts() {
   });
   return sysFontsJob;
 }
-// folders that may hold the Seoul Namsan files: the editor tree (overlay tree ships them), then the old repo's assets (read only)
-const NAMSAN_DIRS = [path.join(UPSTREAM, 'fonts'), path.join(ROOT, '..', 'daylight-office-family', 'assets', 'fonts', 'seoul-namsan')];
+// folders that may hold the Seoul Namsan files: the editor tree (overlay tree ships them), then this repo's assets/fonts/seoul-namsan
+const NAMSAN_DIRS = [path.join(UPSTREAM, 'fonts'), path.join(ROOT, 'assets', 'fonts', 'seoul-namsan')];
 const namsanCss = () => startMod.namsanCss(NAMSAN_DIRS);
 let editorFontNames = null;
 const fontList = () => startMod.buildFontList(sysFonts, editorFontNames = editorFontNames || startMod.listFonts(path.join(FONTS, 'AllFonts.js')), !!namsanCss());

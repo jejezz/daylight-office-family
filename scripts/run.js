@@ -16,10 +16,10 @@ if (!electron) fail('Electron is not installed: run npm run bootstrap');
 
 let up = a.opts.upstream ? path.resolve(a.opts.upstream) : '';
 if (!up) {
-  const overlay = C.overlayTree(old), stock = C.stockTree(old);
+  const overlay = C.overlayTree(old), stock = C.findStockTree(old);
   if (!a.flags.has('stock') && fs.existsSync(path.join(overlay, 'editors', 'web-apps'))) up = overlay;
   else if (fs.existsSync(path.join(stock, 'editors', 'web-apps'))) up = stock;
-  else fail('no editor tree found under ' + old + ' (run: npm run bootstrap -- --prepare-upstream)');
+  else fail('no editor tree found (run: npm run bootstrap -- --prepare-upstream)');
 }
 if (!fs.existsSync(path.join(up, 'editors', 'web-apps'))) fail('not an upstream-shaped tree: ' + up);
 console.log('editor tree: ' + up);

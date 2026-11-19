@@ -14,14 +14,21 @@ const step = (m) => console.log('\n== ' + m);
 const ok = (m) => console.log('  ok:      ' + m);
 const say = (m) => console.log('  ' + m);
 
-// Old repo (read-only reference) sits next to this one; override with --old-repo <dir> or DAYLIGHT_OLD_REPO.
+// The old repo is OPTIONAL now: only the branded Windows "overlay" tree (build/app) and old trees made before this change come from it.
+// It is looked up next to this one; override with --old-repo <dir> or DAYLIGHT_OLD_REPO.
 function oldRepo(opt) {
   return path.resolve(opt || process.env.DAYLIGHT_OLD_REPO || path.join(ROOT, '..', 'daylight-office-family'));
 }
-const stockTree = (old) => path.join(old, 'external', 'upstream-' + UP_VER);
+// where this repo makes the stock editor tree (git-ignored)
+const stockTree = () => path.join(ROOT, 'external', 'upstream-' + UP_VER);
 const overlayTree = (old) => path.join(old, 'build', 'app');
 const x2tName = () => (WIN ? 'x2t.exe' : 'x2t');
 const hasTree = (d) => fs.existsSync(path.join(d, 'editors', 'web-apps')) && fs.existsSync(path.join(d, 'converter', x2tName()));
+// the tree to use: ours; else one the old repo made earlier (so a PC that has it does not download 300 MB again); else ours (missing)
+function findStockTree(old) {
+  const legacy = path.join(old, 'external', 'upstream-' + UP_VER);
+  return hasTree(stockTree()) ? stockTree() : hasTree(legacy) ? legacy : stockTree();
+}
 
 // --key value / --flag parser (no abbreviations). Returns { flags:Set, opts:{}, rest:[] }.
 function parseArgs(argv, valueKeys) {
@@ -82,4 +89,4 @@ function stopStale(exe) {
   for (const p of pids) { try { process.kill(p, 'SIGKILL'); } catch (e) { /* already gone */ } }
 }
 
-module.exports = { ROOT, APP, UP_VER, WIN, MAC, step, ok, say, oldRepo, stockTree, overlayTree, x2tName, hasTree, parseArgs, readKV, electronPath, npmCmd, run, capture, nodeMajor, stopStale };
+module.exports = { ROOT, APP, UP_VER, WIN, MAC, step, ok, say, oldRepo, stockTree, findStockTree, overlayTree, x2tName, hasTree, parseArgs, readKV, electronPath, npmCmd, run, capture, nodeMajor, stopStale };

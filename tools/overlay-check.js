@@ -14,7 +14,7 @@ const { spawnSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const DIR = path.join(ROOT, 'build', 'overlay-test');
-const OLD = path.join(ROOT, '..', 'daylight-office-family');
+const OLD = path.join(ROOT, '..', 'daylight-office-family'); // optional: only for the branded overlay tree
 
 function zipEntries(buf) {
   let e = -1;
@@ -62,11 +62,11 @@ function checkXlsx(f, token) {
   expect(path.basename(f) + ': is an xlsx', !!z['xl/workbook.xml']);
   const plain = textOf(z, /^xl\/(sharedStrings|worksheets\/sheet\d+)\.xml$/).replace(/<[^>]+>/g, ' ');
   if (token) expect(path.basename(f) + ': contains "' + token + '"', plain.indexOf(token) >= 0);
-  // the old repo's own check: frozen split of the never shown sheet survived, text in a cell
-  const script = path.join(OLD, 'tests', 'make-frozen-xlsx.py');
+  // tests/make-frozen-xlsx.py check: frozen split of the never shown sheet survived, text in a cell
+  const script = path.join(ROOT, 'tests', 'make-frozen-xlsx.py');
   if (fs.existsSync(script) && token) {
-    const r = spawnSync('python', ['-I', script, 'check', f, token], { encoding: 'utf8' });
-    expect(path.basename(f) + ': frozen split survived (old repo check)', r.status === 0, (r.stdout + r.stderr).trim().slice(0, 160));
+    const r = spawnSync(process.platform === 'win32' ? 'python' : 'python3', ['-I', script, 'check', f, token], { encoding: 'utf8' });
+    expect(path.basename(f) + ': frozen split survived (make-frozen-xlsx.py check)', r.status === 0, (r.stdout + r.stderr).trim().slice(0, 160));
   }
   const panes = Object.keys(z).filter((k) => /^xl\/worksheets\/sheet\d+\.xml$/.test(k)).map((k) => (z[k].read().toString('utf8').match(/<pane [^>]*>/) || [''])[0]).filter(Boolean);
   expect(path.basename(f) + ': no negative split in any pane', panes.every((p) => !/(x|y)Split="-/.test(p)), panes.join(' ').slice(0, 160));
@@ -89,10 +89,10 @@ const EXPECT = [
 const cmd = process.argv[2];
 if (cmd === 'prepare') {
   fs.mkdirSync(DIR, { recursive: true });
-  const script = path.join(OLD, 'tests', 'make-frozen-xlsx.py');
+  const script = path.join(ROOT, 'tests', 'make-frozen-xlsx.py');
   const out = path.join(DIR, 'frozen.xlsx');
-  const r = spawnSync('python', ['-I', script, 'make', out], { encoding: 'utf8' });
-  expect('frozen.xlsx made (old repo script, nothing written there)', r.status === 0 && fs.existsSync(out), (r.stdout + r.stderr).trim().slice(0, 120));
+  const r = spawnSync(process.platform === 'win32' ? 'python' : 'python3', ['-I', script, 'make', out], { encoding: 'utf8' });
+  expect('frozen.xlsx made (tests/make-frozen-xlsx.py)', r.status === 0 && fs.existsSync(out), (r.stdout + r.stderr).trim().slice(0, 120));
   const bmp = path.join(ROOT, 'build', 'testimg', 'test.bmp');
   expect('picture for the test exists (build\\testimg\\test.bmp)', fs.existsSync(bmp));
   console.log('\nTest material in ' + DIR);

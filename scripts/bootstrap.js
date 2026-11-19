@@ -33,27 +33,23 @@ else if (npmv.code === 0) {
   if (electron) C.ok('electron installed: ' + electron); else todo('electron binary missing after npm ci');
 } else todo('app/node_modules (needs npm)');
 
-C.step('3. editor tree (old repo, read-only reference)');
-const tree = C.stockTree(old);
-if (!fs.existsSync(path.join(old, 'tools'))) todo('old repo not found at ' + old + ' (git clone https://github.com/jejezz/daylight-office-family next to this repo, or pass --old-repo)');
-else {
-  C.ok('old repo: ' + old);
-  if (C.hasTree(tree)) C.ok('stock tree: ' + tree);
-  else if (a.flags.has('prepare-upstream') && !check) {
-    const code = C.run(process.execPath, [path.join(__dirname, 'prepare-upstream.js'), '--download', '--old-repo', old]);
-    if (code === 0 && C.hasTree(tree)) C.ok('stock tree: ' + tree); else todo('stock tree still missing: ' + tree);
-  } else todo('stock tree ' + tree + ' (run: npm run bootstrap -- --prepare-upstream)');
-  if (fs.existsSync(path.join(C.overlayTree(old), 'editors', 'web-apps'))) C.ok('overlay tree (branded, optional): ' + C.overlayTree(old));
-  else C.say('overlay tree not built (optional; npm run execute then uses the stock tree)');
-}
+C.step('3. editor tree (external/upstream-*, made in this repo)');
+const tree = C.findStockTree(old);
+if (C.hasTree(tree)) C.ok('stock tree: ' + tree + (tree === C.stockTree() ? '' : '  (made earlier by the old repo; npm run bootstrap -- --prepare-upstream makes our own)'));
+else if (a.flags.has('prepare-upstream') && !check) {
+  const code = C.run(process.execPath, [path.join(__dirname, 'prepare-upstream.js'), '--download']);
+  if (code === 0 && C.hasTree(C.stockTree())) C.ok('stock tree: ' + C.stockTree()); else todo('stock tree still missing: ' + C.stockTree());
+} else todo('stock tree ' + C.stockTree() + ' (run: npm run bootstrap -- --prepare-upstream)');
+if (fs.existsSync(path.join(C.overlayTree(old), 'editors', 'web-apps'))) C.ok('overlay tree (branded, optional, from the old repo): ' + C.overlayTree(old));
+else C.say('no branded overlay tree (optional; the old repo makes it, Windows only). npm run execute uses the stock tree.');
 
 C.step('4. fonts (build/fonts-own: AllFonts.js + preview sheets of THIS computer)');
 const own = path.join(C.ROOT, 'build', 'fonts-own');
 if (fs.existsSync(path.join(own, 'AllFonts.js')) && fs.existsSync(path.join(own, 'fonts_thumbnail.png.bin'))) C.ok('own font list present');
 else if (check) todo('font list: run without --check-only (about 12 s)');
-else if (!C.hasTree(tree) || !electron) todo('font list needs the editor tree and Electron first');
+else if (!C.hasTree(C.findStockTree(old)) || !electron) todo('font list needs the editor tree and Electron first');
 else {
-  const code = C.run(process.execPath, [path.join(C.ROOT, 'tools', 'gen-allfonts.js'), '--out', own, '--upstream', tree, '--thumbs']);
+  const code = C.run(process.execPath, [path.join(C.ROOT, 'tools', 'gen-allfonts.js'), '--out', own, '--upstream', C.findStockTree(old), '--thumbs']);
   if (code === 0) C.ok('generated build/fonts-own'); else todo('font list: tools/gen-allfonts.js --thumbs failed');
 }
 

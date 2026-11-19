@@ -1,0 +1,15 @@
+# Windows x64 편집기 트리 고정 정보 (옛 저장소 upstream.txt 에서 가져옴). 모든 PC가 같은 버전을 쓴다. 바꾸면 docs/PROGRESS.md 에 이유를 적는다.
+# scripts/prepare-upstream.js 가 읽는다. manifest 는 설치 폴더 전체(4,185 파일)의 SHA-256 목록.
+product=ONLYOFFICE Desktop Editors (Community, AGPLv3)
+version=10.0.0.169
+platform=windows-x64
+installer_file=DesktopEditors_x64.exe
+installer_size=299860896
+installer_sha256=e9f6df29bb09770cfc14c9ebb9bce881ff7ad9705d76b3faf038831fe248e46b
+installer_signer=CN=Ascensio System SIA
+# 아래 주소는 "항상 최신"을 준다. 위 sha256 과 다르면 다른 버전이므로 쓰지 않는다.
+installer_url=https://download.onlyoffice.com/install/desktop/editors/windows/distrib/onlyoffice/DesktopEditors_x64.exe
+manifest=upstream/windows-x64-10.0.0.169.sha256
+# Inno Setup (Windows 설치 파일을 만들 때만 필요)
+innosetup_url=https://github.com/jrsoftware/issrc/releases/download/is-6_7_4/innosetup-6.7.4.exe
+innosetup_sha256=a549929319f9120716677c685535ca4671e4b937b5fdc87e2585f32d8eb30e8c

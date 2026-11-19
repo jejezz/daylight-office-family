@@ -44,7 +44,7 @@ if ($Version -eq '') { $Version = $pkg.version }
 $electron = if ($ElectronDist -ne '') { $ElectronDist } else { Join-Path $root 'app/node_modules/electron/dist' }
 if (-not (Test-Path (Join-Path $electron 'electron.exe'))) { throw 'Electron is not installed: run npm run bootstrap' }
 if ($OfficeTree -eq '') {
-  $cands = @((Join-Path $OldRepo 'build\app'), (Join-Path $OldRepo 'external\upstream-10.0.0.169'))
+  $cands = @($(if ($OldRepo) { Join-Path $OldRepo 'build\app' }), (Join-Path $root 'external\upstream-10.0.0.169'), $(if ($OldRepo) { Join-Path $OldRepo 'external\upstream-10.0.0.169' })) | Where-Object { $_ }
   $OfficeTree = $cands | Where-Object { (Test-Path (Join-Path $_ 'editors\web-apps')) -and (Test-Path (Join-Path $_ 'converter\x2t.exe')) } | Select-Object -First 1
 }
 if (-not $OfficeTree -or -not (Test-Path (Join-Path $OfficeTree 'converter\x2t.exe'))) { throw 'no editor tree found (run npm run bootstrap -- --prepare-upstream, or pass -OfficeTree)' }
@@ -75,6 +75,12 @@ foreach ($d in @('editors', 'converter', 'dictionaries', 'fonts')) {
   Copy-Tree (Join-Path $OfficeTree $d) (Join-Path $office $d) @()
 }
 foreach ($f in @('LICENSE.txt', '3DPARTYLICENSE.txt')) { if (Test-Path (Join-Path $OfficeTree $f)) { Copy-Item (Join-Path $OfficeTree $f) $office } }
+$namsan = Join-Path $root 'assets\fonts\seoul-namsan'
+if ((Test-Path $namsan) -and -not (Test-Path (Join-Path $office 'fonts\seoul_namsan_regular.ttf'))) {
+  New-Item -ItemType Directory -Force (Join-Path $office 'fonts') | Out-Null
+  Get-ChildItem $namsan -Filter *.ttf | ForEach-Object { Copy-Item $_.FullName (Join-Path $office 'fonts') }
+  Copy-Item (Join-Path $namsan 'LICENSE.txt') (Join-Path $office 'fonts\SeoulNamsan-LICENSE.txt')
+}
 
 # ---- notices ----
 $commit = ''
@@ -89,7 +95,10 @@ if ($LASTEXITCODE -ne 0) { throw 'package check failed' }
 if ($StageOnly) { Say ('staged: ' + $stage); exit 0 }
 
 # ---- installer ----
-if ($Iscc -eq '') { $Iscc = Join-Path $OldRepo 'external\innosetup\ISCC.exe' }
+if ($Iscc -eq '') {
+  $Iscc = Join-Path $root 'external\innosetup\ISCC.exe'
+  if (-not (Test-Path $Iscc) -and $OldRepo) { $Iscc = Join-Path $OldRepo 'external\innosetup\ISCC.exe' }
+}
 if (-not (Test-Path $Iscc)) { throw "Inno Setup compiler not found: $Iscc (pass -Iscc)" }
 Say 'Inno Setup'
 # Inno Setup stops with "path not found" when a source path passes 260 characters (the editor tree has deep plugin folders):
