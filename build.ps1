@@ -70,5 +70,23 @@ if ($Overlay) {
   if ($LASTEXITCODE -ne 0) { throw "old repo build failed ($LASTEXITCODE)" }
 }
 
+# ---- environment line for bug reports ----
+Step 'environment'
+$pkg = Get-Content (Join-Path $app 'package.json') -Raw | ConvertFrom-Json
+$treeInfo = 'stock tree'
+$overlayInfo = Join-Path $OldRepo 'build\app\BUILD-INFO.txt'
+if (Test-Path $overlayInfo) {
+  $built = (Get-Content $overlayInfo | Where-Object { $_ -match '^(upstream_version|built_at|repo_commit)=' }) -join ' '
+  $treeInfo = 'overlay tree (' + $built + ')'
+}
+$commit = ''
+if (Get-Command git -ErrorAction SilentlyContinue) {
+  $commit = (& git -C $root rev-parse --short HEAD 2>$null)
+  if ((& git -C $root status --porcelain 2>$null | Where-Object { $_ -notmatch '^\?\?' }).Count -gt 0) { $commit += ' (with uncommitted changes)' }
+}
+Write-Host ('  shell:  daylight-office-family2 ' + $commit)
+Write-Host ('  node:   ' + (& node --version) + '   electron: ' + $pkg.devDependencies.electron + '   windows: ' + [Environment]::OSVersion.Version)
+Write-Host ('  editor: ' + $treeInfo)
+
 Write-Host ''
 Write-Host 'BUILD OK. Next: run.ps1'
