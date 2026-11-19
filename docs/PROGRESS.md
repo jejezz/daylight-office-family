@@ -118,4 +118,4 @@
 - Open document, drop-down previews, Korean names and Seoul Namsan all work with `build\fonts-own` (EXPERIMENTS 59). Font cache task closed; no dependency on an installed editor's cache any more.
 
 ## 2026-11-19 - ribbon inside the blue header (look)
-- Ribbon panel reached below the blue header band: `app/preload.js` adds a strip under `#toolbar` (`HEADER_EXTRA_PX = 8`, same blue as `--toolbar-header-document`) in editor frames. Written without measuring the live DOM (no window opened); amount to be tuned from a window check.
+- Ribbon panel reached below the blue header band: `app/preload.js` adds a strip under `#toolbar` (`HEADER_EXTRA_PX = 4` (was 8 in the first try), same blue as `--toolbar-header-document`) in editor frames. Written without measuring the live DOM (no window opened); amount to be tuned from a window check.
