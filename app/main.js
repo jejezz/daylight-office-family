@@ -2,7 +2,7 @@
 // Prototype shell: one BrowserWindow per document (session = work dir with Editor.bin + changes/).
 // file:// page origin (old upstream install tree), AllFonts.js and font thumbnails served from build/fonts-cache.
 // Open: Ctrl+O / File menu (or command-line file args) -> x2t converts to Editor.bin -> new window.
-const { app, BrowserWindow, protocol, net, ipcMain, dialog, Menu, shell, nativeTheme } = require('electron');
+const { app, BrowserWindow, protocol, net, ipcMain, dialog, Menu, shell, nativeTheme, session } = require('electron');
 const x2t = require('./x2t.js');
 const path = require('path');
 const fs = require('fs');
@@ -12,6 +12,8 @@ const TITLE_SUFFIX = ' - ' + about.brand.product;      // window title: "<docume
 const APP_ICON = path.join(__dirname, 'assets', 'app.ico');
 const startMod = require('./start.js');
 const START = process.argv.includes('--start'); // open the start screen instead of a document
+// own start page (app/start.html) unless --start-page=tree asks for the one inside the editor tree (the old repo's overlay design)
+const START_PAGE = arg('start-page', 'own');
 let startSvc = null; // recents / settings / templates (created when the app is ready)
 let startWin = null;
 
@@ -57,12 +59,31 @@ async function convertToBin(file) {
   const work = path.join(ROOT, 'build', 'docs', Date.now() + '-' + (++docSeq));
   fs.mkdirSync(work, { recursive: true });
   const bin = path.join(work, 'Editor.bin');
-  const r = await x2t.runX2t({ from: file, to: bin, format: kind.canvas, tempDir: path.join(work, 'tmp'), fontsDir: FONTS });
+  // x2t of the SAME tree as the editor pages: it applies changes with the sdkjs next to it (DoctRenderer.config), so a
+  // patched / rebuilt engine only takes effect in saves and prints when its own x2t is used (frozen panes, see tools\frozen-check.js)
+  const r = await x2t.runX2t({ from: file, to: bin, format: kind.canvas, tempDir: path.join(work, 'tmp'), fontsDir: FONTS, upstream: UPSTREAM });
   const ok = r.code === 0 && fs.existsSync(bin);
   mainLog('convert ' + file + ' -> exit=' + r.code + ' bin=' + ok + (ok ? '' : ' ' + (r.stdout + r.stderr).slice(0, 300)));
   return { ok, work, bin, kind, ext, msg: ok ? '' : 'x2t exit ' + r.code };
 }
 
+// Pages of this app never open windows, navigate away or download by themselves: documents are opened by the shell.
+// A drop or a click that slips through must not produce a stray window or a download dialog (seen: a file dragged onto the
+// recent list of the start screen opened a blank window and a "save as" box for the .xlsx).
+const DOC_URL = /\.(docx?|xlsx?|xlsm|pptx?|odt|ods|odp|rtf|pdf|csv|txt|png|jpe?g|gif|bmp|webp|svg|zip)$/i;
+function lockWindow(wc, label) {
+  wc.setWindowOpenHandler((d) => {
+    const url = String(d.url || '');
+    // a link clicked in a document: web and mail links go to the default programs (like the native app), nothing else opens
+    if (/^(https?:|mailto:)/i.test(url)) { mainLog('link from ' + label + ' -> default program: ' + url.slice(0, 90)); shell.openExternal(url); }
+    else mainLog('blocked new window from ' + label + ': ' + url.slice(0, 90));
+    return { action: 'deny' };
+  });
+  wc.on('will-frame-navigate', (e) => {
+    const url = String((e && (e.url || (e.details && e.details.url))) || '');
+    if (/^file:/i.test(url) && DOC_URL.test(url.split('?')[0].split('#')[0])) { e.preventDefault(); mainLog('blocked navigation of a frame of ' + label + ' to ' + url.slice(0, 90)); }
+  });
+}
 function createDocWindow(s) {
   const win = new BrowserWindow({
     width: 1280, height: 860, show: true, title: s.title + TITLE_SUFFIX, icon: APP_ICON,
@@ -75,10 +96,11 @@ function createDocWindow(s) {
       nodeIntegration: false,
       nodeIntegrationInSubFrames: true, // the editor runs in an iframe created by api.js
       sandbox: false,                   // preload needs fs
-      additionalArguments: ['--proto-bin=' + s.bin, '--proto-log=' + LOGFILE, '--proto-title=' + s.title, '--proto-docx=' + s.source, '--proto-theme=' + editorTheme(), '--proto-system=' + systemTheme()],
+      additionalArguments: ['--proto-bin=' + s.bin, '--proto-log=' + LOGFILE, '--proto-title=' + s.title, '--proto-docx=' + s.source, '--proto-theme=' + editorTheme(), '--proto-system=' + systemTheme(), '--proto-font=' + (startSvc ? startSvc.settings.uiFont : ''), '--proto-fontcss=' + namsanCss()],
     },
   });
   const id = win.webContents.id;
+  lockWindow(win.webContents, 'document window');
   sessions.set(id, s);
   win.on('closed', () => { sessions.delete(id); maybeQuit(); });
   // The editor sets a beforeunload guard while the document is modified. Electron silently cancels
@@ -193,7 +215,7 @@ ipcMain.handle('proto:save', async (e, o) => {
     const part = target + '.part-' + process.pid;
     mainLog('save: x2t start format=' + fmt + ' -> ' + target + ' fromChanges=' + fromChanges + ' json=' + String((o && o.jsonOptions) || '').slice(0, 120));
     const r = await x2t.runX2t({
-      from: s.bin, to: part, format: fmt, tempDir: tmp, fromChanges,
+      from: s.bin, to: part, format: fmt, tempDir: tmp, fromChanges, upstream: UPSTREAM,
       jsonParams: (o && o.jsonOptions) || '{}', savePassword: (o && o.password) || '', fontsDir: FONTS,
     });
     try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e2) { /* ignore */ }
@@ -232,7 +254,7 @@ ipcMain.handle('proto:print', async (e, o) => {
   const tmp = path.join(s.work, 'tmp-print-' + Date.now());
   const fromChanges = fs.existsSync(path.join(s.work, 'changes', 'changes0.json'));
   mainLog('print: x2t start fromChanges=' + fromChanges + ' json=' + String(o.params).slice(0, 200));
-  const r = await x2t.runX2t({ from: s.bin, to: pdf, format: 513, tempDir: tmp, fromChanges, jsonParams: o.params, fontsDir: FONTS });
+  const r = await x2t.runX2t({ from: s.bin, to: pdf, format: 513, tempDir: tmp, fromChanges, jsonParams: o.params, fontsDir: FONTS, upstream: UPSTREAM });
   try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e2) { /* ignore */ }
   const ok = r.code === 0 && fs.existsSync(pdf);
   mainLog('print: x2t exit=' + r.code + ' ok=' + ok + (ok ? ' size=' + fs.statSync(pdf).size : ' ' + (r.stdout + r.stderr).slice(0, 300)));
@@ -315,21 +337,65 @@ function broadcastTheme(id, exceptWebContentsId) {
   mainLog('theme -> ' + id);
 }
 function toStart(channel, ...args) { if (startWin && !startWin.isDestroyed()) startWin.webContents.send(channel, ...args); }
-function pushRecents() { if (startSvc) toStart('start:recents', startSvc.list()); }
+function toEditorFrames(channel, ...args) {
+  for (const w of BrowserWindow.getAllWindows()) {
+    if (w.isDestroyed() || !sessions.has(w.webContents.id)) continue;
+    for (const fr of w.webContents.mainFrame.framesInSubtree) { try { fr.send(channel, ...args); } catch (e) { /* frame gone */ } }
+  }
+}
+function pushRecents() {
+  if (!startSvc) return;
+  const list = startSvc.list();
+  toStart('start:recents', list);
+  toEditorFrames('native:recents', list); // the editors' File menu shows the same recent list
+}
+function showStartWindow() {
+  if (startWin && !startWin.isDestroyed()) { if (startWin.isMinimized()) startWin.restore(); startWin.show(); startWin.focus(); return; }
+  createStartWindow();
+}
+// open dialog (File > Open of an editor, the start screen's Open button, Ctrl+O): every chosen file opens in a new window
+async function openFilesDialog(parent, defaultPath) {
+  const r = await dialog.showOpenDialog(parent || undefined, {
+    properties: ['openFile', 'multiSelections'], defaultPath: defaultPath || undefined,
+    filters: [{ name: 'Office files', extensions: Object.keys(KINDS) }],
+  });
+  if (!r.canceled) for (const f of r.filePaths) await openFile(f);
+}
+async function openRecentParam(p, parent) {
+  const file = p && typeof p === 'object' ? (p.path || (startSvc.getPath(p.id) || '')) : '';
+  if (file && fs.existsSync(file)) { await openFile(file); return; }
+  // the file was moved or deleted: say so (silently doing nothing looks like a broken list) and offer to drop the entry
+  mainLog('recent file is gone: ' + path.basename(String(file)));
+  const r = await dialog.showMessageBox(parent || BrowserWindow.getFocusedWindow() || undefined, {
+    type: 'warning', message: '파일을 찾을 수 없습니다.', detail: String(file) + '\n\n파일이 이동했거나 삭제되었을 수 있습니다.',
+    buttons: ['목록에서 제거', '닫기'], defaultId: 1, cancelId: 1,
+  });
+  if (r.response === 0) startSvc.removeByPath(file);
+  pushRecents();
+}
 function recentAdd(file) { if (startSvc) { startSvc.addRecent(file); pushRecents(); } }
 
 async function openNew(kind) {
   const f = startSvc.createNew(kind, path.join(app.getPath('temp'), 'daylight-new'));
-  if (!f) { dialog.showMessageBox(startWin || undefined, { type: 'info', message: '이 종류의 새 문서는 아직 지원하지 않습니다.', detail: String(kind) }); return; }
+  if (!f) {
+    const pdf = kind === 'form';
+    dialog.showMessageBox(startWin || undefined, { type: 'info', message: pdf ? '새 PDF 만들기는 아직 지원하지 않습니다.' : '이 종류의 새 문서는 아직 지원하지 않습니다.', detail: pdf ? 'PDF 편집기 연결은 준비 중입니다. 문서·스프레드시트·프레젠테이션은 지금 만들 수 있습니다.' : String(kind) });
+    return;
+  }
   mainLog('start: new ' + kind + ' -> ' + path.basename(f));
   await openFile(f, { isNew: true });
 }
 
 function createStartWindow() {
   const theme = editorTheme();
+  const own = START_PAGE !== 'tree';
   startWin = new BrowserWindow({
     width: 1100, height: 760, minWidth: 550, minHeight: 420, show: true, title: about.brand.product, icon: APP_ICON, autoHideMenuBar: true,
-    webPreferences: {
+    backgroundColor: own ? '#0b0f17' : undefined,
+    webPreferences: own ? {
+      // our own page: isolated, sandboxed, a handful of functions (start-preload.js)
+      preload: path.join(__dirname, 'start-preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true,
+    } : {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: false, nodeIntegration: false, nodeIntegrationInSubFrames: true, sandbox: false, // same bridge as the editors
       additionalArguments: ['--proto-bin=' + path.join(app.getPath('temp'), 'daylight-start', 'Editor.bin'), '--proto-log=' + LOGFILE,
@@ -337,18 +403,55 @@ function createStartWindow() {
     },
   });
   startWin.setMenuBarVisibility(false);
+  lockWindow(startWin.webContents, 'start window');
   startWin.on('closed', () => { startWin = null; maybeQuit(); });
   startWin.webContents.on('will-navigate', (e, url) => { e.preventDefault(); mainLog('blocked navigation of the start window to ' + String(url).slice(0, 80)); });
   startWin.webContents.on('console-message', (e, level, message, line, sourceId) => {
     const d = (e && e.message !== undefined) ? e : { level, message, lineNumber: line, sourceId };
     mainLog('start console[' + d.level + '] ' + String(d.message).slice(0, 300));
   });
-  const q = new URLSearchParams({ lang: startSvc.editorLang(), uitheme: theme });
-  startWin.loadURL(pathToFileURL(path.join(UPSTREAM, 'index.html')).toString() + '?' + q.toString());
+  if (own) startWin.loadFile(path.join(__dirname, 'start.html'));
+  else {
+    const q = new URLSearchParams({ lang: startSvc.editorLang(), uitheme: theme });
+    startWin.loadURL(pathToFileURL(path.join(UPSTREAM, 'index.html')).toString() + '?' + q.toString());
+  }
   mainLog('timing: start window created');
   return startWin;
 }
 
+// Font box of the settings: the families the system really has (Windows: PowerShell + PresentationCore, with the Korean names),
+// cached in the user data folder and refreshed in the background; plus Seoul Namsan from the font files of the tree.
+const SYSFONT_FILE = () => path.join(app.getPath('userData'), 'system-fonts.json');
+const SYSFONT_PS = "[Console]::OutputEncoding=[Text.Encoding]::UTF8; Add-Type -AssemblyName PresentationCore; $r=@(); "
+  + "foreach($f in [Windows.Media.Fonts]::SystemFontFamilies){ $h=@{}; foreach($k in $f.FamilyNames.Keys){ $h[$k.IetfLanguageTag.ToLower()]=$f.FamilyNames[$k] }; "
+  + "$en=$h['en-us']; if(-not $en){$en=$f.Source}; $r+=[pscustomobject]@{en=$en;ko=$h['ko-kr']} }; ConvertTo-Json -InputObject $r -Compress";
+let sysFonts = null, sysFontsJob = null;
+function refreshSystemFonts() {
+  if (sysFontsJob) return sysFontsJob;
+  if (process.platform !== 'win32') return (sysFontsJob = Promise.resolve([]));
+  try { sysFonts = startMod.parseSystemFonts(fs.readFileSync(SYSFONT_FILE(), 'utf8')); } catch (e) { /* no cache yet */ }
+  const t0 = Date.now();
+  sysFontsJob = new Promise((resolve) => {
+    require('child_process').execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', SYSFONT_PS],
+      { encoding: 'utf8', timeout: 30000, windowsHide: true, maxBuffer: 16 * 1024 * 1024 }, (err, out) => {
+        const list = err ? [] : startMod.parseSystemFonts(out);
+        if (list.length) { sysFonts = list; try { fs.writeFileSync(SYSFONT_FILE(), out.replace(/^﻿/, '')); } catch (e) { /* cache is optional */ } }
+        mainLog('system fonts: ' + (list.length || 'dump failed (' + (err ? err.message : 'empty') + ')') + ' in ' + (Date.now() - t0) + ' ms');
+        resolve(sysFonts || []);
+      });
+  });
+  return sysFontsJob;
+}
+// folders that may hold the Seoul Namsan files: the editor tree (overlay tree ships them), then the old repo's assets (read only)
+const NAMSAN_DIRS = [path.join(UPSTREAM, 'fonts'), path.join(ROOT, '..', 'daylight-office-family', 'assets', 'fonts', 'seoul-namsan')];
+const namsanCss = () => startMod.namsanCss(NAMSAN_DIRS);
+let editorFontNames = null;
+const fontList = () => startMod.buildFontList(sysFonts, editorFontNames = editorFontNames || startMod.listFonts(path.join(FONTS, 'AllFonts.js')), !!namsanCss());
+function broadcastFont(name) {
+  toStart('start:message', 'font:changed', name);
+  toEditors('font:changed', name);
+  mainLog('interface font -> ' + (name || '(default)'));
+}
 const seenStartCmds = new Set();
 ipcMain.on('start:cmd', async (e, cmd, param) => {
   if (!startSvc) return;
@@ -370,12 +473,7 @@ ipcMain.on('start:cmd', async (e, cmd, param) => {
       if (!r.canceled) for (const f of r.filePaths) await openFile(f);
       break;
     }
-    case 'open:recent': {
-      const file = p && typeof p === 'object' ? (p.path || (startSvc.getPath(p.id) || '')) : '';
-      if (file && fs.existsSync(file)) await openFile(file);
-      else { mainLog('start: recent file is gone: ' + path.basename(String(file))); pushRecents(); }
-      break;
-    }
+    case 'open:recent': await openRecentParam(p, startWin); break;
     case 'files:explore':
       if (p && typeof p === 'object' && typeof p.path === 'string' && fs.existsSync(p.path)) shell.showItemInFolder(p.path);
       break;
@@ -387,9 +485,11 @@ ipcMain.on('start:cmd', async (e, cmd, param) => {
       break;
     case 'settings:apply': {
       const before = startSvc.settings.theme;
+      const fontBefore = startSvc.settings.uiFont;
       startSvc.applySettings(p);
       mainLog('start: settings applied');
       if (startSvc.settings.theme && startSvc.settings.theme !== before) broadcastTheme(startSvc.settings.theme);
+      if (startSvc.settings.uiFont !== fontBefore) broadcastFont(startSvc.settings.uiFont);
       break;
     }
     default:
@@ -405,6 +505,47 @@ ipcMain.on('editor:uitheme', (e, param) => {
   startSvc.applySettings({ uitheme: name });
   broadcastTheme(name, e.sender.id);
 });
+// Commands of the editors' own UI (web-apps Desktop.js -> native.execCommand): File > Open / Close / New / Recent,
+// the home button of the title bar. Before this they were ignored (File > Open did nothing).
+ipcMain.on('editor:cmd', async (e, cmd, param) => {
+  if (!startSvc) return;
+  const win = BrowserWindow.fromWebContents(e.sender);
+  let p = param;
+  try { if (typeof p === 'string' && /^[{[]/.test(p)) p = JSON.parse(p); } catch (err) { /* keep the string */ }
+  mainLog('editor command ' + cmd + ' ' + (typeof p === 'string' ? p : JSON.stringify(p)).slice(0, 80));
+  switch (cmd) {
+    case 'editor:event':
+      if (p && p.action === 'file:open') await openFilesDialog(win);
+      else if (p && p.action === 'file:close') { if (win && !win.isDestroyed()) win.close(); } // the unload guard asks about unsaved changes
+      break;
+    case 'create:new': {
+      const kind = String(p || '');
+      if (kind === 'word' || kind === 'cell' || kind === 'slide') await openNew(kind);
+      else dialog.showMessageBox(win || undefined, { type: 'info', message: '이 기능은 아직 지원하지 않습니다.', detail: '새로 만들기: ' + kind });
+      break;
+    }
+    case 'open:recent': await openRecentParam(p, win); break;
+    case 'recent:forget': startSvc.removeAll(); pushRecents(); break;
+    case 'title:button': if (p && p.click === 'home') showStartWindow(); break;
+    default: break; // go:folder and friends: nothing to do yet
+  }
+});
+ipcMain.handle('start:init', async () => {
+  if (!sysFonts) await Promise.race([refreshSystemFonts(), new Promise((r) => setTimeout(r, 6000))]); // first start: no cache yet
+  return Object.assign(startSvc.initData({
+    product: about.brand.product, version: app.getVersion(), effectiveTheme: editorTheme(), fonts: fontList(),
+  }), { fontCss: namsanCss() });
+});
+// what the start page does and sees (its own preload has no log file): written to the bridge log
+ipcMain.on('start:log', (e, msg) => mainLog('start page: ' + String(msg).slice(0, 200)));
+// documents dropped on the start page (paths of files, or file: addresses): open the ones the shell can open
+ipcMain.handle('start:open-paths', async (e, files) => {
+  const list = (Array.isArray(files) ? files : []).filter((f) => typeof f === 'string' && f);
+  const ok = list.filter((f) => KINDS[path.extname(f).slice(1).toLowerCase()] && fs.existsSync(f));
+  mainLog('start: dropped ' + list.length + ' path(s), ' + ok.length + ' can be opened');
+  for (const f of ok) await openFile(path.resolve(f));
+  return ok.length;
+});
 ipcMain.handle('start:recents', () => (startSvc ? startSvc.list() : []));
 ipcMain.on('start:remove', (e, id) => { if (startSvc) { startSvc.remove(id); pushRecents(); } });
 ipcMain.on('start:removeAll', () => { if (startSvc) { startSvc.removeAll(); pushRecents(); } });
@@ -417,6 +558,9 @@ function aboutCtx() {
     upstream: UPSTREAM, appVersion: app.getVersion(),
     versions: { electron: process.versions.electron, chrome: process.versions.chrome, node: process.versions.node },
     electronDir: path.dirname(process.execPath), // LICENSE and LICENSES.chromium.html sit next to electron.exe
+    uiFont: startSvc ? startSvc.settings.uiFont : '', fontCss: namsanCss(),
+    lang: startSvc ? startSvc.settings.lang : 'ko-KR',   // the UI language of the settings: the About texts follow it
+    themeType: startMod.themeType(editorTheme()),         // dark / light like the rest of the application
   };
 }
 function showAbout() {
@@ -520,13 +664,7 @@ ipcMain.handle('proto:open-dialog', async (e, o) => {
   return r.canceled ? [] : r.filePaths;
 });
 
-async function openViaDialog() {
-  const r = await dialog.showOpenDialog({
-    properties: ['openFile', 'multiSelections'],
-    filters: [{ name: 'Office files', extensions: Object.keys(KINDS) }],
-  });
-  if (!r.canceled) for (const f of r.filePaths) await openFile(f);
-}
+async function openViaDialog() { await openFilesDialog(BrowserWindow.getFocusedWindow()); }
 
 protocol.registerSchemesAsPrivileged([{
   scheme: 'ascdesktop', // same scheme name the native app uses for fonts / wasm / plugin content
@@ -557,6 +695,9 @@ app.whenReady().then(async () => {
     toStart('start:message', 'renderervars:changed', msg);
     toEditors('renderervars:changed', msg);
   });
+  // nothing in this app downloads: a download that starts anyway (a document address opened by mistake) is cancelled
+  session.defaultSession.on('will-download', (e, item) => { mainLog('cancelled a download: ' + String(item.getURL()).slice(0, 90)); item.cancel(); });
+  refreshSystemFonts();
   startSvc = startMod.create({ dir: app.getPath('userData'), upstream: UPSTREAM, log: mainLog });
   // spell check: hunspell wasm engine + dictionaries of the install, user words in the app's user-data folder
   spellSvc = require('./spell.js').create({ upstream: UPSTREAM, userDictFile: path.join(app.getPath('userData'), 'user-dictionary.txt'), log: mainLog });

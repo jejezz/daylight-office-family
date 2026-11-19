@@ -42,6 +42,9 @@ fs.unlinkSync(c);
 expect('missing file is reported as not existing', s.list().some((x) => x.path === c && x.exist === false) || !s.list().some((x) => x.path === c));
 s.addRecent(d);
 expect('pdf recognised', s.list()[0].type === 0x201);
+const gone = s.list()[0].path;
+expect('removeByPath drops that entry only', s.removeByPath(gone) === 1 && !s.list().some((x) => x.path === gone) && s.removeByPath(gone) === 0);
+s.addRecent(gone);
 s.remove(99); s.remove(-1); s.remove('x');
 expect('bad ids are ignored', s.list().length === 3);
 // persistence
@@ -76,6 +79,23 @@ expect('the name passes the page\'s own check (letters, marks, numbers and a few
 const types = { 'theme-gray': 'light', 'theme-white': 'light', 'theme-light': 'light', 'theme-classic-light': 'light', 'theme-night': 'dark', 'theme-dark': 'dark', 'theme-contrast-dark': 'dark' };
 expect('theme types match the table of the editors (theme-gray is LIGHT)', Object.keys(types).every((id) => start.themeType(id) === types[id]), Object.keys(types).map((id) => id.slice(6) + '=' + start.themeType(id)).join(' '));
 expect('unknown theme ids: by name, never inherited names', start.themeType('theme-my-dark') === 'dark' && start.themeType('theme-pink') === 'light' && start.themeType('__proto__') === 'light' && start.themeType('') === 'light' && start.themeType(undefined) === 'light');
+// ---- interface font ----
+expect('font name: letters (also Korean), digits, spaces and a few signs are accepted', ['Malgun Gothic', '맑은 고딕', 'Noto Sans KR', 'Nanum Gothic Coding', 'Segoe UI (Variable)', 'Arial-Black', 'D2Coding 1.0'].every((n) => start.sanitizeFont(n) === n));
+expect('font name: nothing that could leave a CSS value is accepted', ['a";}body{x', "a'b", 'x;y', 'a{b}', 'a\\b', 'a/*b*/', '</style>', 'a\nb', 'a:b', 'a@b', 'x'.repeat(81)].every((n) => start.sanitizeFont(n) === ''));
+// parentheses are allowed (real names such as "Segoe UI (Variable)"); the value is always inside double quotes and quotes,
+// backslashes, braces and semicolons are refused, so "url(x)" is just a (non-existing) font name, never a URL function
+expect('font stack: a name with parentheses stays one quoted string', start.fontStack('url(x)').indexOf('"url(x)", ') === 0 && !/[;{}\\]/.test(start.fontStack('url(x)')));
+expect('font name: empty / missing / not a string = default', start.sanitizeFont('') === '' && start.sanitizeFont(undefined) === '' && start.sanitizeFont(null) === '' && start.sanitizeFont('  Arial  ') === 'Arial');
+expect('font stack: chosen font first, then the fallbacks; none chosen = empty (page default)', start.fontStack('맑은 고딕').indexOf('"맑은 고딕", ') === 0 && /sans-serif$/.test(start.fontStack('Arial')) && start.fontStack('') === '' && start.fontStack('x;y') === '');
+const sf = start.create({ dir: path.join(tmp, 'font'), upstream: UPSTREAM_DEFAULT });
+expect('font: default is "none chosen"', sf.settings.uiFont === '' && JSON.parse(sf.settingsInitMessage()).uitheme !== undefined && sf.initData({ product: 'p', version: '1', effectiveTheme: 'theme-night' }).settings.uiFont === '');
+expect('font: Apply stores it (sanitized) and it persists', (sf.applySettings({ uifont: '맑은 고딕' }), sf.settings.uiFont === '맑은 고딕' && start.create({ dir: path.join(tmp, 'font'), upstream: UPSTREAM_DEFAULT }).settings.uiFont === '맑은 고딕'));
+expect('font: an unsafe name is dropped, an empty one resets to the default', (sf.applySettings({ uifont: 'a";}x' }), sf.settings.uiFont === '') && (sf.applySettings({ uifont: 'Arial' }), sf.applySettings({ uifont: '' }), sf.settings.uiFont === ''));
+expect('font: a settings file edited by hand cannot inject CSS', (fs.writeFileSync(path.join(tmp, 'font', 'settings.json'), JSON.stringify({ uiFont: 'x";}body{display:none' })), start.create({ dir: path.join(tmp, 'font'), upstream: UPSTREAM_DEFAULT }).settings.uiFont === ''));
+const fl = start.listFonts(path.join(__dirname, '..', 'build', 'fonts-cache', 'AllFonts.js'));
+if (fl.length) expect('font list from AllFonts.js: sorted, unique, safe names, no symbol fonts', fl.length > 20 && fl.every((n) => start.sanitizeFont(n) === n) && new Set(fl).size === fl.length && !fl.some((n) => /wingdings|webdings|symbol/i.test(n)), fl.length + ' fonts');
+else console.log('SKIP font list: no build\\fonts-cache\\AllFonts.js on this PC');
+expect('font list: a missing file gives an empty list, not an error', start.listFonts(path.join(tmp, 'nope.js')).length === 0);
 const addon = JSON.parse(st.addonMessage());
 expect('addon:status: not installed, not integrated, no restart pending', addon.installed === false && addon.integrated === false && addon.restart === false);
 const ver = JSON.parse(st.versionMessage({ version: '0.0.1', edition: 'Daylight Office', arch: 'x64' }));

@@ -15,6 +15,28 @@ const BIN = arg('proto-bin');
 const LOGFILE = arg('proto-log');
 const TITLE = arg('proto-title');
 const IS_START = arg('proto-start') === '1'; // this frame is the start screen, not an editor
+// Interface font of the editors: web-apps draws its UI with font-family: var(--font-family-base-custom, var(--font-family-base)),
+// the old overlay tree fills that variable from --dl-font. An inline !important value on the root element beats both.
+const FONT_OK = /^[\p{L}\p{N} ._()+\-]{1,80}$/u;
+function applyUiFont(name) {
+  try {
+    const root = document.documentElement;
+    if (!root) return false;
+    const n = String(name || '').trim();
+    const css = arg('proto-fontcss'); // @font-face of the bundled Seoul Namsan (built by the shell from files it found itself)
+    if (css && n === 'Seoul Namsan' && !root.querySelector('style[data-dl-font]')) {
+      const st = document.createElement('style'); st.setAttribute('data-dl-font', '1'); st.textContent = css; root.appendChild(st);
+    }
+    if (n && FONT_OK.test(n)) root.style.setProperty('--font-family-base-custom', '"' + n + '", system-ui, "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif', 'important');
+    else root.style.removeProperty('--font-family-base-custom'); // default: the tree's own rule applies again
+    return true;
+  } catch (e) { return false; }
+}
+if (!IS_START && arg('proto-font')) {
+  if (!applyUiFont(arg('proto-font'))) { // the root element does not exist yet at document start
+    new MutationObserver((m, o) => { if (applyUiFont(arg('proto-font'))) o.disconnect(); }).observe(document, { childList: true });
+  }
+}
 const DOCX = arg('proto-docx');
 const FRAME = (function () {
   try { return location.pathname.split('/').slice(-3).join('/'); } catch (e) { return '?'; }
@@ -153,6 +175,23 @@ function isImageHeader(b) {
   return false;
 }
 const dragHasFiles = (e) => !!(e.dataTransfer && Array.from(e.dataTransfer.types || []).indexOf('Files') >= 0);
+// Some programs (VS Code's explorer, browsers) drag only addresses: types hold 'text/uri-list', not 'Files'. Dropped on a
+// page that does not handle it, Chromium NAVIGATES to the address (a new window / a download dialog for an .xlsx).
+// Such drops are taken over here as well; editable fields keep their normal text drop.
+const dragHasUri = (e) => !!(e.dataTransfer && Array.from(e.dataTransfer.types || []).indexOf('text/uri-list') >= 0);
+const inEditable = (t) => !!(t && t.closest && t.closest('input, textarea, [contenteditable=""], [contenteditable="true"]'));
+const dragToHandle = (e) => dragHasFiles(e) || (dragHasUri(e) && !inEditable(e.target));
+// local paths of the file: addresses of a uri-list (other schemes are ignored)
+function uriListPaths(e) {
+  let text = '';
+  try { text = e.dataTransfer.getData('text/uri-list') || ''; } catch (err) { /* not readable */ }
+  const out = [];
+  for (const line of text.split(/\r?\n/)) {
+    if (!line || line.charAt(0) === '#' || !/^file:/i.test(line)) continue;
+    try { out.push(require('url').fileURLToPath(line)); } catch (err) { /* bad address */ }
+  }
+  return out;
+}
 // capture phase = before the editor's own ondragover / ondrop handlers
 // While dragging, only the MIME types of the files are known (not the names). sdkjs' ondragover answers dropEffect
 // 'none' for anything that is not a picture, and with 'none' Chromium never fires `drop`. Office documents (and files
@@ -165,15 +204,16 @@ function dragWantsOffice(e) {
   return items.some((i) => !i.type || OFFICE_MIME.test(i.type));
 }
 window.addEventListener('dragover', (e) => {
-  if (!dragHasFiles(e)) return;
+  if (!dragToHandle(e)) return;
   e.preventDefault();
   if (dragWantsOffice(e)) { e.dataTransfer.dropEffect = 'copy'; e.stopPropagation(); }
 }, true);
 window.addEventListener('drop', (e) => {
-  if (!dragHasFiles(e)) return;
-  e.preventDefault(); // without this Chromium navigates the window to the dropped file
+  if (!dragToHandle(e)) return;
+  e.preventDefault(); // without this Chromium navigates the window to the dropped file / address
   let paths = [];
   try { paths = Array.from(e.dataTransfer.files).map((f) => webUtils.getPathForFile(f)).filter(Boolean); } catch (err) { log('drop: path lookup failed: ' + err.message); }
+  if (!paths.length) paths = uriListPaths(e); // dragged from a program that gives addresses, not files
   const office = paths.filter((p) => OFFICE_EXT.test(p));
   log('drop: ' + paths.length + ' file(s), ' + office.length + ' office document(s)');
   if (office.length) { e.stopPropagation(); ipcRenderer.send('proto:open-files', office); return; }
@@ -248,6 +288,8 @@ const impl = {
   SetFullscreen() {},
   execCommand(cmd, param) {
     if (cmd === 'doc:onready') sendPrinters();
+    if (!IS_START && /^(editor:event|create:new|open:recent|recent:forget|go:folder)$/.test(String(cmd))) ipcRenderer.send('editor:cmd', String(cmd), param === undefined || param === null ? '' : String(param));
+    if (!IS_START && cmd === 'title:button' && /"click"/.test(String(param))) ipcRenderer.send('editor:cmd', 'title:button', String(param));
     if (!IS_START && cmd === 'uitheme:changed') ipcRenderer.send('editor:uitheme', param === undefined || param === null ? '' : String(param));
     if (IS_START) ipcRenderer.send('start:cmd', String(cmd), param === undefined || param === null ? '' : String(param));
   },
@@ -371,7 +413,7 @@ const impl = {
   Paste() { ipcRenderer.send('proto:edit', 'paste'); },
   endReporter() {}, // presenter-view window teardown (slide editor, fired right after open); presenter mode not implemented
   // ---- start screen (IS_START only; the editors call LocalFileRecents too and need no answer) ----
-  LocalFileRecents() { if (IS_START) ipcRenderer.invoke('start:recents').then((l) => { if (window.onupdaterecents) window.onupdaterecents(l); }); },
+  LocalFileRecents() { ipcRenderer.invoke('start:recents').then((l) => { if (window.onupdaterecents) window.onupdaterecents(l); }); },
   LocalFileRecovers() { if (IS_START) setTimeout(() => { if (window.onupdaterecovers) window.onupdaterecovers([]); }, 0); }, // no recovery yet
   LocalFileRemoveRecent(id) { ipcRenderer.send('start:remove', id); },
   LocalFileRemoveAllRecents() { ipcRenderer.send('start:removeAll'); },
@@ -439,4 +481,70 @@ if (IS_START) {
 }
 
 // ---- messages from the shell to any frame (theme changes etc.), like the native app's on_native_message calls ----
-ipcRenderer.on('native:message', (e, cmd, param) => { if (typeof window.on_native_message === 'function') window.on_native_message(cmd, param); });
+ipcRenderer.on('native:message', (e, cmd, param) => {
+  if (cmd === 'font:changed') { applyUiFont(param); return; } // shell message, not for the page's own handler
+  if (typeof window.on_native_message === 'function') window.on_native_message(cmd, param);
+});
+ipcRenderer.on('native:recents', (e, list) => { if (typeof window.onupdaterecents === 'function') window.onupdaterecents(list); });
+
+// ---- start screen: drop zone ----
+// A file dragged into the window covers it with a dark layer and a big box ("drop here"). The box border is highlighted
+// when the pointer is inside it, and only the box accepts the drop (outside: "not allowed" cursor). The page's own lists
+// and tables take the drag themselves (a file dropped on the recent list opened nothing), so nothing on the page is
+// trusted to receive a drop: while a file is being dragged this layer is the topmost element and the only target.
+if (IS_START) {
+  const KO = /^ko/i.test((/[?&]lang=([^&]*)/.exec(location.search) || [])[1] || 'ko');
+  const TXT = KO
+    ? { idle: '여기에 파일을 놓으세요', hot: '놓으면 열립니다', sub: 'Word · Excel · PowerPoint 문서(docx, xlsx, pptx, odt, ods, odp, rtf …)를 새 창으로 엽니다', out: '상자 안에 놓아 주세요' }
+    : { idle: 'Drop files here', hot: 'Release to open', sub: 'Word, Excel and PowerPoint documents (docx, xlsx, pptx, odt, ods, odp, rtf ...) open in a new window', out: 'Drop inside the box' };
+  let zone = null, box = null, title = null, hideTimer = null;
+  const styleOf = (el, css) => { el.style.cssText = css; return el; };
+  function buildZone() {
+    zone = styleOf(document.createElement('div'),
+      'position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147483647;display:none;background:rgba(10,14,22,.62);' +
+      'font:15px/1.5 "Malgun Gothic","Segoe UI",sans-serif;color:#fff;');
+    zone.id = 'dl-dropzone';
+    box = styleOf(document.createElement('div'),
+      'position:absolute;left:7%;top:9%;right:7%;bottom:9%;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;' +
+      'justify-content:center;gap:10px;text-align:center;border-radius:20px;border:3px dashed rgba(255,255,255,.8);' +
+      'background:rgba(255,255,255,.07);transition:border-color .12s,background .12s,transform .12s;pointer-events:auto;');
+    const icon = styleOf(document.createElement('div'), 'font-size:54px;line-height:1;');
+    icon.textContent = '⬇'; // down arrow
+    title = styleOf(document.createElement('div'), 'font-size:26px;font-weight:700;');
+    const sub = styleOf(document.createElement('div'), 'font-size:14px;opacity:.85;max-width:80%;');
+    sub.textContent = TXT.sub;
+    box.appendChild(icon); box.appendChild(title); box.appendChild(sub);
+    zone.appendChild(box);
+    (document.body || document.documentElement).appendChild(zone);
+  }
+  function setHot(on) {
+    if (!box) return;
+    box.style.borderStyle = on ? 'solid' : 'dashed';
+    box.style.borderColor = on ? '#6ea8ff' : 'rgba(255,255,255,.8)';
+    box.style.background = on ? 'rgba(80,140,255,.34)' : 'rgba(255,255,255,.07)';
+    box.style.transform = on ? 'scale(1.012)' : 'none';
+    title.textContent = on ? TXT.hot : TXT.idle;
+  }
+  function showZone() {
+    if (!zone || !zone.isConnected) buildZone();
+    zone.style.display = 'block';
+    if (title && !title.textContent) setHot(false);
+  }
+  function hideZone() { if (zone) { zone.style.display = 'none'; setHot(false); } if (hideTimer) { clearTimeout(hideTimer); hideTimer = null; } }
+  // dragenter shows the layer; dragover keeps it alive (fires every ~50-350 ms); silence = the drag left the window
+  // (the spec lets dragover pause up to ~550 ms while the pointer rests, so wait clearly longer than that)
+  const keepAlive = () => { if (hideTimer) clearTimeout(hideTimer); hideTimer = setTimeout(hideZone, 1200); };
+  window.addEventListener('dragenter', (e) => { if (dragToHandle(e)) { showZone(); keepAlive(); } }, true);
+  window.addEventListener('dragover', (e) => {
+    if (!zone || zone.style.display === 'none' || !dragToHandle(e)) return;
+    keepAlive();
+    const inside = !!(box && box.contains(e.target));
+    setHot(inside);
+    e.preventDefault();
+    e.stopPropagation();
+    e.dataTransfer.dropEffect = inside ? 'copy' : 'none'; // outside the box a drop is refused
+  }, true);
+  window.addEventListener('drop', () => { hideZone(); }, true);
+  window.addEventListener('dragend', hideZone, true);
+  window.addEventListener('dragleave', (e) => { if (e.relatedTarget === null && (e.clientX <= 0 || e.clientY <= 0 || e.clientX >= window.innerWidth || e.clientY >= window.innerHeight)) hideZone(); }, true);
+}

@@ -3,22 +3,24 @@
 // The licence of the upstream project requires, for a modified version with a user interface, an easy to find
 // screen that shows (i) ONLYOFFICE / Ascensio System SIA is the original developer, (ii) this is a modified version
 // (and the date of the modification), (iii) access to the licence information. Never remove these.
+// The texts follow the UI language of the settings (about-text.js, English for languages without a translation).
 const fs = require('fs');
 const path = require('path');
+const T = require('./about-text.js');
 
 const brand = JSON.parse(fs.readFileSync(path.join(__dirname, 'brand.json'), 'utf8'));
 
-// ctx: {upstream, appVersion, versions:{electron, chrome, node}, electronDir}
+// ctx: {upstream, appVersion, versions:{electron, chrome, node}, electronDir, lang, themeType}
 function targets(ctx) {
   const t = {
-    license: { label: '라이선스 (AGPLv3 + 추가 조건) / License', file: path.join(ctx.upstream, 'LICENSE.txt') },
-    thirdparty: { label: '제3자 라이선스 / Third-party licences', file: path.join(ctx.upstream, '3DPARTYLICENSE.txt') },
-    notice: { label: '고지 / Notice', file: path.join(__dirname, 'NOTICE.txt') },
-    electron: { label: 'Electron 라이선스', file: ctx.electronDir ? path.join(ctx.electronDir, 'LICENSE') : '' },
-    chromium: { label: 'Chromium 라이선스', file: ctx.electronDir ? path.join(ctx.electronDir, 'LICENSES.chromium.html') : '' },
-    upstream: { label: 'ONLYOFFICE 원본 소스', url: brand.urls.upstream },
-    agpl: { label: 'AGPLv3 전문 (웹)', url: brand.urls.agpl },
-    patches: { label: '수정 내용(패치) 소스', url: brand.urls.patches },
+    license: { file: path.join(ctx.upstream, 'LICENSE.txt') },
+    thirdparty: { file: path.join(ctx.upstream, '3DPARTYLICENSE.txt') },
+    notice: { file: path.join(__dirname, 'NOTICE.txt') },
+    electron: { file: ctx.electronDir ? path.join(ctx.electronDir, 'LICENSE') : '' },
+    chromium: { file: ctx.electronDir ? path.join(ctx.electronDir, 'LICENSES.chromium.html') : '' },
+    upstream: { url: brand.urls.upstream },
+    agpl: { url: brand.urls.agpl },
+    patches: { url: brand.urls.patches },
   };
   for (const k of Object.keys(t)) {
     if (t[k].file) t[k].exists = fs.existsSync(t[k].file);
@@ -34,22 +36,28 @@ function getInfo(ctx) {
       .filter((l) => /^(upstream_version|built_at|engine)=/.test(l));
   } catch (e) { /* the stock tree has no BUILD-INFO.txt */ }
   const t = targets(ctx);
+  const tx = T.textsFor(ctx.lang);
+  const vars = { base: brand.baseProduct, ver: brand.baseVersion, dev: brand.originalDeveloper, date: brand.modified };
+  const f = (s) => T.fill(s, vars);
   return {
     product: brand.product,
     version: ctx.appVersion,
-    tagline: brand.baseProduct + ' ' + brand.baseVersion + ' (' + brand.originalDeveloper + ') 기반 수정본',
-    developerLine: '원 개발자 / Original developer: ' + brand.baseProduct + ', ' + brand.originalDeveloper,
-    modifiedLine: '이 프로그램은 수정본입니다. 수정일 ' + brand.modified + ' / This is a modified version (modified ' + brand.modified + ').',
-    notEndorsed: '이 수정본은 ' + brand.originalDeveloper + ' 와 무관하며 보증하지 않습니다. / Not endorsed by ' + brand.originalDeveloper + '.',
-    trademark: brand.trademark,
-    license: brand.license,
-    warranty: '어떤 보증도 없이 "있는 그대로" 제공됩니다. / Provided WITHOUT ANY WARRANTY.',
+    lang: T.langKey(ctx.lang),
+    uiFont: require('./start.js').fontStack(ctx.uiFont), // '' = default
+    fontCss: ctx.fontCss || '',
+    themeType: ctx.themeType === 'light' ? 'light' : 'dark',
+    texts: {
+      aboutTitle: tx.aboutTitle, tagline: f(tx.tagline), sOrigin: tx.sOrigin, developer: f(tx.developer), modified: f(tx.modified),
+      notEndorsed: f(tx.notEndorsed), sLicense: tx.sLicense, licenseText: tx.licenseText, warranty: tx.warranty,
+      sComponents: tx.sComponents, sSource: tx.sSource, sCredits: tx.sCredits, legalNote: tx.legalNote, close: tx.close,
+    },
+    trademark: brand.trademark, // legal wording: not translated
     credits: brand.credits,
     components: [
-      ['편집 엔진·화면 / Editors', brand.baseProduct + ' ' + brand.baseVersion],
-      ['데스크톱 껍데기 / Shell', 'Electron ' + ctx.versions.electron + ' (Chromium ' + ctx.versions.chrome + ', Node ' + ctx.versions.node + ')'],
-    ].concat(editorBuild.length ? [['편집기 트리 / Editor tree', editorBuild.join('  ')]] : []),
-    buttons: Object.keys(t).filter((k) => !t[k].file || t[k].exists).map((k) => ({ id: k, label: t[k].label, external: !!t[k].url })),
+      [tx.cEditors, brand.baseProduct + ' ' + brand.baseVersion],
+      [tx.cShell, 'Electron ' + ctx.versions.electron + ' (Chromium ' + ctx.versions.chrome + ', Node ' + ctx.versions.node + ')'],
+    ].concat(editorBuild.length ? [[tx.cTree, editorBuild.join('  ')]] : []),
+    buttons: Object.keys(t).filter((k) => !t[k].file || t[k].exists).map((k) => ({ id: k, label: tx['b_' + k], external: !!t[k].url })),
   };
 }
 

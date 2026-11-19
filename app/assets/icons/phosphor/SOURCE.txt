@@ -1,0 +1,5 @@
+Phosphor Icons - Duotone weight (MIT, see LICENSE.txt)
+source:   https://github.com/phosphor-icons/core  tag v2.0.8
+files:    the 12 icons used by the start screen, copied unchanged from the old repository's assets\phosphor-duotone
+          (gear-six, info, download-simple, file, file-doc, file-xls, file-ppt, file-pdf, caret-right, star, folder-open, x)
+use:      inlined as <symbol> elements into app/start.html by tools/gen-start-icons.js; colour = currentColor (theme colours)

@@ -31,6 +31,78 @@ const LANGS = { // offered in the settings page: code -> names (web-apps has loc
   'es-ES': { name: 'Español', enname: 'Spanish' }, 'ru-RU': { name: 'Русский', enname: 'Russian' },
 };
 const MAX_RECENTS = 100;
+// ---- interface font ----
+// The name comes from the settings page (free text) and ends up inside a CSS value: only letters, digits, spaces and a few
+// signs are accepted, never quotes, braces, semicolons or backslashes. '' = the default fonts of the application.
+const FONT_NAME = /^[\p{L}\p{N} ._()+\-]{1,80}$/u;
+function sanitizeFont(name) { const n = String(name == null ? '' : name).trim(); return FONT_NAME.test(n) ? n : ''; }
+const FONT_FALLBACK = 'system-ui, "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif';
+// CSS font-family value for a chosen font ('' when none is chosen: the pages keep their own default)
+function fontStack(name) { const n = sanitizeFont(name); return n ? '"' + n + '", ' + FONT_FALLBACK : ''; }
+// Names of the fonts of the editors (AllFonts.js, generated from the installed fonts), sorted and unique; symbol / icon fonts left out
+function listFonts(allFontsFile) {
+  try {
+    const ctx = {};
+    ctx.window = ctx;
+    new Function('window', 'self', fs.readFileSync(allFontsFile, 'utf8'))(ctx, ctx);
+    const infos = ctx.__fonts_infos || [];
+    const names = new Set();
+    for (const i of infos) {
+      const n = Array.isArray(i) ? String(i[0] || '') : '';
+      if (!n || n.charAt(0) === '@' || /symbol|wingdings|webdings|dingbats|marlett|mdl2|fluent|emoji|\bicons?\b|barcode|ocr/i.test(n)) continue;
+      if (FONT_NAME.test(n)) names.add(n);
+    }
+    return Array.from(names).sort((a, b) => a.localeCompare(b, 'en'));
+  } catch (e) { return []; }
+}
+// ---- font list of the settings ----
+// The list is made of the families Chromium can really apply: the installed system families (names from the OS, with the
+// Korean name where the font has one) plus the bundled Seoul Namsan. The names inside the editors' AllFonts.js are NOT used when
+// the system list is available: many of them are style names the page cannot select (e.g. "NanumGothicExtraBold").
+const NAMSAN = 'Seoul Namsan';
+const NAMSAN_FILES = [['seoul_namsan_regular.ttf', 400], ['seoul_namsan_bold.ttf', 700], ['seoul_namsan_extra_bold.ttf', 800]];
+const FONT_SKIP = /symbol|wingdings|webdings|dingbats|marlett|mdl2|fluent|emoji|\bicons?\b|barcode|ocr/i;
+// @font-face rules for Seoul Namsan from the first folder that has all three files ('' when none has)
+function namsanCss(dirs) {
+  const { pathToFileURL } = require('url');
+  for (const d of dirs || []) {
+    if (!d || !NAMSAN_FILES.every((f) => fs.existsSync(path.join(d, f[0])))) continue;
+    return NAMSAN_FILES.map((f) => '@font-face{font-family:"' + NAMSAN + '";font-weight:' + f[1] + ';src:url("' + pathToFileURL(path.join(d, f[0])).toString() + '")}').join('');
+  }
+  return '';
+}
+// text printed by the PowerShell dump: JSON array of {en, ko} (a single object when there is one family)
+function parseSystemFonts(text) {
+  let a;
+  try { a = JSON.parse(String(text || '').replace(/^\uFEFF/, '')); } catch (e) { return []; }
+  if (!Array.isArray(a)) a = a ? [a] : [];
+  const seen = new Map();
+  for (const f of a) {
+    const en = String((f && f.en) || '').trim(), ko = String((f && f.ko) || '').trim();
+    const v = FONT_NAME.test(en) ? en : (FONT_NAME.test(ko) ? ko : '');
+    if (!v || v.charAt(0) === '@' || FONT_SKIP.test(v) || seen.has(v.toLowerCase())) continue;
+    seen.set(v.toLowerCase(), { v, ko: ko && ko !== v && FONT_NAME.test(ko) ? ko : '' });
+  }
+  return Array.from(seen.values()).sort((x, y) => x.v.localeCompare(y.v, 'en'));
+}
+// entries {v: value (what is stored and put into CSS), ko: Korean name or ''}; Seoul Namsan first when its files exist
+function buildFontList(system, editorNames, hasNamsan) {
+  let list = (system || []).filter((f) => f.v.toLowerCase() !== NAMSAN.toLowerCase());
+  if (!list.length) list = (editorNames || []).map((n) => ({ v: n, ko: '' })); // no system list (not Windows / dump failed)
+  return (hasNamsan ? [{ v: NAMSAN, ko: '서울남산체' }] : []).concat(list);
+}
+// Themes offered in the settings: id, label (ko / en), type. 'theme-night' / 'theme-white' are the two the old repo's palette
+// overwrites (its signature dark / light look); the rest are the editors' own themes.
+const THEMES = [
+  { id: 'theme-system', ko: '시스템 설정 따르기', en: 'Follow the system', type: 'system' },
+  { id: 'theme-night', ko: '어둡게 (Daylight)', en: 'Dark (Daylight)', type: 'dark' },
+  { id: 'theme-white', ko: '밝게 (Daylight)', en: 'Light (Daylight)', type: 'light' },
+  { id: 'theme-light', ko: 'Light', en: 'Light', type: 'light' },
+  { id: 'theme-classic-light', ko: 'Classic Light', en: 'Classic Light', type: 'light' },
+  { id: 'theme-gray', ko: 'Gray', en: 'Gray', type: 'light' },
+  { id: 'theme-dark', ko: 'Dark', en: 'Dark', type: 'dark' },
+  { id: 'theme-contrast-dark', ko: 'Contrast Dark', en: 'Contrast Dark', type: 'dark' },
+];
 // Light / dark type of the editor themes. The editor starts with window.uitheme = {id, type} taken from
 // RendererProcessVariable.theme (web-apps desktopinit.js) and sets the first body class theme-type-<type> from it, so a
 // wrong type draws a light theme with the dark icon colours until the user switches themes (seen with theme-gray).
@@ -78,7 +150,8 @@ function create(opts) {
 
   let recents = readJson(recentsFile, []);
   if (!Array.isArray(recents)) recents = [];
-  const settings = Object.assign({ lang: 'ko-KR', theme: '', username: '', editorwindowmode: true, spellcheckdetect: 0, usegpu: false }, readJson(settingsFile, {}));
+  const settings = Object.assign({ lang: 'ko-KR', theme: '', username: '', editorwindowmode: true, spellcheckdetect: 0, usegpu: false, uiFont: '' }, readJson(settingsFile, {}));
+  settings.uiFont = sanitizeFont(settings.uiFont); // a hand-edited settings file must not inject anything
 
   const saveRecents = () => writeJson(recentsFile, recents);
   // The page's Apply button silently does nothing while the user name is empty (it validates the name first), so the
@@ -107,6 +180,7 @@ function create(opts) {
     getPath(id) { const r = recents[parseInt(id, 10)]; return r ? r.path : null; },
     remove(id) { const i = parseInt(id, 10); if (i >= 0 && i < recents.length) { recents.splice(i, 1); saveRecents(); } },
     removeAll() { recents = []; saveRecents(); },
+    removeByPath(file) { const n = recents.length; recents = recents.filter((r) => norm(r.path) !== norm(String(file))); if (recents.length !== n) saveRecents(); return n - recents.length; },
     pin(id, pinned) {
       const i = parseInt(id, 10);
       if (!(i >= 0 && i < recents.length)) return;
@@ -125,6 +199,7 @@ function create(opts) {
       if (s.editorwindowmode !== undefined) settings.editorwindowmode = !!s.editorwindowmode;
       if (s.spellcheckdetect !== undefined) settings.spellcheckdetect = s.spellcheckdetect;
       if (s.usegpu !== undefined) settings.usegpu = !!s.usegpu;
+      if (s.uifont !== undefined) settings.uiFont = sanitizeFont(s.uifont); // '' = back to the default
       writeJson(settingsFile, settings);
       return true;
     },
@@ -142,6 +217,19 @@ function create(opts) {
         // The AI settings block only shows when an add-on is installed (addon:status says it is not).
         useai: false,
       });
+    },
+    // everything the start page needs to draw itself (our own page: app/start.html)
+    initData(info) {
+      return {
+        product: info.product, version: info.version,
+        settings: { lang: settings.lang, theme: settings.theme || 'theme-system', username: userName(), uiFont: settings.uiFont },
+        fonts: info.fonts || [],
+        langs: Object.keys(LANGS).map((code) => ({ code, name: LANGS[code].name })),
+        themes: THEMES,
+        effectiveTheme: info.effectiveTheme, // the theme id in use (system resolved)
+        themeType: themeType(info.effectiveTheme),
+        recents: this.list(),
+      };
     },
     // message 'addon:status': the AI add-on state. Without it the settings page has no add-on object and its Apply
     // handler dies with "Cannot set properties of null (setting 'restart')" before it sends settings:apply.
@@ -177,4 +265,4 @@ function create(opts) {
   };
 }
 
-module.exports = { create, FORMAT, KINDS, LANGS, sdkDate, editorLang, hashCode, themeType, THEME_TYPES };
+module.exports = { create, FORMAT, KINDS, LANGS, THEMES, sdkDate, editorLang, hashCode, themeType, THEME_TYPES, sanitizeFont, fontStack, listFonts, NAMSAN, namsanCss, parseSystemFonts, buildFontList };

@@ -1,73 +1,79 @@
 <!doctype html>
-<html lang="ko">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:;">
-<title>정보 / About</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src file: data:; font-src file:;">
+<title>About</title>
 <style>
-  :root { --bg: #f4f5f7; --fg: #1f2328; --muted: #5b6470; --card: #ffffff; --line: #d8dce2; --accent: #2b579a; --accent-fg: #ffffff; }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg: #1d2026; --fg: #e6e8eb; --muted: #a2a9b3; --card: #272b33; --line: #3a404a; --accent: #5b8bd6; --accent-fg: #0f1115; }
-  }
+  /* same palette as the start screen (navy + gold, dark / light), follows the theme of the application */
+  :root { --bg: #0b0f17; --panel: #101722; --card: #141c29; --line: #2a3446; --fg: #f2f5fa; --muted: #9aa7bb; --accent: #fbbf24; --accent-fg: #1b1300; --accent-soft: rgba(251, 191, 36, .14); --scroll: #3a4660; color-scheme: dark; }
+  :root[data-theme="light"] { --bg: #f1f4f8; --panel: #ffffff; --card: #ffffff; --line: #cfd7e3; --fg: #1a2230; --muted: #5d6a7e; --accent: #d98e00; --accent-fg: #ffffff; --accent-soft: rgba(217, 142, 0, .12); --scroll: #b3bfd1; color-scheme: light; }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.55 "Malgun Gothic", "Segoe UI", sans-serif; }
-  main { padding: 20px 24px 12px; }
-  h1 { margin: 0; font-size: 22px; }
-  .ver { color: var(--muted); margin-top: 2px; }
-  .tag { margin: 10px 0 0; font-size: 15px; }
-  section { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; margin-top: 12px; }
-  section h2 { margin: 0 0 6px; font-size: 13px; letter-spacing: .02em; color: var(--muted); font-weight: 600; }
+  html, body { height: 100%; margin: 0; }
+  body { display: flex; flex-direction: column; background: var(--bg); color: var(--fg); font-size: 14px; line-height: 1.55; font-family: var(--ui-font, system-ui, "Segoe UI", "Malgun Gothic", sans-serif); }
+  main { flex: 1; min-height: 0; overflow-y: auto; padding: 20px 24px 8px; scrollbar-width: thin; scrollbar-color: var(--scroll) transparent; }
+  .head { display: flex; align-items: center; gap: 14px; }
+  .head img { width: 56px; height: 56px; border-radius: 12px; object-fit: contain; }
+  h1 { margin: 0; font-size: 22px; line-height: 1.2; }
+  .ver { color: var(--muted); }
+  .tag { margin: 12px 0 0; font-size: 15px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 16px; margin-top: 12px; }
+  section h2 { margin: 0 0 6px; font-size: 12px; letter-spacing: .03em; color: var(--accent); font-weight: 700; }
   p { margin: 4px 0; }
   .key { font-weight: 600; }
-  .tm { font-weight: 600; }
+  .legal { color: var(--muted); font-size: 12px; }
   table { border-collapse: collapse; width: 100%; }
   td { padding: 2px 0; vertical-align: top; }
   td:first-child { color: var(--muted); width: 34%; padding-right: 8px; }
-  ul { margin: 4px 0 0; padding-left: 18px; }
+  ul { margin: 4px 0 0; padding-left: 18px; color: var(--muted); font-size: 13px; }
   .buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-  button { font: inherit; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--card); color: var(--fg); cursor: pointer; }
+  button { font: inherit; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--fg); cursor: pointer; }
   button:hover { border-color: var(--accent); }
-  button.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+  button.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-weight: 600; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   footer { padding: 10px 24px 18px; display: flex; justify-content: flex-end; }
 </style>
 </head>
 <body>
 <main>
-  <h1 id="product"></h1>
-  <div class="ver" id="version"></div>
+  <div class="head">
+    <img src="assets/app.ico" alt="" width="56" height="56">
+    <div><h1 id="product"></h1><div class="ver" id="version"></div></div>
+  </div>
   <p class="tag" id="tagline"></p>
 
   <section id="origin">
-    <h2>원 개발자와 수정본 표시 / Original developer and modification notice</h2>
+    <h2 id="sOrigin"></h2>
     <p class="key" id="developer"></p>
     <p class="key" id="modified"></p>
     <p id="notEndorsed"></p>
-    <p class="tm" id="trademark"></p>
+    <p class="key" id="trademark"></p>
   </section>
 
   <section>
-    <h2>라이선스 / License</h2>
-    <p id="license"></p>
+    <h2 id="sLicense"></h2>
+    <p id="licenseText"></p>
     <p id="warranty"></p>
+    <p class="legal" id="legalNote"></p>
     <div class="buttons" id="licenseButtons"></div>
   </section>
 
   <section>
-    <h2>구성 / Components</h2>
+    <h2 id="sComponents"></h2>
     <table id="components"></table>
   </section>
 
   <section>
-    <h2>소스와 고지 / Source and notices</h2>
+    <h2 id="sSource"></h2>
     <div class="buttons" id="sourceButtons"></div>
   </section>
 
   <section>
-    <h2>사용한 구성요소 / Credits</h2>
+    <h2 id="sCredits"></h2>
     <ul id="credits"></ul>
   </section>
 </main>
-<footer><button class="primary" id="close">닫기 / Close</button></footer>
+<footer><button class="primary" id="close"></button></footer>
 <script>
   // everything is rendered with textContent: nothing from the data is ever parsed as HTML
   const $ = (id) => document.getElementById(id);
@@ -78,15 +84,17 @@
     $(into).appendChild(el);
   }
   window.aboutAPI.getInfo().then((i) => {
+    document.documentElement.setAttribute('data-theme', i.themeType);
+    document.documentElement.lang = i.lang;
+    if (i.fontCss) { const st = document.createElement('style'); st.textContent = i.fontCss; document.head.appendChild(st); } // bundled Seoul Namsan
+    if (i.uiFont) document.documentElement.style.setProperty('--ui-font', i.uiFont); // interface font of the settings
+    document.title = i.texts.aboutTitle + ' - ' + i.product;
     $('product').textContent = i.product;
     $('version').textContent = 'v' + i.version;
-    $('tagline').textContent = i.tagline;
-    $('developer').textContent = i.developerLine;
-    $('modified').textContent = i.modifiedLine;
-    $('notEndorsed').textContent = i.notEndorsed;
+    for (const k of Object.keys(i.texts)) { const n = $(k); if (n) n.textContent = i.texts[k]; }
+    $('legalNote').style.display = i.texts.legalNote ? '' : 'none';
+    $('close').textContent = i.texts.close;
     $('trademark').textContent = i.trademark;
-    $('license').textContent = i.license;
-    $('warranty').textContent = i.warranty;
     const licenseIds = ['license', 'thirdparty', 'agpl', 'electron', 'chromium'];
     for (const b of i.buttons) button(b, licenseIds.indexOf(b.id) >= 0 ? 'licenseButtons' : 'sourceButtons');
     for (const [k, v] of i.components) {

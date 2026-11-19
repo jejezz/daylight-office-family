@@ -4,7 +4,7 @@
 
 - **결론:** 편집 껍데기를 Electron 으로 대체하는 것은 가능하다. 단계 1(브리지 목록)·2(최소 프로토타입)·3(브리지 확장)의 편집 코어가 docx/xlsx/pptx 에서 확인됐다. 단계 4(병행·넘김)는 `docs/COMPARISON.md` 에 판정과 순서를 정리했다.
 - **확인(창)된 것:** 열기, 저장, 다른 이름으로 저장·PDF, 한글 입력·한자, 클립보드(키보드·리본), 이미지 삽입·붙여넣기(bmp/webp 변환·웹 이미지 포함)·끌어다 놓기, Office 문서 끌어다 놓기(새 창), 인쇄(docx), 맞춤법(영어·한국어), 글꼴 목록 미리보기.
-- **옛 오버레이 트리 재사용(2026-11-19, 창 확인):** 옛 저장소의 패치·테마·아이콘·한국어 용어·재빌드 엔진 트리(`build\app`)를 `-Upstream` 으로 읽기 전용 사용해 화면·용어·보기 탭 항목·탐색 "페이지" 탭이 옛 앱처럼 나옴. 열기 3.1 s(원본 트리 2.6 s). 이 트리에서의 저장·인쇄·그림은 미시험.
+- **옛 오버레이 트리 재사용(2026-11-19, 창 확인):** 옛 저장소의 패치·테마·아이콘·한국어 용어·재빌드 엔진 트리(`build\app`)를 `-Upstream` 으로 읽기 전용 사용해 화면·용어·보기 탭 항목·탐색 "페이지" 탭이 옛 앱처럼 나옴. 열기 3.1 s(원본 트리 2.6 s). **저장·인쇄(PDF)·그림·틀 고정 저장도 확인**(틀 고정은 `x2t` 를 같은 트리에서 불러야 통과, EXPERIMENTS 48). 편집기 파일 메뉴(열기·닫기·새로 만들기·최근 열기·홈)도 연결.
 - **정보(About) 화면(2026-11-19, 구현·헤드리스 통과, 창 확인 대기):** 도움말 > 정보 / About. 원 개발자(ONLYOFFICE, Ascensio System SIA), 수정본·수정일, 상표 문구, 라이선스 열기(LICENSE / 3DPARTYLICENSE / NOTICE / Electron / Chromium), 원본 소스 링크. 창 제목은 "문서 - Daylight Office", 앱 아이콘 적용. 수정일은 `app/brand.json`.
 - **시작 화면(2026-11-19, 구현·헤드리스 통과, 창 확인 대기):** `-Start` 로 실행. 옛 트리의 시작 화면(`index.html`)을 그대로 쓰고 최근 목록·새 문서(문서/스프레드시트/프레젠테이션)·열기·설정 저장·정보(우리 정보 창)를 구현. 새 문서는 첫 저장에서 이름을 묻고, 저장·열기한 파일은 최근 목록에 들어감. EXPERIMENTS 41.
 - **아직:** 문서 탭, 패키징, 복구, 입력 지연·대용량 성능 시험, xlsx/pptx 인쇄·쪽 범위, 폰트 목록 생성기(지금은 공식 앱 캐시 복사).
@@ -71,3 +71,16 @@
 - 2026-11-19 settings Apply works (theme applied to new document windows); first paint of theme-gray wrong because type was guessed from the name -> THEME_TYPES table (EXPERIMENTS 44). Window re-test pending.
 - 2026-11-19 editors OK; start/settings screens did not take the theme: shell now sends uitheme:changed / theme:changed after Apply, stores theme chosen in editor View menu, forwards OS theme change (EXPERIMENTS 45). Window re-test pending.
 - 2026-11-19 start screen + settings + theme sync confirmed in the window. Committed. Open: tab/window setting has no effect (no tabs), recovery list empty, PDF form not supported, Electron menu bar still on document windows.
+- 2026-11-19 committed 2829e64 (start screen). Overlay save/print/picture test prepared: tools/overlay-check.js, build/overlay-test/frozen.xlsx; window part pending (EXPERIMENTS 46).
+- 2026-11-19 overlay tree: save/print/picture OK (docx, xlsx new sheet, pptx; PDFs valid). Frozen-pane test not valid (File>Open ignored): editor File-menu commands (open/close/new/recent/home) now forwarded; frozen test to repeat (EXPERIMENTS 47).
+- 2026-11-19 overlay: File>Open works; frozen-pane save was broken because x2t came from the stock tree -> x2t now from --upstream tree (headless repro tools/frozen-check.js); missing recent file now explained (EXPERIMENTS 48). Window re-test of frozen save pending.
+- 2026-11-19 overlay-tree test complete: save/print/picture/frozen-pane all PASS (tools/overlay-check.js all). Uncommitted: editor File-menu commands, x2t from --upstream tree, missing-recent message, check tools.
+- 2026-11-19 file dropped on the start screen's recent list opened a stray window/download dialog: uri-list drops handled, windows locked (no new windows, no downloads, no document navigation) (EXPERIMENTS 49). Window re-test pending.
+- 2026-11-19 start screen drop zone (full-window layer + highlighted box) instead of dropping on the page's list (EXPERIMENTS 49). Window test pending.
+- 2026-11-19 own start page (Daylight signature look): header, hero, drop-zone card, recent list, 4 new-document cards, settings dialog; tools/start-page-check.js ALL PASS; look not yet seen (EXPERIMENTS 50).
+- 2026-11-19 start page review: themed scrollbar, 2x2 new cards, Phosphor Duotone icons (convention of application-release-templates), About window in 8 languages following the settings (EXPERIMENTS 51). Window check pending.
+- 2026-11-19 start page drop fixed (FileList did not cross context isolation -> pathOf per File + start:open-paths + logging); interface font setting (settings dialog, applies to start page, About, editor windows live) (EXPERIMENTS 52). Window check pending.
+- 2026-11-19 font box: input+datalist filtered the list -> select with every font in its own font (EXPERIMENTS 52).
+
+## 2026-11-19 - interface font list fixed (user feedback)
+- Font box: system families only (Korean names shown in the Korean UI), "서울남산체 (Daylight 기본)" added, default = OS system font. Why the old list failed and what to remember for AllFonts.js: docs/EXPERIMENTS.md section 53. Headless checks ALL PASS; window test pending.
