@@ -118,7 +118,10 @@ function readFace(fd, base) {
     const ms = readAt(fd, t.head.off + 44, 2).readUInt16BE(0);
     bold = !!(ms & 1); italic = !!(ms & 2);
   }
-  return { family, bold, italic, cover: coverage(fd, t) };
+  // localized family names (win platform): used for the East-Asian preview sheet
+  const loc = (ids) => { const l = (nm[1] || []).concat(nm[16] || []).find((r) => r.platform === 3 && ids.includes(r.lang) && r.text); return l ? l.text : ''; };
+  const local = { ko: loc([0x412]), ja: loc([0x411]), zh: loc([0x804, 0x404, 0xC04, 0x1004, 0x1404]) };
+  return { family, bold, italic, local, cover: coverage(fd, t) };
 }
 
 function readFile(file) {
@@ -204,7 +207,7 @@ function generate(opts) {
     faces.forEach((face, idx) => {
       if (!face) return;
       let e = fam.get(face.family);
-      if (!e) { e = { slots: [-1, -1, -1, -1, -1, -1, -1, -1], cover: [] }; fam.set(face.family, e); }
+      if (!e) { e = { slots: [-1, -1, -1, -1, -1, -1, -1, -1], cover: [], local: face.local }; fam.set(face.family, e); }
       const s = (face.bold ? 2 : 0) + (face.italic ? 1 : 0); // 0 regular, 1 italic, 2 bold, 3 bold italic
       if (e.slots[s * 2] < 0) { e.slots[s * 2] = fi; e.slots[s * 2 + 1] = idx; }
       if (s === 0 || !e.cover.length) e.cover = face.cover;
@@ -221,7 +224,8 @@ function generate(opts) {
   let js = '\uFEFFwindow["__all_fonts_js_version__"] = 2;\n\nwindow["__fonts_files"] = [\n' + files.map(q).join(',\n') + '\n];\n\n';
   js += 'window["__fonts_infos"] = [\n' + infos.map((x) => '[' + x.map((v) => (typeof v === 'string' ? q(v) : v)).join(',') + ']').join(',\n') + '\n];\n\n';
   js += 'window["__fonts_ranges"] = [\n' + ranges.join(',') + '\n];\n';
-  return { js, files, infos, ranges, bad };
+  const local = names.map((n) => fam.get(n).local);
+  return { js, files, infos, ranges, bad, local };
 }
 
 // scan, write AllFonts.js into outDir (and fonts.log like the native tool); extra = [{dir, recursive}] or files
@@ -231,6 +235,9 @@ function writeAllFonts(outDir, opts) {
   const tmp = path.join(outDir, 'AllFonts.js.tmp');
   fs.writeFileSync(tmp, r.js);
   fs.renameSync(tmp, path.join(outDir, 'AllFonts.js'));
+  const loc = {};
+  r.infos.forEach((x, i) => { if (r.local[i].ko || r.local[i].ja || r.local[i].zh) loc[x[0]] = r.local[i]; });
+  fs.writeFileSync(path.join(outDir, 'fonts-local.json'), JSON.stringify(loc)); // localized names for the East-Asian preview sheet
   fs.writeFileSync(path.join(outDir, 'fonts.log'), 'DAYLIGHT_FONTS_GEN_1\n' + r.files.join('\n') + '\n');
   return r;
 }

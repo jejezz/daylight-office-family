@@ -104,3 +104,6 @@
 
 ## 2026-11-19 - AllFonts.js generator (step A)
 - `app/fonts-gen.js` + `tools/gen-allfonts.js` write AllFonts.js from the installed fonts with our own sfnt reader; matches the stock cache on 305/308 families (rest = stock files that no longer exist). `tools/fonts-gen-check.js` ALL PASS (in build.ps1), `tools/fonts-gen-compare.js` diffs against a stock cache. x2t accepts it headless. Missing: thumbnails (C), font_selection.bin (B, core only), switching main.js / bootstrap to `build\fonts-own`, window test. EXPERIMENTS 55.
+
+## 2026-11-19 - font preview sheets (step C)
+- `tools/gen-thumbs.js` + `app/font-thumbs-enc.js`: the 10 `fonts_thumbnail*` sheets (png + .bin) rendered by Electron from the generated AllFonts.js (`gen-allfonts.js --thumbs`, ~12 s), localized names for `_ea`; encoder round trip in fonts-gen-check (ALL PASS). 13 fonts that Chromium refuses show in a fallback font. Looked at the sheets only; not tried in the editor's drop-down. Next: switch main.js / x2t / run.ps1 / bootstrap to `buildonts-own`, window test. EXPERIMENTS 56.

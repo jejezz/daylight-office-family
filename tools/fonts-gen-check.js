@@ -29,5 +29,17 @@ expect('ranges: triples, ascending, no overlap', ordered, R.length / 3 + ' range
 expect('ranges: font index points into infos', inRange);
 const covers = (cp) => { for (let i = 0; i < R.length; i += 3) if (R[i] <= cp && cp <= R[i + 1]) return true; return false; };
 expect('ranges cover Latin, Hangul syllables and CJK', covers(0x41) && covers(0xAC00) && covers(0x4E00));
+
+// preview sheet encoders (app/font-thumbs-enc.js): .bin round trip, long runs, PNG structure
+const enc = require('../app/font-thumbs-enc.js');
+const zlib = require('zlib');
+const px = new Uint8Array(30 * 4 * 3); // 3 rows of 30 x 4: mostly transparent, a few alpha values, a 600-pixel zero run split at 255
+px[5] = 1; px[6] = 255; px[40] = 128; px[119] = 7;
+const rt = enc.decodeBin(enc.encodeBin(30, 4, 3, px));
+expect('thumbnail .bin round trip (header, runs, values)', rt.width === 30 && rt.rowHeight === 4 && rt.count === 3 && Buffer.compare(Buffer.from(rt.alpha), Buffer.from(px)) === 0);
+const png = enc.encodePng(30, 12, px);
+const idat = (() => { let o = 8; while (o < png.length) { const n = png.readUInt32BE(o); if (png.toString('latin1', o + 4, o + 8) === 'IDAT') return png.subarray(o + 8, o + 8 + n); o += 12 + n; } })();
+const raw = idat && zlib.inflateSync(idat);
+expect('thumbnail .png: size and alpha of a pixel survive', png.readUInt32BE(16) === 30 && png.readUInt32BE(20) === 12 && !!raw && raw.length === (30 * 4 + 1) * 12 && raw[1 + 5 * 4 + 3] === px[5] && raw[(30 * 4 + 1) + 1 + 10 * 4 + 3] === px[40]);
 console.log(fail ? 'FAILED: ' + fail : 'ALL PASS');
 process.exit(fail ? 1 : 0);

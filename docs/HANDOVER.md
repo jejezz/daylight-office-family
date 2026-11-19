@@ -43,3 +43,5 @@ Plan is in `docs/EXPERIMENTS.md` section 54 (A: AllFonts.js in Node with an own 
 
 ## Font cache next steps (after 2026-11-19)
 Step A (AllFonts.js) is done, see `docs/EXPERIMENTS.md` section 55. Next: C thumbnails via Electron canvas (+ `.png.bin`), then switch main.js / bootstrap to `buildonts-own` and test in a window; B (`font_selection.bin`) only if the core renderer needs it.
+
+Update: step C (thumbnails) is done, see `docs/EXPERIMENTS.md` section 56. Remaining for the font cache: use `buildonts-own` in main.js (`--fonts`), x2t.js, run.ps1, bootstrap.ps1; window test of the font drop-down.
