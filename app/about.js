@@ -50,7 +50,7 @@ function getInfo(ctx) {
     texts: {
       aboutTitle: tx.aboutTitle, tagline: f(tx.tagline), sOrigin: tx.sOrigin, developer: f(tx.developer), modified: f(tx.modified),
       notEndorsed: f(tx.notEndorsed), sLicense: tx.sLicense, licenseText: tx.licenseText, warranty: tx.warranty,
-      sComponents: tx.sComponents, sSource: tx.sSource, sCredits: tx.sCredits, legalNote: tx.legalNote, close: tx.close,
+      sComponents: tx.sComponents, sSource: tx.sSource, sSupport: tx.sSupport, sCredits: tx.sCredits, legalNote: tx.legalNote, close: tx.close,
     },
     trademark: brand.trademark, // legal wording: not translated
     credits: brand.credits,

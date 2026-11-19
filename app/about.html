@@ -69,6 +69,11 @@
   </section>
 
   <section>
+    <h2 id="sSupport"></h2>
+    <div class="buttons" id="supportButtons"></div>
+  </section>
+
+  <section>
     <h2 id="sCredits"></h2>
     <ul id="credits"></ul>
   </section>
@@ -96,7 +101,7 @@
     $('close').textContent = i.texts.close;
     $('trademark').textContent = i.trademark;
     const licenseIds = ['license', 'thirdparty', 'agpl', 'electron', 'chromium'];
-    for (const b of i.buttons) button(b, licenseIds.indexOf(b.id) >= 0 ? 'licenseButtons' : 'sourceButtons');
+    for (const b of i.buttons) button(b, b.id === 'logs' ? 'supportButtons' : (licenseIds.indexOf(b.id) >= 0 ? 'licenseButtons' : 'sourceButtons'));
     for (const [k, v] of i.components) {
       const tr = document.createElement('tr');
       const a = document.createElement('td'); a.textContent = k;
