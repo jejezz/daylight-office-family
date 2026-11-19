@@ -113,3 +113,6 @@
 
 ## 2026-11-19 - font selection data (found in the window test)
 - Opening a document failed with the own font list: the engine needs `g_fonts_selection_bin` (CFontSelectList.Init). Step B done: `app/fonts-gen.js` writes it (+ `font_selection.bin`), fields identical to the stock records on 481 faces; run.ps1 regenerates build\fonts-own once. Window re-test pending. EXPERIMENTS 58.
+
+## 2026-11-19 - own font list confirmed in the window
+- Open document, drop-down previews, Korean names and Seoul Namsan all work with `build\fonts-own` (EXPERIMENTS 59). Font cache task closed; no dependency on an installed editor's cache any more.
