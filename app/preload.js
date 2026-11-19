@@ -37,6 +37,21 @@ if (!IS_START && arg('proto-font')) {
     new MutationObserver((m, o) => { if (applyUiFont(arg('proto-font'))) o.disconnect(); }).observe(document, { childList: true });
   }
 }
+// Look fix: the rounded ribbon panel reached below the blue header band (title + tabs row). The band is the background of
+// #toolbar; this strip extends it HEADER_EXTRA_PX further down (drawn over the first pixels of the gap above the ruler), so the
+// whole ribbon sits inside the blue header. Raise / lower the number to taste.
+const HEADER_EXTRA_PX = 8;
+if (!IS_START) {
+  const css = '#toolbar{position:relative}#toolbar::after{content:"";position:absolute;left:0;right:0;top:100%;height:' + HEADER_EXTRA_PX +
+    'px;background:var(--toolbar-header-document,#446995);pointer-events:none;z-index:50}';
+  const put = () => {
+    const root = document.documentElement;
+    if (!root || root.querySelector('style[data-dl-header]')) return !!root;
+    const st = document.createElement('style'); st.setAttribute('data-dl-header', '1'); st.textContent = css; root.appendChild(st);
+    return true;
+  };
+  if (!put()) new MutationObserver((m, o) => { if (put()) o.disconnect(); }).observe(document, { childList: true });
+}
 const DOCX = arg('proto-docx');
 const FRAME = (function () {
   try { return location.pathname.split('/').slice(-3).join('/'); } catch (e) { return '?'; }
