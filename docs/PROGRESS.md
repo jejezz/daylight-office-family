@@ -107,3 +107,6 @@
 
 ## 2026-11-19 - font preview sheets (step C)
 - `tools/gen-thumbs.js` + `app/font-thumbs-enc.js`: the 10 `fonts_thumbnail*` sheets (png + .bin) rendered by Electron from the generated AllFonts.js (`gen-allfonts.js --thumbs`, ~12 s), localized names for `_ea`; encoder round trip in fonts-gen-check (ALL PASS). 13 fonts that Chromium refuses show in a fallback font. Looked at the sheets only; not tried in the editor's drop-down. Next: switch main.js / x2t / run.ps1 / bootstrap to `buildonts-own`, window test. EXPERIMENTS 56.
+
+## 2026-11-19 - own font list wired in
+- main.js / x2t.js use `build\fonts-own` (fallback `build\fonts-cache`); run.ps1 generates it per editor tree (about 12 s, `-NoFontGen`), bootstrap.ps1 generates instead of copying. Headless checks pass; window test pending (first `run.ps1` will take ~12 s longer). EXPERIMENTS 57.

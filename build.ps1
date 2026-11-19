@@ -46,7 +46,7 @@ Write-Host '  ok'
 # ---- 3. headless checks ----
 if (-not $SkipTests) {
   Step '3. headless checks (no window)'
-  $fonts = Join-Path $root 'build\fonts-cache\AllFonts.js'
+  $fonts = Join-Path $root 'build\fonts-own\AllFonts.js'
   $checks = @('start-check.js', 'start-page-check.js', 'about-check.js', 'spell-check.js', 'frozen-check.js', 'fonts-gen-check.js')
   $failed = @()
   foreach ($c in $checks) {
@@ -57,7 +57,7 @@ if (-not $SkipTests) {
   }
   & node (Join-Path $root 'tools\gen-start-icons.js') --check | Out-Null
   if ($LASTEXITCODE -eq 0) { Write-Host '  gen-start-icons --check  in sync' } else { Write-Host '  gen-start-icons --check  FAILED (run node tools\gen-start-icons.js)'; $failed += 'gen-start-icons' }
-  if (-not (Test-Path $fonts)) { Write-Host '  note: build\fonts-cache is missing (bootstrap.ps1 copies it); some checks and the app need it' }
+  if (-not (Test-Path $fonts)) { Write-Host '  note: build\fonts-own is missing (bootstrap.ps1 / run.ps1 generate it); some checks and the app need it' }
   if ($failed.Count -gt 0) { throw ('checks failed: ' + ($failed -join ', ')) }
 }
 

@@ -8,6 +8,12 @@ const { spawn } = require('child_process');
 const ROOT = path.resolve(__dirname, '..');
 const UPSTREAM_DEFAULT = path.join(ROOT, '..', 'daylight-office-family', 'external', 'upstream-10.0.0.169');
 
+// Fonts folder (AllFonts.js + preview sheets): our own generated one when present, else the copy of an installed editor's cache.
+function fontsDefault() {
+  const own = path.join(ROOT, 'build', 'fonts-own');
+  return fs.existsSync(path.join(own, 'AllFonts.js')) ? own : path.join(ROOT, 'build', 'fonts-cache');
+}
+
 function esc(s) {
   return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
@@ -16,7 +22,7 @@ function esc(s) {
 function buildParams(o) {
   const up = o.upstream || UPSTREAM_DEFAULT;
   const themes = path.join(up, 'editors', 'sdkjs', 'slide', 'themes');
-  const fonts = o.fontsDir || path.join(ROOT, 'build', 'fonts-cache');
+  const fonts = o.fontsDir || fontsDefault();
   let x = '<?xml version="1.0" encoding="utf-8"?><TaskQueueDataConvert>';
   x += '<m_sFileFrom>' + esc(o.from) + '</m_sFileFrom>';
   x += '<m_sFileTo>' + esc(o.to) + '</m_sFileTo>';
@@ -52,4 +58,4 @@ function runX2t(o) {
   });
 }
 
-module.exports = { buildParams, runX2t, UPSTREAM_DEFAULT, ROOT };
+module.exports = { buildParams, runX2t, fontsDefault, UPSTREAM_DEFAULT, ROOT };

@@ -14,6 +14,7 @@ a.forEach((v, i) => { if (v === '--extra') dirs.push({ dir: path.resolve(a[i + 1
 const t0 = Date.now();
 const r = gen.writeAllFonts(out, { dirs });
 console.log('AllFonts.js: ' + r.files.length + ' files, ' + r.infos.length + ' families, ' + r.ranges.length / 3 + ' ranges, ' + (Date.now() - t0) + ' ms -> ' + out);
+require('fs').writeFileSync(path.join(out, 'fonts-source.txt'), up + '\n'); // which editor tree's fonts folder went in (run.ps1 regenerates when it changes)
 if (a.includes('--thumbs')) { // preview sheets, drawn by Electron (hidden window)
   const exe = process.env.ELECTRON_EXE || path.join(x2t.ROOT, 'app', 'node_modules', 'electron', 'dist', process.platform === 'win32' ? 'electron.exe' : 'electron');
   const p = require('child_process').spawnSync(exe, [path.join(__dirname, 'gen-thumbs.js'), out], { encoding: 'utf8' });

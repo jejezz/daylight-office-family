@@ -10,8 +10,8 @@
 #   2. the old repo next to this one             -> ..\daylight-office-family   (read-only reference; override with -OldRepo)
 #      with its pinned editor tree               -> external\upstream-10.0.0.169  (made by ITS tools\bootstrap.ps1 -> use -PrepareUpstream)
 #      optional: its branded overlay tree        -> build\app  (made by ITS tools\build.ps1 -> build.ps1 -Overlay)
-#   3. a font cache of an installed editor app   -> build\fonts-cache  (AllFonts.js, font_selection.bin, thumbnails)
-#      AllFonts.js holds absolute font paths of THIS PC, so it must be copied again on every PC (the shell has no generator yet).
+#   3. own font list for this PC                 -> build\fonts-own  (AllFonts.js + preview sheets, made by tools\gen-allfonts.js --thumbs)
+#      AllFonts.js holds absolute font paths of THIS PC, so it is generated on every PC (run.ps1 refreshes it when the editor tree changes).
 param(
   [string]$OldRepo = '',
   [switch]$CheckOnly,
@@ -76,20 +76,15 @@ if (-not (Test-Path (Join-Path $OldRepo 'tools\bootstrap.ps1'))) {
 }
 
 # ---- 4. font cache ------------------------------------------------------------------------------------------------
-Step '4. build\fonts-cache (AllFonts.js of THIS PC)'
-$cache = Join-Path $root 'build\fonts-cache'
-if ((Test-Path (Join-Path $cache 'AllFonts.js')) -and (Test-Path (Join-Path $cache 'font_selection.bin'))) { Ok 'font cache present' }
+Step '4. fonts (build\fonts-own: AllFonts.js + preview sheets of THIS PC)'
+$own = Join-Path $root 'build\fonts-own'
+$old4 = Join-Path $root 'build\fonts-cache'
+if ((Test-Path (Join-Path $own 'AllFonts.js')) -and (Test-Path (Join-Path $own 'fonts_thumbnail.png.bin'))) { Ok 'own font list present' }
+elseif (Test-Path (Join-Path $old4 'AllFonts.js')) { Ok 'old font cache present (build\fonts-cache); run.ps1 makes build\fonts-own on its next start' }
+elseif ($CheckOnly) { Todo 'font list: run bootstrap.ps1 without -CheckOnly (it generates build\fonts-own, about 12 s)' }
 else {
-  $cands = @('ONLYOFFICE', 'Daylight', 'DAYLIGHTOF') | ForEach-Object { Join-Path $env:LOCALAPPDATA "$_\DesktopEditors\data\fonts" }
-  $src = $cands | Where-Object { (Test-Path (Join-Path $_ 'AllFonts.js')) -and (Test-Path (Join-Path $_ 'font_selection.bin')) } | Select-Object -First 1
-  if ($src -and -not $CheckOnly) {
-    New-Item -ItemType Directory -Force $cache | Out-Null
-    Copy-Item (Join-Path $src '*') $cache -Force
-    Ok "copied from $src"
-  } elseif ($src) { Todo "font cache (found at $src; run bootstrap.ps1 without -CheckOnly)" }
-  else {
-    Todo 'font cache: install an ONLYOFFICE / Daylight desktop editor once, open any document (this makes the cache), then run bootstrap.ps1 again'
-  }
+  & node (Join-Path $root 'tools\gen-allfonts.js') --out $own --thumbs
+  if ($LASTEXITCODE -eq 0) { Ok 'generated build\fonts-own' } else { Todo 'font list: node tools\gen-allfonts.js --thumbs failed (is the editor tree prepared? is Electron installed?)' }
 }
 
 # ---- result -------------------------------------------------------------------------------------------------------
