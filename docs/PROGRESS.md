@@ -101,3 +101,6 @@
 - New About button "Open the log folder" (8 languages, `b_logs`, target `logs` = `build\bridge-log`, opened with `shell.openPath`; only the fixed id is accepted from the window). `about-check` covers the target. It sits in the source / links group. Not tried in a window.
 - About: the log button has its own section "Support" (8 languages, `sSupport`). Not tried in a window.
 - Start page: the app icon (cat) grows with a bounce while a file is dragged over the window (more over the drop zone) and returns when dropped / left (CSS only, reduced motion respected). Not tried in a window.
+
+## 2026-11-19 - AllFonts.js generator (step A)
+- `app/fonts-gen.js` + `tools/gen-allfonts.js` write AllFonts.js from the installed fonts with our own sfnt reader; matches the stock cache on 305/308 families (rest = stock files that no longer exist). `tools/fonts-gen-check.js` ALL PASS (in build.ps1), `tools/fonts-gen-compare.js` diffs against a stock cache. x2t accepts it headless. Missing: thumbnails (C), font_selection.bin (B, core only), switching main.js / bootstrap to `build\fonts-own`, window test. EXPERIMENTS 55.

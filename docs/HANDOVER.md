@@ -40,3 +40,6 @@ Drop zone opening documents; interface font on the start page / About / editors;
 
 ## Tomorrow (2026-11-20): AllFonts.js generator
 Plan is in `docs/EXPERIMENTS.md` section 54 (A: AllFonts.js in Node with an own sfnt reader, diffed against `build\fonts-cache`; B: font_selection.bin; C: thumbnails via Electron canvas). x2t needs none of these files. Also open: PDF open experiment, then packaging with Inno Setup (needs the font cache solved first).
+
+## Font cache next steps (after 2026-11-19)
+Step A (AllFonts.js) is done, see `docs/EXPERIMENTS.md` section 55. Next: C thumbnails via Electron canvas (+ `.png.bin`), then switch main.js / bootstrap to `buildonts-own` and test in a window; B (`font_selection.bin`) only if the core renderer needs it.

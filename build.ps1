@@ -47,7 +47,7 @@ Write-Host '  ok'
 if (-not $SkipTests) {
   Step '3. headless checks (no window)'
   $fonts = Join-Path $root 'build\fonts-cache\AllFonts.js'
-  $checks = @('start-check.js', 'start-page-check.js', 'about-check.js', 'spell-check.js', 'frozen-check.js')
+  $checks = @('start-check.js', 'start-page-check.js', 'about-check.js', 'spell-check.js', 'frozen-check.js', 'fonts-gen-check.js')
   $failed = @()
   foreach ($c in $checks) {
     Write-Host ('  ' + $c) -NoNewline

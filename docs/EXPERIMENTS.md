@@ -398,3 +398,16 @@ What the stock cache holds (this PC, 591 font files, 370 families before filteri
 - `font_selection.bin` (120 KB), `fonts.log` (version line + scanned paths), `fonts_thumbnail[_ea][@scale].png` + `.png.bin` (name sprites, 5 scales x 2).
 
 Plan (ground truth = this PC's stock cache, so each step can be diffed): A. `AllFonts.js` in Node (own sfnt reader: name table with all languages, OS/2 weight / panose / unicode ranges, head macStyle, cmap) incl. Seoul Namsan and the localized names (EXPERIMENTS 53); B. `font_selection.bin` (reverse engineered from the cache); C. thumbnails rendered in Electron (canvas) + the `.bin` sprite variant. Editors only need A and C; B is for the core renderer (x2t ran without it).
+
+## 55. AllFonts.js generator, step A done (2026-11-19)
+
+`app/fonts-gen.js`: own sfnt reader (table directory by offset, so big CJK fonts are not read whole): `name` (ID 1 / 16, English record first), `OS/2` fsSelection (bold / italic, `head.macStyle` fallback), `cmap` (formats 4, 12, 13, 6, 0) for coverage; `.ttc` faces by index. Writes `__fonts_files` (sorted, forward slashes), `__fonts_infos` (sorted by family, slots regular / italic / bold / bold italic as file index + face, like the stock file) and `__fonts_ranges`. `tools/gen-allfonts.js` scans the OS font folders (Windows: `Windows\Fonts`, per-user `Fonts`, `CloudFonts`) plus the tree's `fonts` folder (+ `--extra <dir>`, e.g. Seoul Namsan) into `build\fonts-own` (569 ms for 479 files).
+
+Facts found while reading the engine (word/cell sdk-all.js):
+- `__fonts_ranges` = triples `first, last, index into __fonts_infos` = the fallback font for those code points (the stock one prefers SimSun-ExtB / SimSun / Batang / ...). Own rule: preference list (Arial, Times New Roman, Segoe UI, Malgun Gothic, Batang, SimSun, ...), symbol / Nerd fonts last, and the previous range's font is kept while it still has the code point (826 ranges instead of 10 k).
+- `g_fonts_selection_bin` is read by no editor (not found in sdk-all.js); it is for the core renderer only, x2t ran without it (EXPERIMENTS 54). Not written.
+- `ASCW3` (= `fonts/ASC.ttf` of the tree) is an ordinary family entry that the engine treats specially; it comes out of the `fonts` folder scan like in the stock file.
+
+Diff against the stock cache (`tools/fonts-gen-compare.js`, same file list, only files that exist on this PC): 305 of 308 families have identical slots; the 2 others (Caladea, Noto Sans) differ only because the stock list pointed at files of another worktree's tree that are gone. Range coverage 153 796 vs 154 840 code points (the gap = those missing files). `tools/fonts-gen-check.js` (added to build.ps1) checks structure on this PC's own scan: ALL PASS. x2t converts xlsx -> Editor.bin -> xlsx with `fontsDir` = the generated folder (exit 0, headless).
+
+Not done: B (`font_selection.bin`), C (thumbnails `fonts_thumbnail*.png` + `.png.bin`: without them the editors' font list shows no previews, see EXPERIMENTS 33), wiring `build\fonts-own` into main.js / bootstrap instead of copying the installed editor app's cache, window test (editors with the generated AllFonts.js).
