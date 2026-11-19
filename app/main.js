@@ -313,8 +313,14 @@ function fontPathAllowed(p) {
   return FONT_ALLOW.has(n) || n.startsWith(norm(UPSTREAM) + '/') || n.startsWith(norm(FONTS) + '/');
 }
 
+let spellSvc = null;
+ipcMain.handle('proto:spell', (e, req) => (spellSvc ? spellSvc.handle(req) : null));
+
 app.whenReady().then(async () => {
   mainLog('timing: app ready');
+  // spell check: hunspell wasm engine + dictionaries of the install, user words in the app's user-data folder
+  spellSvc = require('./spell.js').create({ upstream: UPSTREAM, userDictFile: path.join(app.getPath('userData'), 'user-dictionary.txt'), log: mainLog });
+  mainLog('spell: ' + Object.keys(spellSvc.languages).length + ' dictionaries, user words ' + spellSvc.userWords.size);
   loadFontAllowList();
   // ascdesktop://fonts/<absolute path>  (font files and wasm modules requested by sdkjs)
   protocol.handle('ascdesktop', (req) => {
@@ -388,4 +394,5 @@ app.whenReady().then(async () => {
   }
 });
 
+app.on('before-quit', () => { if (spellSvc) spellSvc.stop(); });
 app.on('window-all-closed', () => app.quit());

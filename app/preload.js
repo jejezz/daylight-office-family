@@ -126,6 +126,7 @@ function sendPrinters() {
   }, (e) => log('proto:printers failed: ' + e));
 }
 
+let spellEpoch = 0;
 const OPENED = 'binary_content://proto-1';
 const impl = {
   // ---- needed to reach open ----
@@ -244,15 +245,24 @@ const impl = {
       if (r && r.length) { log('NATIVE->JS OpenFilenameDialog cb(' + short(r) + ')'); cb(multi ? r : r[0]); }
     });
   },
-  // SpellCheck(json): async; native answers via window.asc_nativeOnSpellCheck(<request + usrCorrect[]>).
-  // Stub: no dictionaries yet -> every word is "correct". "clear" = restart; {"type":"add"} = user dictionary.
+  // SpellCheck(json): async; native answers via window.asc_nativeOnSpellCheck(<request + usrCorrect[] / usrSuggest[]>).
+  // The engine (hunspell wasm + dictionaries of the install) runs in a worker thread of the main process (spell.js).
+  // "clear" = restart: drop everything queued and answer "clear" (sdkjs ignores all answers until it gets it);
+  // {"type":"add"} = add words to the user dictionary (no answer).
   SpellCheck(s) {
+    if (s === 'clear') {
+      spellEpoch++;
+      setTimeout(() => { if (window.asc_nativeOnSpellCheck) window.asc_nativeOnSpellCheck('clear'); }, 0);
+      return;
+    }
     let req;
-    try { req = JSON.parse(s); } catch (e) { return; } // "clear": nothing queued, no answer needed
-    if (!req || req.type === 'add') return;
-    const n = Array.isArray(req.usrWords) ? req.usrWords.length : 0;
-    req.usrCorrect = new Array(n).fill(true);
-    setTimeout(() => { if (window.asc_nativeOnSpellCheck) window.asc_nativeOnSpellCheck(req); }, 0);
+    try { req = JSON.parse(s); } catch (e) { return; }
+    if (!req) return;
+    const epoch = spellEpoch;
+    ipcRenderer.invoke('proto:spell', req).then((res) => {
+      if (!res || epoch !== spellEpoch) return; // no answer, or the request was cleared meanwhile
+      if (window.asc_nativeOnSpellCheck) window.asc_nativeOnSpellCheck(res);
+    }, (e) => log('spell failed: ' + e));
   },
   LocalFileGetImageUrl(src) { return localImageUrl(src); },
   endReporter() {}, // presenter-view window teardown (slide editor, fired right after open); presenter mode not implemented
