@@ -347,7 +347,7 @@
         themes: [{ id: 'theme-system', ko: '시스템 설정 따르기', en: 'Follow the system', type: 'system' }, { id: 'theme-night', ko: '어둡게', en: 'Dark', type: 'dark' }, { id: 'theme-white', ko: '밝게', en: 'Light', type: 'light' }],
         effectiveTheme: new URLSearchParams(location.search).get('theme') === 'light' ? 'theme-white' : 'theme-night', themeType: new URLSearchParams(location.search).get('theme') === 'light' ? 'light' : 'dark', recents: new URLSearchParams(location.search).get('empty') ? [] : sample }),
       recents: () => Promise.resolve(sample), onRecents: noop, onMessage: noop, create: noop, openDialog: noop, openRecent: noop, explore: noop, pin: noop, remove: noop, removeAll: noop,
-      applySettings: noop, about: noop, log: noop, pathOf: () => '', openPaths: () => Promise.resolve(0), openUriList: () => Promise.resolve(0),
+      applySettings: noop, fonts: () => Promise.resolve(null), about: noop, log: noop, pathOf: () => '', openPaths: () => Promise.resolve(0), openUriList: () => Promise.resolve(0),
     };
   }
 
@@ -415,8 +415,11 @@
     const ko = /^ko/i.test(init.settings.lang);
     for (const t of init.themes) { const o = el('option', null, ko ? t.ko : t.en); o.value = t.id; theme.appendChild(o); }
     lang.value = init.settings.lang; theme.value = init.settings.theme; $('inpUser').value = init.settings.username || '';
-    // a select (not an input with a datalist: that one filters its list by the text already in the box, so after a font was
-    // chosen only that one font was left in the list). First entry = default; every font is drawn in its own font.
+    fillFonts(init.settings.uiFont || '');
+  }
+  // a select (not an input with a datalist: that one filters its list by the text already in the box, so after a font was
+  // chosen only that one font was left in the list). First entry = default; every font is drawn in its own font.
+  function fillFonts(cur) {
     const isKo = /^ko/i.test(init.settings.lang);
     const sel = $('selFont'); sel.textContent = '';
     const addFont = (value, text) => {
@@ -427,7 +430,6 @@
     addFont('', S.fontDefault);
     // entries {v, ko}: the value is the family name (what is stored), the text is the Korean name when the UI is Korean
     const entries = (init.fonts || []).map((f) => (typeof f === 'string' ? { v: f, ko: '' } : f));
-    const cur = init.settings.uiFont || '';
     const label = (f) => (f.v === 'Seoul Namsan' ? S.fontNamsan : (isKo && f.ko ? f.ko : f.v));
     const pinned = entries.filter((f) => f.v === 'Seoul Namsan');
     const rest = entries.filter((f) => f.v !== 'Seoul Namsan').sort((a, b) => label(a).localeCompare(label(b), langOf(init.settings.lang)));
@@ -442,7 +444,14 @@
     const st = fontStack($('selFont').value);
     if (st) $('fontPreview').style.fontFamily = st; else $('fontPreview').style.removeProperty('font-family');
   }
-  function openSettings() { fillSettings(); $('dlgSettings').showModal(); }
+  function openSettings() {
+    fillSettings(); $('dlgSettings').showModal();
+    // the shell repeats the system font dump when the last one is old: refill the box when the list changed (keeps the choice made meanwhile)
+    api.fonts().then((list) => {
+      if (!Array.isArray(list) || JSON.stringify(list) === JSON.stringify(init.fonts)) return;
+      init.fonts = list; fillFonts($('selFont').value);
+    }).catch(() => {});
+  }
   function applySettings() {
     const s = { lang: $('selLang').value, theme: $('selTheme').value, username: $('inpUser').value.trim() || init.settings.username, font: sanitizeFont($('selFont').value) };
     api.applySettings(s);

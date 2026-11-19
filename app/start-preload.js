@@ -39,6 +39,7 @@ contextBridge.exposeInMainWorld('startAPI', {
   applySettings: (s) => ipcRenderer.send('start:cmd', 'settings:apply', JSON.stringify({
     langid: String(s.lang || ''), uitheme: String(s.theme || ''), username: String(s.username || ''), uifont: String(s.font || ''),
   })),
+  fonts: () => ipcRenderer.invoke('start:fonts'),
   about: () => ipcRenderer.send('about:show'),
   log: (msg) => ipcRenderer.send('start:log', String(msg).slice(0, 200)),
   // Dropped files. A File object can be handed to ONE bridge function at a time (a whole FileList is not carried across

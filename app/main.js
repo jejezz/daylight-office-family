@@ -431,11 +431,11 @@ const SYSFONT_FILE = () => path.join(app.getPath('userData'), 'system-fonts.json
 const SYSFONT_PS = "[Console]::OutputEncoding=[Text.Encoding]::UTF8; Add-Type -AssemblyName PresentationCore; $r=@(); "
   + "foreach($f in [Windows.Media.Fonts]::SystemFontFamilies){ $h=@{}; foreach($k in $f.FamilyNames.Keys){ $h[$k.IetfLanguageTag.ToLower()]=$f.FamilyNames[$k] }; "
   + "$en=$h['en-us']; if(-not $en){$en=$f.Source}; $r+=[pscustomobject]@{en=$en;ko=$h['ko-kr']} }; ConvertTo-Json -InputObject $r -Compress";
-let sysFonts = null, sysFontsJob = null;
+let sysFonts = null, sysFontsJob = null, sysFontsAt = 0; // sysFontsAt: when the last dump finished (fonts installed later show up in the next one)
 function refreshSystemFonts() {
   if (sysFontsJob) return sysFontsJob;
-  if (process.platform !== 'win32') return (sysFontsJob = Promise.resolve([]));
-  try { sysFonts = startMod.parseSystemFonts(fs.readFileSync(SYSFONT_FILE(), 'utf8')); } catch (e) { /* no cache yet */ }
+  if (process.platform !== 'win32') return Promise.resolve([]);
+  if (!sysFonts) { try { sysFonts = startMod.parseSystemFonts(fs.readFileSync(SYSFONT_FILE(), 'utf8')); } catch (e) { /* no cache yet */ } }
   const t0 = Date.now();
   sysFontsJob = new Promise((resolve) => {
     require('child_process').execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', SYSFONT_PS],
@@ -443,6 +443,7 @@ function refreshSystemFonts() {
         const list = err ? [] : startMod.parseSystemFonts(out);
         if (list.length) { sysFonts = list; try { fs.writeFileSync(SYSFONT_FILE(), out.replace(/^﻿/, '')); } catch (e) { /* cache is optional */ } }
         mainLog('system fonts: ' + (list.length || 'dump failed (' + (err ? err.message : 'empty') + ')') + ' in ' + (Date.now() - t0) + ' ms');
+        sysFontsAt = Date.now(); sysFontsJob = null;
         resolve(sysFonts || []);
       });
   });
@@ -541,6 +542,12 @@ ipcMain.handle('start:init', async () => {
   return Object.assign(startSvc.initData({
     product: about.brand.product, version: app.getVersion(), effectiveTheme: editorTheme(), fonts: fontList(),
   }), { fontCss: namsanCss() });
+});
+// the settings dialog asks again when it opens: a dump older than 30 s is repeated first (about 1 s), so a font installed while the
+// app runs shows up without a restart
+ipcMain.handle('start:fonts', async () => {
+  if (Date.now() - sysFontsAt > 30000) await Promise.race([refreshSystemFonts(), new Promise((r) => setTimeout(r, 6000))]);
+  return fontList();
 });
 // what the start page does and sees (its own preload has no log file): written to the bridge log
 ipcMain.on('start:log', (e, msg) => mainLog('start page: ' + String(msg).slice(0, 200)));

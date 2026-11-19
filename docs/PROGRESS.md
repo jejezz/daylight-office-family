@@ -90,3 +90,6 @@
 
 ## 2026-11-19 - start screen in 8 languages
 - `app/start-page.js`: ja, zh, de, fr, es, ru added to ko / en (same set as the About screen, 40 texts each; other languages show English). `start-page-check` checks every language for missing / empty / unknown keys and the language mapping. Translations are mine, not reviewed by a native speaker. Not tried in a window.
+
+## 2026-11-19 - font list refresh
+- The settings dialog asks the shell (`start:fonts`) when it opens; a system font dump older than 30 s is repeated first (about 1 s) and the box is refilled when the list changed (the choice made meanwhile is kept). A font installed while the app runs shows up without a restart. Headless checks pass; not tried in a window.
