@@ -2,7 +2,7 @@
 // Prototype shell: one BrowserWindow per document (session = work dir with Editor.bin + changes/).
 // file:// page origin (old upstream install tree), AllFonts.js and font thumbnails served from build/fonts-cache.
 // Open: Ctrl+O / File menu (or command-line file args) -> x2t converts to Editor.bin -> new window.
-const { app, BrowserWindow, protocol, net, ipcMain, dialog, Menu, shell } = require('electron');
+const { app, BrowserWindow, protocol, net, ipcMain, dialog, Menu, shell, nativeTheme } = require('electron');
 const x2t = require('./x2t.js');
 const path = require('path');
 const fs = require('fs');
@@ -10,6 +10,10 @@ const { pathToFileURL } = require('url');
 const about = require('./about.js');
 const TITLE_SUFFIX = ' - ' + about.brand.product;      // window title: "<document> - Daylight Office"
 const APP_ICON = path.join(__dirname, 'assets', 'app.ico');
+const startMod = require('./start.js');
+const START = process.argv.includes('--start'); // open the start screen instead of a document
+let startSvc = null; // recents / settings / templates (created when the app is ready)
+let startWin = null;
 
 const ROOT = path.resolve(__dirname, '..');
 function arg(name, dflt) {
@@ -71,20 +75,12 @@ function createDocWindow(s) {
       nodeIntegration: false,
       nodeIntegrationInSubFrames: true, // the editor runs in an iframe created by api.js
       sandbox: false,                   // preload needs fs
-      additionalArguments: ['--proto-bin=' + s.bin, '--proto-log=' + LOGFILE, '--proto-title=' + s.title, '--proto-docx=' + s.source, '--proto-theme=' + arg('theme', '')],
+      additionalArguments: ['--proto-bin=' + s.bin, '--proto-log=' + LOGFILE, '--proto-title=' + s.title, '--proto-docx=' + s.source, '--proto-theme=' + editorTheme(), '--proto-system=' + systemTheme()],
     },
   });
   const id = win.webContents.id;
   sessions.set(id, s);
-  win.on('closed', () => {
-    sessions.delete(id);
-    // helper windows (hidden print window, PDF viewer) also count for 'window-all-closed': when the last document
-    // window is gone, close them and quit so no stale process stays behind.
-    if (sessions.size === 0) {
-      for (const w of BrowserWindow.getAllWindows()) { try { w.destroy(); } catch (e) { /* ignore */ } }
-      app.quit();
-    }
-  });
+  win.on('closed', () => { sessions.delete(id); maybeQuit(); });
   // The editor sets a beforeunload guard while the document is modified. Electron silently cancels
   // the close in that case unless this event is handled -> the window "cannot be closed".
   // Ask the user; preventDefault() here means "ignore the guard and close".
@@ -104,7 +100,7 @@ function createDocWindow(s) {
     mainLog('console[' + d.level + '] ' + String(d.message).slice(0, 300) + ' @' + (d.sourceId || '') + ':' + (d.lineNumber || ''));
   });
   const q = new URLSearchParams({
-    lang: 'ko', title: s.title, filetype: s.ext, doctype: s.kind.doctype, mode: 'edit', username: 'proto', userid: 'proto',
+    lang: startSvc ? startSvc.editorLang() : 'ko', title: s.title, filetype: s.ext, doctype: s.kind.doctype, mode: 'edit', username: 'proto', userid: 'proto',
   });
   mainLog('timing: window created, loading ' + s.title);
   win.webContents.on('did-finish-load', () => mainLog('timing: did-finish-load (top frame) ' + s.title));
@@ -112,7 +108,17 @@ function createDocWindow(s) {
   return win;
 }
 
-async function openFile(file) {
+// helper windows (hidden print window, PDF viewer) also count for 'window-all-closed': once the last document window
+// and the start window are gone, close them and quit so no stale process stays behind.
+function maybeQuit() {
+  const startOpen = startWin && !startWin.isDestroyed();
+  if (sessions.size === 0 && !startOpen) {
+    for (const w of BrowserWindow.getAllWindows()) { try { w.destroy(); } catch (e) { /* ignore */ } }
+    app.quit();
+  }
+}
+
+async function openFile(file, opts) {
   const c = await convertToBin(file);
   if (!c.ok) {
     dialog.showErrorBox('Open failed', file + '\n' + c.msg);
@@ -120,9 +126,12 @@ async function openFile(file) {
   }
   // stale changes must never be applied to a new Editor.bin (fresh work dir, so normally none)
   try { fs.rmSync(path.join(c.work, 'changes'), { recursive: true, force: true }); } catch (e) { /* ignore */ }
-  return createDocWindow({
-    work: c.work, bin: c.bin, kind: c.kind, ext: c.ext, source: file, title: path.basename(file), saving: false,
+  const isNew = !!(opts && opts.isNew);
+  const w = createDocWindow({
+    work: c.work, bin: c.bin, kind: c.kind, ext: c.ext, source: file, title: path.basename(file), saving: false, isNew,
   });
+  if (!isNew) recentAdd(file); // a new document joins the list when it is saved for the first time
+  return w;
 }
 
 // ---- save: Editor.bin (+ changes/changes0.json written by the preload) -> x2t ----
@@ -156,12 +165,12 @@ ipcMain.handle('proto:save', async (e, o) => {
     const canSaveCurrent = list.some((f) => f.ext === s.ext && f.ext !== 'pdf');
     let fmt = forced || s.saveFmt || s.kind.fmt;
     let target;
-    if (isSaveAs || forced || !canSaveCurrent) {
+    if (isSaveAs || forced || !canSaveCurrent || s.isNew) {
       const offered = forced ? list.filter((f) => f.code === forced) : list;
       const base = path.basename(s.source, path.extname(s.source));
       const startExt = (offered.find((f) => f.ext === s.ext) || offered[0] || { ext: s.ext }).ext;
       const r = await dialog.showSaveDialog(BrowserWindow.fromWebContents(e.sender), {
-        defaultPath: path.join(path.dirname(s.source), base + '.' + startExt),
+        defaultPath: path.join(s.isNew ? app.getPath('documents') : path.dirname(s.source), base + '.' + startExt),
         filters: (offered.length ? offered : list).map((f) => ({ name: f.name, extensions: [f.ext] })),
       });
       mainLog('save-dialog -> ' + (r.canceled ? 'canceled' : r.filePath));
@@ -197,9 +206,11 @@ ipcMain.handle('proto:save', async (e, o) => {
     if (!ok) { try { fs.unlinkSync(part); } catch (e5) { /* ignore */ } }
     mainLog('save: x2t exit=' + r.code + ' ok=' + ok + ' ' + (ok ? '' : (r.stdout + r.stderr).slice(0, 300)));
     let setSource = null;
-    if (ok && (isSaveAs || forced || !canSaveCurrent)) {
+    if (ok && (isSaveAs || forced || !canSaveCurrent || s.isNew)) {
       // the saved file becomes the document (a PDF is only an export: the editable document stays as it was)
       if (fmt !== 513) {
+        s.isNew = false;
+        recentAdd(target);
         s.source = target; s.ext = path.extname(target).slice(1).toLowerCase(); s.saveFmt = fmt; s.inPlace = true;
         s.title = path.basename(target);
         const w = BrowserWindow.fromWebContents(e.sender);
@@ -275,6 +286,129 @@ ipcMain.on('proto:open-files', async (e, files) => {
     if (typeof f === 'string' && fs.existsSync(f)) { mainLog('drop: open ' + path.basename(f)); await openFile(f); }
   }
 });
+
+// ---- Start screen: the page is index.html of the editor tree (the old repo's overlay tree has its own design) ----
+// Page <-> shell contract: see app/start.js. Messages to the page go through the preload ('start:*' events).
+function editorTheme() {
+  // order: the theme the user chose in the settings > the --theme given at start (a default) > follow the system
+  const t = startSvc ? startSvc.settings.theme : '';
+  if (t && t !== 'theme-system') return t;
+  if (!t) { const forced = arg('theme', ''); if (forced) return forced; }
+  // "follow the system": the overlay tree overwrites theme-night / theme-white, the stock tree has theme-dark / classic light
+  const overlay = fs.existsSync(path.join(UPSTREAM, 'BUILD-INFO.txt'));
+  const dark = nativeTheme.shouldUseDarkColors;
+  return overlay ? (dark ? 'theme-night' : 'theme-white') : (dark ? 'theme-dark' : 'theme-classic-light');
+}
+const systemTheme = () => (nativeTheme.shouldUseDarkColors ? 'dark' : 'light');
+// Tell every page that the theme changed (native behaviour): the start screen listens to 'uitheme:changed' (it applies
+// the theme to its DOM only when told, the Apply button of its settings just sends settings:apply), the editors to
+// 'theme:changed' (web-apps Desktop.js -> Themes.setTheme). Frames of editor windows are reached with frame.send.
+function toEditors(cmd, param, exceptWebContentsId) {
+  for (const w of BrowserWindow.getAllWindows()) {
+    if (w.isDestroyed() || !sessions.has(w.webContents.id) || w.webContents.id === exceptWebContentsId) continue;
+    for (const fr of w.webContents.mainFrame.framesInSubtree) { try { fr.send('native:message', cmd, param); } catch (e) { /* frame gone */ } }
+  }
+}
+function broadcastTheme(id, exceptWebContentsId) {
+  toStart('start:message', 'uitheme:changed', id);
+  toEditors('theme:changed', id, exceptWebContentsId);
+  mainLog('theme -> ' + id);
+}
+function toStart(channel, ...args) { if (startWin && !startWin.isDestroyed()) startWin.webContents.send(channel, ...args); }
+function pushRecents() { if (startSvc) toStart('start:recents', startSvc.list()); }
+function recentAdd(file) { if (startSvc) { startSvc.addRecent(file); pushRecents(); } }
+
+async function openNew(kind) {
+  const f = startSvc.createNew(kind, path.join(app.getPath('temp'), 'daylight-new'));
+  if (!f) { dialog.showMessageBox(startWin || undefined, { type: 'info', message: '이 종류의 새 문서는 아직 지원하지 않습니다.', detail: String(kind) }); return; }
+  mainLog('start: new ' + kind + ' -> ' + path.basename(f));
+  await openFile(f, { isNew: true });
+}
+
+function createStartWindow() {
+  const theme = editorTheme();
+  startWin = new BrowserWindow({
+    width: 1100, height: 760, minWidth: 550, minHeight: 420, show: true, title: about.brand.product, icon: APP_ICON, autoHideMenuBar: true,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: false, nodeIntegration: false, nodeIntegrationInSubFrames: true, sandbox: false, // same bridge as the editors
+      additionalArguments: ['--proto-bin=' + path.join(app.getPath('temp'), 'daylight-start', 'Editor.bin'), '--proto-log=' + LOGFILE,
+        '--proto-title=start', '--proto-docx=', '--proto-theme=' + theme, '--proto-start=1', '--proto-system=' + systemTheme()],
+    },
+  });
+  startWin.setMenuBarVisibility(false);
+  startWin.on('closed', () => { startWin = null; maybeQuit(); });
+  startWin.webContents.on('will-navigate', (e, url) => { e.preventDefault(); mainLog('blocked navigation of the start window to ' + String(url).slice(0, 80)); });
+  startWin.webContents.on('console-message', (e, level, message, line, sourceId) => {
+    const d = (e && e.message !== undefined) ? e : { level, message, lineNumber: line, sourceId };
+    mainLog('start console[' + d.level + '] ' + String(d.message).slice(0, 300));
+  });
+  const q = new URLSearchParams({ lang: startSvc.editorLang(), uitheme: theme });
+  startWin.loadURL(pathToFileURL(path.join(UPSTREAM, 'index.html')).toString() + '?' + q.toString());
+  mainLog('timing: start window created');
+  return startWin;
+}
+
+const seenStartCmds = new Set();
+ipcMain.on('start:cmd', async (e, cmd, param) => {
+  if (!startSvc) return;
+  let p = param;
+  try { if (typeof p === 'string' && /^[{[]/.test(p)) p = JSON.parse(p); } catch (err) { /* keep the string */ }
+  switch (cmd) {
+    case 'app:onready':
+      toStart('start:message', 'app:ready', '');
+      toStart('start:message', 'addon:status', startSvc.addonMessage());
+      toStart('start:message', 'settings:init', startSvc.settingsInitMessage({ theme: editorTheme() }));
+      toStart('start:message', 'app:version', startSvc.versionMessage({ version: app.getVersion(), edition: about.brand.product, arch: process.arch }));
+      break;
+    case 'create:new': await openNew(String(p)); break;
+    case 'open:folder': {
+      const r = await dialog.showOpenDialog(startWin || undefined, {
+        properties: ['openFile', 'multiSelections'], defaultPath: (typeof p === 'string' && p) ? p : undefined,
+        filters: [{ name: 'Office files', extensions: Object.keys(KINDS) }],
+      });
+      if (!r.canceled) for (const f of r.filePaths) await openFile(f);
+      break;
+    }
+    case 'open:recent': {
+      const file = p && typeof p === 'object' ? (p.path || (startSvc.getPath(p.id) || '')) : '';
+      if (file && fs.existsSync(file)) await openFile(file);
+      else { mainLog('start: recent file is gone: ' + path.basename(String(file))); pushRecents(); }
+      break;
+    }
+    case 'files:explore':
+      if (p && typeof p === 'object' && typeof p.path === 'string' && fs.existsSync(p.path)) shell.showItemInFolder(p.path);
+      break;
+    case 'recent:pinned':
+      if (p && typeof p === 'object') { startSvc.pin(p.id, p.pinned); pushRecents(); }
+      break;
+    case 'settings:get': // the page asks for the user name at start and refuses to apply settings while it is empty
+      if (p === 'username') toStart('start:message', 'settings:username', startSvc.username());
+      break;
+    case 'settings:apply': {
+      const before = startSvc.settings.theme;
+      startSvc.applySettings(p);
+      mainLog('start: settings applied');
+      if (startSvc.settings.theme && startSvc.settings.theme !== before) broadcastTheme(startSvc.settings.theme);
+      break;
+    }
+    default:
+      if (!seenStartCmds.has(cmd)) { seenStartCmds.add(cmd); mainLog('start: ignored command ' + cmd); }
+  }
+});
+// the user switched the theme in an editor (View > Interface theme): keep it as the setting and tell the others
+ipcMain.on('editor:uitheme', (e, param) => {
+  if (!startSvc) return;
+  let name = '';
+  try { const o = JSON.parse(param); name = typeof o === 'string' ? o : (o && o.name) || ''; } catch (err) { name = String(param || ''); }
+  if (!/^theme-[a-z0-9-]+$/i.test(name) || name === startSvc.settings.theme) return;
+  startSvc.applySettings({ uitheme: name });
+  broadcastTheme(name, e.sender.id);
+});
+ipcMain.handle('start:recents', () => (startSvc ? startSvc.list() : []));
+ipcMain.on('start:remove', (e, id) => { if (startSvc) { startSvc.remove(id); pushRecents(); } });
+ipcMain.on('start:removeAll', () => { if (startSvc) { startSvc.removeAll(); pushRecents(); } });
+ipcMain.on('about:show', () => showAbout());
 
 // ---- About screen (licence: original developer, modified version + date, licence access) ----
 let aboutWin = null;
@@ -418,6 +552,12 @@ ipcMain.handle('proto:spell', (e, req) => (spellSvc ? spellSvc.handle(req) : nul
 
 app.whenReady().then(async () => {
   mainLog('timing: app ready');
+  nativeTheme.on('updated', () => {
+    const msg = JSON.stringify({ theme: { system: systemTheme() } });
+    toStart('start:message', 'renderervars:changed', msg);
+    toEditors('renderervars:changed', msg);
+  });
+  startSvc = startMod.create({ dir: app.getPath('userData'), upstream: UPSTREAM, log: mainLog });
   // spell check: hunspell wasm engine + dictionaries of the install, user words in the app's user-data folder
   spellSvc = require('./spell.js').create({ upstream: UPSTREAM, userDictFile: path.join(app.getPath('userData'), 'user-dictionary.txt'), log: mainLog });
   mainLog('spell: ' + Object.keys(spellSvc.languages).length + ' dictionaries, user words ' + spellSvc.userWords.size);
@@ -461,7 +601,11 @@ app.whenReady().then(async () => {
   ]));
 
   let win = null;
-  if (LEGACY_BIN) {
+  if (START) {
+    win = createStartWindow();
+    // files given on the command line open next to the start screen
+    for (const f of process.argv.slice(2).filter((a) => !a.startsWith('--') && fs.existsSync(a) && KINDS[path.extname(a).slice(1).toLowerCase()])) await openFile(path.resolve(f));
+  } else if (LEGACY_BIN) {
     // legacy: bin prepared by tools\run-proto.ps1
     const ext = path.extname(LEGACY_DOCX).slice(1).toLowerCase() || 'docx';
     const work = path.dirname(LEGACY_BIN);

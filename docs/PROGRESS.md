@@ -6,7 +6,8 @@
 - **확인(창)된 것:** 열기, 저장, 다른 이름으로 저장·PDF, 한글 입력·한자, 클립보드(키보드·리본), 이미지 삽입·붙여넣기(bmp/webp 변환·웹 이미지 포함)·끌어다 놓기, Office 문서 끌어다 놓기(새 창), 인쇄(docx), 맞춤법(영어·한국어), 글꼴 목록 미리보기.
 - **옛 오버레이 트리 재사용(2026-11-19, 창 확인):** 옛 저장소의 패치·테마·아이콘·한국어 용어·재빌드 엔진 트리(`build\app`)를 `-Upstream` 으로 읽기 전용 사용해 화면·용어·보기 탭 항목·탐색 "페이지" 탭이 옛 앱처럼 나옴. 열기 3.1 s(원본 트리 2.6 s). 이 트리에서의 저장·인쇄·그림은 미시험.
 - **정보(About) 화면(2026-11-19, 구현·헤드리스 통과, 창 확인 대기):** 도움말 > 정보 / About. 원 개발자(ONLYOFFICE, Ascensio System SIA), 수정본·수정일, 상표 문구, 라이선스 열기(LICENSE / 3DPARTYLICENSE / NOTICE / Electron / Chromium), 원본 소스 링크. 창 제목은 "문서 - Daylight Office", 앱 아이콘 적용. 수정일은 `app/brand.json`.
-- **아직:** 문서 탭, 시작 화면, 패키징, 복구, 입력 지연·대용량 성능 시험, xlsx/pptx 인쇄·쪽 범위, 폰트 목록 생성기(지금은 공식 앱 캐시 복사).
+- **시작 화면(2026-11-19, 구현·헤드리스 통과, 창 확인 대기):** `-Start` 로 실행. 옛 트리의 시작 화면(`index.html`)을 그대로 쓰고 최근 목록·새 문서(문서/스프레드시트/프레젠테이션)·열기·설정 저장·정보(우리 정보 창)를 구현. 새 문서는 첫 저장에서 이름을 묻고, 저장·열기한 파일은 최근 목록에 들어감. EXPERIMENTS 41.
+- **아직:** 문서 탭, 패키징, 복구, 입력 지연·대용량 성능 시험, xlsx/pptx 인쇄·쪽 범위, 폰트 목록 생성기(지금은 공식 앱 캐시 복사).
 - **다음 후보:** 오버레이 트리에서 저장·인쇄·그림·틀 고정 저장 시험, 성능 시험 이식, 문서 탭·시작 화면, 정보(About) 화면(`docs/COMPARISON.md` 7·8절).
 - 문서 안내: 함수 목록 `BRIDGE-INVENTORY.md`(8절에 예측 대 결과), 실험 기록 `EXPERIMENTS.md`(1~38절), 비교·판정 `COMPARISON.md`, 이어하기 `HANDOVER.md`.
 - 실행: `powershell -NoProfile -ExecutionPolicy Bypass -File tools\run-proto.ps1` (옛 실행이 남아 있으면 스크립트가 정리한다). 로그 `build\bridge-log\bridge-*.log`(시각 포함).
@@ -65,3 +66,8 @@
 - 2026-11-19 overlay tree runs on the Electron shell without errors (open+spell+theme switch); open 3.1 s vs 2.6 s stock. Visual check, save/print/picture on overlay still to confirm. EXPERIMENTS 39.
 - 2026-11-19 overlay tree visually confirmed (look, Korean terms, View tab items, Navigation pages). COMPARISON/PROGRESS/HANDOVER updated; new gaps: About screen/window title/app icon, save-print-picture on overlay.
 - 2026-11-19 committed e443ed2 (overlay support). About screen (Help > About), window title suffix, app icon implemented; headless check ALL PASS (tools/about-check.js); window check pending. EXPERIMENTS 40.
+- 2026-11-19 start screen: items 1-3 verified; settings Apply blocked by empty user name (settings:get username unanswered) -> fixed, -Theme now only a default. EXPERIMENTS 42. Window re-test pending.
+- 2026-11-19 settings Apply still failed: TypeError (addon state null) -> addon:status + useai:false added (EXPERIMENTS 43). Tab/window option stored only (no tabs yet). Window re-test pending.
+- 2026-11-19 settings Apply works (theme applied to new document windows); first paint of theme-gray wrong because type was guessed from the name -> THEME_TYPES table (EXPERIMENTS 44). Window re-test pending.
+- 2026-11-19 editors OK; start/settings screens did not take the theme: shell now sends uitheme:changed / theme:changed after Apply, stores theme chosen in editor View menu, forwards OS theme change (EXPERIMENTS 45). Window re-test pending.
+- 2026-11-19 start screen + settings + theme sync confirmed in the window. Committed. Open: tab/window setting has no effect (no tabs), recovery list empty, PDF form not supported, Electron menu bar still on document windows.

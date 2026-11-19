@@ -14,6 +14,7 @@ function arg(n) {
 const BIN = arg('proto-bin');
 const LOGFILE = arg('proto-log');
 const TITLE = arg('proto-title');
+const IS_START = arg('proto-start') === '1'; // this frame is the start screen, not an editor
 const DOCX = arg('proto-docx');
 const FRAME = (function () {
   try { return location.pathname.split('/').slice(-3).join('/'); } catch (e) { return '?'; }
@@ -245,7 +246,11 @@ const impl = {
   onDocumentModifiedChanged() {},
   onDocumentContentReady() {},
   SetFullscreen() {},
-  execCommand(cmd) { if (cmd === 'doc:onready') sendPrinters(); },
+  execCommand(cmd, param) {
+    if (cmd === 'doc:onready') sendPrinters();
+    if (!IS_START && cmd === 'uitheme:changed') ipcRenderer.send('editor:uitheme', param === undefined || param === null ? '' : String(param));
+    if (IS_START) ipcRenderer.send('start:cmd', String(cmd), param === undefined || param === null ? '' : String(param));
+  },
   // ---- changes / save (contract: desktop-sdk client_renderer_wrapper.cpp ~2251-2330) ----
   LocalFileGetOpenChangesCount() { return state.openChanges; },
   LocalFileSetOpenChangesCount(n) { state.openChanges = n | 0; },
@@ -365,7 +370,17 @@ const impl = {
   Cut() { ipcRenderer.send('proto:edit', 'cut'); },
   Paste() { ipcRenderer.send('proto:edit', 'paste'); },
   endReporter() {}, // presenter-view window teardown (slide editor, fired right after open); presenter mode not implemented
-  LocalFileRecents() {}, // real app answers asynchronously with the recent-files list; no-op for now
+  // ---- start screen (IS_START only; the editors call LocalFileRecents too and need no answer) ----
+  LocalFileRecents() { if (IS_START) ipcRenderer.invoke('start:recents').then((l) => { if (window.onupdaterecents) window.onupdaterecents(l); }); },
+  LocalFileRecovers() { if (IS_START) setTimeout(() => { if (window.onupdaterecovers) window.onupdaterecovers([]); }, 0); }, // no recovery yet
+  LocalFileRemoveRecent(id) { ipcRenderer.send('start:remove', id); },
+  LocalFileRemoveAllRecents() { ipcRenderer.send('start:removeAll'); },
+  LocalFileRemoveRecover() {},
+  LocalFileRemoveAllRecovers() {},
+  GetExternalClouds() { return []; },
+  setCookie() {},
+  checkAuth() {},
+
   attachEvent() {},
   SetLocalRestrictions() {},
   features: {},
@@ -399,7 +414,7 @@ const proxy = new Proxy(impl, {
 window.RendererProcessVariable = {
   // id from --theme (run-proto.ps1 -Theme): 'theme-night' / 'theme-white' are the two themes the old repo's palette
   // overwrites; default stays the upstream dark theme
-  theme: (function () { const id = arg('proto-theme') || 'theme-dark'; return { id, type: /white|light|classic/.test(id) ? 'light' : 'dark', system: 'dark' }; })(),
+  theme: (function () { const id = arg('proto-theme') || 'theme-dark'; return { id, type: require('./start.js').themeType(id), system: arg('proto-system') || 'dark' }; })(),
   localthemes: {},
   defaultPrinterName: '',
 };
@@ -410,3 +425,18 @@ window.addEventListener('error', (e) => log('window error: ' + e.message + ' @' 
 window.addEventListener('unhandledrejection', (e) => log('unhandled rejection: ' +
   (e.reason && e.reason.stack ? String(e.reason.stack).split('\n').slice(0, 6).join('\n') : String(e.reason))));
 
+
+// ---- start screen only ----
+if (IS_START) {
+  ipcRenderer.on('start:recents', (e, list) => { if (window.onupdaterecents) window.onupdaterecents(list); });
+  ipcRenderer.on('start:message', (e, cmd, param) => { if (window.on_native_message) window.on_native_message(cmd, param); });
+  // The page's About button (rail item) would open the bundle's own modal; the licence screen of this app is ours.
+  document.addEventListener('click', (e) => {
+    // the page's own About button is the first button of the rail (the start script clicks the same element)
+    const b = e.target && e.target.closest ? e.target.closest('.tool-menu button.menu-btn') : null;
+    if (b && b === document.querySelector('.tool-menu button.menu-btn')) { e.preventDefault(); e.stopPropagation(); ipcRenderer.send('about:show'); }
+  }, true);
+}
+
+// ---- messages from the shell to any frame (theme changes etc.), like the native app's on_native_message calls ----
+ipcRenderer.on('native:message', (e, cmd, param) => { if (typeof window.on_native_message === 'function') window.on_native_message(cmd, param); });

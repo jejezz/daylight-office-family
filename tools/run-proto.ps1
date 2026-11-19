@@ -3,7 +3,8 @@
 # Close: close the window (app quits on window-all-closed), or Ctrl+C here,
 #        or from another shell: Stop-Process -Name electron -Force
 # Bridge log: build\bridge-log\bridge-<timestamp>.log (every AscDesktopEditor access + renderer console).
-param([string]$Docx = "", [string]$AutoQuit = "", [string]$Upstream = "", [string]$Theme = "")
+param([string]$Docx = "", [string]$AutoQuit = "", [string]$Upstream = "", [string]$Theme = "", [switch]$Start)
+# -Start: start screen first (no document is opened or converted up front)
 # -Upstream <dir>: use another upstream-shaped tree (the patched/branded overlay tree of the old repo, read only)
 # -Theme theme-night|theme-white|theme-dark: colour theme id handed to the editor (default theme-dark)
 $ErrorActionPreference = "Stop"
@@ -21,6 +22,21 @@ if ($stale.Count -gt 0) {
   foreach ($p in $stale) { Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue }
 }
 
+$extra = @(); if ($AutoQuit -ne "") { $extra += ("--autoquit=" + $AutoQuit) }
+if ($Upstream -ne "") {
+  if (-not (Test-Path (Join-Path $Upstream "editors\web-apps"))) { throw "not an upstream-shaped tree: $Upstream" }
+  $extra += ("--upstream=" + (Resolve-Path $Upstream).Path)
+}
+if ($Theme -ne "") { $extra += ("--theme=" + $Theme) }
+
+# -Start: open the start screen (recent files, new document, settings, about); documents are opened from there
+if ($Start) {
+  Write-Host "starting Electron with the start screen (close all windows to exit)"
+  & $electron $app "--start" $extra
+  Write-Host ("electron exit code: " + $LASTEXITCODE)
+  exit 0
+}
+
 if ($Docx -ne "") { & (Join-Path $here "x2t-docx-to-bin.ps1") -Docx $Docx }
 else { & (Join-Path $here "x2t-docx-to-bin.ps1") }
 $bin = Join-Path $root "build\x2t-out\Editor.bin"
@@ -30,12 +46,6 @@ $title = "hello.docx"
 if ($Docx -ne "") { $title = Split-Path -Leaf $Docx }
 $docxArg = $Docx
 if ($docxArg -eq "") { $docxArg = Join-Path (Split-Path -Parent $root) "daylight-office-family\tests\data\hello.docx" }
-$extra = @(); if ($AutoQuit -ne "") { $extra += ("--autoquit=" + $AutoQuit) }
-if ($Upstream -ne "") {
-  if (-not (Test-Path (Join-Path $Upstream "editors\web-apps"))) { throw "not an upstream-shaped tree: $Upstream" }
-  $extra += ("--upstream=" + (Resolve-Path $Upstream).Path)
-}
-if ($Theme -ne "") { $extra += ("--theme=" + $Theme) }
 Write-Host "starting Electron (close the window to exit)"
 & $electron $app ("--bin=" + $bin) ("--title=" + $title) ("--docx=" + $docxArg) $extra
 Write-Host ("electron exit code: " + $LASTEXITCODE)
