@@ -34,6 +34,12 @@ dialog, select { scrollbar-width: thin; scrollbar-color: var(--scroll) transpare
 
 .hero { display: flex; align-items: center; gap: 14px; margin-bottom: 22px; }
 .hero img { width: 64px; height: 64px; border-radius: 14px; object-fit: contain; }
+/* the app icon (the cat) grows with a small bounce while a file is dragged over the window, bigger over the drop zone, and goes
+   back to its size when the file is dropped or leaves. Opening / closing use different curves: overshoot going up, calm coming down. */
+.hero img { transform-origin: 50% 60%; transition: transform .28s ease-out; }
+body.armed .hero img { transform: scale(1.25); transition: transform .45s cubic-bezier(.34, 1.56, .64, 1); }
+body.armed:has(.zone.hot) .hero img { transform: scale(1.45); }
+@media (prefers-reduced-motion: reduce) { .hero img, body.armed .hero img { transition-duration: .01s; } }
 .hero h1 { margin: 0; font-size: 22px; line-height: 1.2; }
 .hero p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
 

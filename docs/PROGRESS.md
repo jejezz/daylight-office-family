@@ -100,3 +100,4 @@
 ## 2026-11-19 - About: open the log folder
 - New About button "Open the log folder" (8 languages, `b_logs`, target `logs` = `build\bridge-log`, opened with `shell.openPath`; only the fixed id is accepted from the window). `about-check` covers the target. It sits in the source / links group. Not tried in a window.
 - About: the log button has its own section "Support" (8 languages, `sSupport`). Not tried in a window.
+- Start page: the app icon (cat) grows with a bounce while a file is dragged over the window (more over the drop zone) and returns when dropped / left (CSS only, reduced motion respected). Not tried in a window.

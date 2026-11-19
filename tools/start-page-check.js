@@ -86,6 +86,9 @@ expect('icons: HTML block is in sync with the SVG files (run tools/gen-start-ico
 expect('icons: one colour (currentColor) so they follow the theme', /svg\s*\{[^}]*fill:\s*currentColor/.test(css) && !/<symbol[^>]*fill="#/.test(html));
 expect('scrollbar: themed (scrollbar-color from the palette) and color-scheme dark / light', /scrollbar-color:\s*var\(--scroll\)/.test(css) && /color-scheme:\s*dark/.test(css) && /color-scheme:\s*light/.test(css) && /--scroll:/.test(css));
 expect('bottom cards: 2 x 2 grid (one column only on a very narrow window)', /\.new-cards\s*\{[^}]*grid-template-columns:\s*repeat\(2,/.test(css) && /max-width:\s*480px\)\s*\{\s*\.new-cards/.test(css));
+expect('app icon (cat): grows with an overshoot curve while a file is dragged, more over the zone, back to size otherwise; reduced motion respected',
+  css.indexOf('body.armed .hero img { transform: scale(1.') >= 0 && css.indexOf('cubic-bezier(.34, 1.56') >= 0 && css.indexOf('body.armed:has(.zone.hot) .hero img { transform: scale(') >= 0
+  && css.indexOf('.hero img { transform-origin') >= 0 && /prefers-reduced-motion: reduce/.test(css));
 expect('drop zone states in the CSS (armed / hot)', /body\.armed \.zone/.test(css) && /\.zone\.hot/.test(css));
 
 // ---- security ----
