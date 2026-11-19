@@ -3,7 +3,7 @@
 // Unknown names are logged and return undefined (NOT a fake function), so that sdkjs feature checks
 // like  AscDesktopEditor["X"] && ...  keep their meaning; a following call will throw visibly.
 const fs = require('fs');
-const { ipcRenderer } = require('electron');
+const { ipcRenderer, webUtils } = require('electron');
 const path = require('path');
 const argv = process.argv;
 function arg(n) {
@@ -137,6 +137,47 @@ function sendPrinters() {
 }
 
 let spellEpoch = 0;
+
+// ---- drag & drop of files from the OS ----
+let dropFiles = [];
+const OFFICE_EXT = /\.(docx|doc|odt|rtf|xlsx|xls|ods|pptx|ppt|odp)$/i;
+function isImageHeader(b) {
+  if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return true;               // png
+  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return true;                               // jpg
+  if (b.toString('latin1', 0, 4) === 'GIF8') return true;                                          // gif
+  if (b[0] === 0x42 && b[1] === 0x4d) return true;                                                 // bmp
+  if (b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP') return true; // webp
+  if (b[0] === 0 && b[1] === 0 && b[2] === 1 && b[3] === 0) return true;                          // ico
+  if ((b[0] === 0x49 && b[1] === 0x49 && b[2] === 0x2a && b[3] === 0) || (b[0] === 0x4d && b[1] === 0x4d && b[2] === 0 && b[3] === 0x2a)) return true; // tiff
+  return false;
+}
+const dragHasFiles = (e) => !!(e.dataTransfer && Array.from(e.dataTransfer.types || []).indexOf('Files') >= 0);
+// capture phase = before the editor's own ondragover / ondrop handlers
+// While dragging, only the MIME types of the files are known (not the names). sdkjs' ondragover answers dropEffect
+// 'none' for anything that is not a picture, and with 'none' Chromium never fires `drop`. Office documents (and files
+// of unknown type) must be droppable, so for those this listener allows the drop and keeps sdkjs' handler out of it.
+const OFFICE_MIME = /officedocument|msword|ms-excel|ms-powerpoint|opendocument|\/rtf/i;
+function dragWantsOffice(e) {
+  const items = Array.from((e.dataTransfer && e.dataTransfer.items) || []).filter((i) => i.kind === 'file');
+  if (!items.length) return false;
+  if (items.some((i) => /^image\//i.test(i.type))) return false; // pictures: the editor handles them (inline drop target)
+  return items.some((i) => !i.type || OFFICE_MIME.test(i.type));
+}
+window.addEventListener('dragover', (e) => {
+  if (!dragHasFiles(e)) return;
+  e.preventDefault();
+  if (dragWantsOffice(e)) { e.dataTransfer.dropEffect = 'copy'; e.stopPropagation(); }
+}, true);
+window.addEventListener('drop', (e) => {
+  if (!dragHasFiles(e)) return;
+  e.preventDefault(); // without this Chromium navigates the window to the dropped file
+  let paths = [];
+  try { paths = Array.from(e.dataTransfer.files).map((f) => webUtils.getPathForFile(f)).filter(Boolean); } catch (err) { log('drop: path lookup failed: ' + err.message); }
+  const office = paths.filter((p) => OFFICE_EXT.test(p));
+  log('drop: ' + paths.length + ' file(s), ' + office.length + ' office document(s)');
+  if (office.length) { e.stopPropagation(); ipcRenderer.send('proto:open-files', office); return; }
+  dropFiles = paths; // read by the editor's drop handler through GetDropFiles()
+}, true);
 const OPENED = 'binary_content://proto-1';
 const impl = {
   // ---- needed to reach open ----
@@ -303,6 +344,23 @@ const impl = {
   },
   // Ribbon / context-menu Copy, Cut, Paste (sdkjs asc_desktop_copypaste): native runs the editing command on the frame
   // that has the focus, which fires the normal clipboard events on the editor's hidden textarea.
+  // ---- dropping files from the OS (contract: sdkjs Local/common.js InitDragAndDrop, native SetDropFiles etc.) ----
+  // Native fills the list when the drag enters; sdkjs' ondrop then calls GetDropFiles() (returns and clears it) and
+  // IsImageFile(path) and inserts a picture. Here the paths are read in a capture-phase drop listener (below) that runs
+  // before sdkjs' handler. Office documents are not picture drops: they open as new documents (DropOfficeFiles).
+  SetDropFiles(list) { dropFiles = Array.isArray(list) ? list.map(String) : []; },
+  ClearDropFiles() { dropFiles = []; },
+  GetDropFiles() { const l = dropFiles; dropFiles = []; return l; },
+  DropOfficeFiles() { const l = dropFiles.filter((p) => OFFICE_EXT.test(p)); if (l.length) ipcRenderer.send('proto:open-files', l); },
+  IsImageFile(p) {
+    try {
+      const fd = fs.openSync(String(p), 'r');
+      const b = Buffer.alloc(16);
+      fs.readSync(fd, b, 0, 16, 0);
+      fs.closeSync(fd);
+      return isImageHeader(b) || /\.svg$/i.test(String(p));
+    } catch (e) { return false; }
+  },
   Copy() { ipcRenderer.send('proto:edit', 'copy'); },
   Cut() { ipcRenderer.send('proto:edit', 'cut'); },
   Paste() { ipcRenderer.send('proto:edit', 'paste'); },

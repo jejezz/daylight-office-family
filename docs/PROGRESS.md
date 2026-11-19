@@ -47,3 +47,6 @@
 - 2026-11-19 picture paste verified: clipboard PNG, web image download, ribbon Paste (EXPERIMENTS 35). Still untested: ribbon Copy/Cut, bmp/webp via img-to-png. Uncommitted.
 - 2026-11-19 ribbon Cut/Paste verified; bmp/webp img-to-png still untested (test file build/testimg/test.bmp prepared); Copy button not seen.
 - 2026-11-19 bmp->png via hidden decoder verified (166 ms, valid 240x120 PNG). Picture paste feature complete except tiff/emf/wmf, EXIF orientation, ribbon Copy not seen.
+- 2026-11-19 committed f639bf1 (picture paste). Drag&drop of files (images insert, office docs open in new window, navigation guard) + clipboard notes written, syntax-checked only; window test pending. EXPERIMENTS 36.
+- 2026-11-19 drag&drop: pictures OK, txt ignored OK, clipboard text OK; Office doc drop failed (dropEffect none) -> dragover fix written, untested; Word text box pastes as picture (clipboard html uses image) - compare with stock app. EXPERIMENTS 37.
+- 2026-11-19 drag&drop verified: pictures insert, Office documents open in new windows, other files ignored; text box copy between app windows keeps text box. Uncommitted.

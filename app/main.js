@@ -85,6 +85,8 @@ function createDocWindow(s) {
   // The editor sets a beforeunload guard while the document is modified. Electron silently cancels
   // the close in that case unless this event is handled -> the window "cannot be closed".
   // Ask the user; preventDefault() here means "ignore the guard and close".
+  // A file dropped on the page must never replace the editor (Chromium would navigate the window to it).
+  win.webContents.on('will-navigate', (e, url) => { e.preventDefault(); mainLog('blocked navigation of the document window to ' + String(url).slice(0, 80)); });
   win.webContents.on('will-prevent-unload', (e) => {
     const choice = dialog.showMessageBoxSync(win, {
       type: 'warning', buttons: ['닫기 (저장 안 함)', '취소'], defaultId: 1, cancelId: 1,
@@ -262,6 +264,13 @@ ipcMain.handle('proto:printers', async (e) => {
     mainLog('printers: ' + l.map((p) => p.name + (p.isDefault ? '*' : '')).join(' | '));
     return l.map((p) => ({ name: p.name, isDefault: !!p.isDefault }));
   } catch (err) { mainLog('printers failed: ' + err.message); return []; }
+});
+
+// Office documents dropped on a window (DropOfficeFiles): open each as a new document window
+ipcMain.on('proto:open-files', async (e, files) => {
+  for (const f of (Array.isArray(files) ? files : [])) {
+    if (typeof f === 'string' && fs.existsSync(f)) { mainLog('drop: open ' + path.basename(f)); await openFile(f); }
+  }
 });
 
 // ---- clipboard / pictures ----
