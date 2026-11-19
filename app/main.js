@@ -47,6 +47,9 @@ const KINDS = {
   ods: { doctype: 'cell', canvas: 8194, fmt: 257 },
   pptx: { doctype: 'slide', canvas: 8195, fmt: 129 }, ppt: { doctype: 'slide', canvas: 8195, fmt: 129 },
   odp: { doctype: 'slide', canvas: 8195, fmt: 129 },
+  // PDF (experiment, open only): x2t has no PDF -> Editor.bin target (every canvas code except 8193 = a reflowed Word document gives exit 88),
+  // so the PDF editor gets the PDF bytes themselves as Editor.bin (the sdk opens a '%PDF' signature with its own viewer).
+  pdf: { doctype: 'pdf', canvas: 0, fmt: 513, raw: true },
 };
 const sessions = new Map(); // webContents.id -> session
 let docSeq = 0;
@@ -61,7 +64,10 @@ async function convertToBin(file) {
   const bin = path.join(work, 'Editor.bin');
   // x2t of the SAME tree as the editor pages: it applies changes with the sdkjs next to it (DoctRenderer.config), so a
   // patched / rebuilt engine only takes effect in saves and prints when its own x2t is used (frozen panes, see tools\frozen-check.js)
-  const r = await x2t.runX2t({ from: file, to: bin, format: kind.canvas, tempDir: path.join(work, 'tmp'), fontsDir: FONTS, upstream: UPSTREAM });
+  let r;
+  if (kind.raw) { // no conversion: the file itself is the document data
+    try { fs.copyFileSync(file, bin); r = { code: 0, stdout: '', stderr: '' }; } catch (e) { r = { code: 1, stdout: '', stderr: String(e.message) }; }
+  } else r = await x2t.runX2t({ from: file, to: bin, format: kind.canvas, tempDir: path.join(work, 'tmp'), fontsDir: FONTS, upstream: UPSTREAM });
   const ok = r.code === 0 && fs.existsSync(bin);
   mainLog('convert ' + file + ' -> exit=' + r.code + ' bin=' + ok + (ok ? '' : ' ' + (r.stdout + r.stderr).slice(0, 300)));
   return { ok, work, bin, kind, ext, msg: ok ? '' : 'x2t exit ' + r.code };

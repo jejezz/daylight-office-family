@@ -119,3 +119,6 @@
 
 ## 2026-11-19 - ribbon inside the blue header (look)
 - Ribbon panel reached below the blue header band: `app/preload.js` adds a strip under `#toolbar` (`HEADER_EXTRA_PX = 2` (tuned from 8 to 4 to 2 by window checks), same blue as `--toolbar-header-document`) in editor frames. Written without measuring the live DOM (no window opened); amount to be tuned from a window check.
+
+## 2026-11-19 - PDF open experiment
+- x2t cannot make a PDF-editor bin (only a reflowed Word doc via 8193), so `.pdf` is opened by giving the PDF bytes as Editor.bin to the PDF editor (`KINDS.pdf`, raw). Open only (no save). Not tried in a window: open `build\pdf-test\hello.pdf` from the start page. EXPERIMENTS 60.
