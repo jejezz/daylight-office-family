@@ -3,7 +3,9 @@
 # Close: close the window (app quits on window-all-closed), or Ctrl+C here,
 #        or from another shell: Stop-Process -Name electron -Force
 # Bridge log: build\bridge-log\bridge-<timestamp>.log (every AscDesktopEditor access + renderer console).
-param([string]$Docx = "", [string]$AutoQuit = "")
+param([string]$Docx = "", [string]$AutoQuit = "", [string]$Upstream = "", [string]$Theme = "")
+# -Upstream <dir>: use another upstream-shaped tree (the patched/branded overlay tree of the old repo, read only)
+# -Theme theme-night|theme-white|theme-dark: colour theme id handed to the editor (default theme-dark)
 $ErrorActionPreference = "Stop"
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $root = Split-Path -Parent $here
@@ -28,7 +30,12 @@ $title = "hello.docx"
 if ($Docx -ne "") { $title = Split-Path -Leaf $Docx }
 $docxArg = $Docx
 if ($docxArg -eq "") { $docxArg = Join-Path (Split-Path -Parent $root) "daylight-office-family\tests\data\hello.docx" }
-$extra = @(); if ($AutoQuit -ne "") { $extra = @("--autoquit=" + $AutoQuit) }
+$extra = @(); if ($AutoQuit -ne "") { $extra += ("--autoquit=" + $AutoQuit) }
+if ($Upstream -ne "") {
+  if (-not (Test-Path (Join-Path $Upstream "editors\web-apps"))) { throw "not an upstream-shaped tree: $Upstream" }
+  $extra += ("--upstream=" + (Resolve-Path $Upstream).Path)
+}
+if ($Theme -ne "") { $extra += ("--theme=" + $Theme) }
 Write-Host "starting Electron (close the window to exit)"
 & $electron $app ("--bin=" + $bin) ("--title=" + $title) ("--docx=" + $docxArg) $extra
 Write-Host ("electron exit code: " + $LASTEXITCODE)

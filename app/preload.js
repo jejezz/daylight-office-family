@@ -397,7 +397,9 @@ const proxy = new Proxy(impl, {
 // and Desktop.js). Minimal guess: dark theme, system theme "dark" (the log showed Desktop.js
 // systemThemeSupported() crashing without it).
 window.RendererProcessVariable = {
-  theme: { id: 'theme-dark', type: 'dark', system: 'dark' },
+  // id from --theme (run-proto.ps1 -Theme): 'theme-night' / 'theme-white' are the two themes the old repo's palette
+  // overwrites; default stays the upstream dark theme
+  theme: (function () { const id = arg('proto-theme') || 'theme-dark'; return { id, type: /white|light|classic/.test(id) ? 'light' : 'dark', system: 'dark' }; })(),
   localthemes: {},
   defaultPrinterName: '',
 };

@@ -4,8 +4,9 @@
 
 - **결론:** 편집 껍데기를 Electron 으로 대체하는 것은 가능하다. 단계 1(브리지 목록)·2(최소 프로토타입)·3(브리지 확장)의 편집 코어가 docx/xlsx/pptx 에서 확인됐다. 단계 4(병행·넘김)는 `docs/COMPARISON.md` 에 판정과 순서를 정리했다.
 - **확인(창)된 것:** 열기, 저장, 다른 이름으로 저장·PDF, 한글 입력·한자, 클립보드(키보드·리본), 이미지 삽입·붙여넣기(bmp/webp 변환·웹 이미지 포함)·끌어다 놓기, Office 문서 끌어다 놓기(새 창), 인쇄(docx), 맞춤법(영어·한국어), 글꼴 목록 미리보기.
-- **아직:** 문서 탭, 시작 화면, 브랜드·테마·한국어 용어·엔진/화면 패치(옛 저장소 자산)의 이식, 패키징, 복구, 입력 지연·대용량 성능 시험, xlsx/pptx 인쇄·쪽 범위, 폰트 목록 생성기(지금은 공식 앱 캐시 복사).
-- **다음 1순위:** 옛 저장소가 만든 패치·브랜드·테마·엔진 적용 트리를 `--upstream` 으로 Electron 에 물려 보기(`docs/COMPARISON.md` 8절).
+- **옛 오버레이 트리 재사용(2026-11-19, 창 확인):** 옛 저장소의 패치·테마·아이콘·한국어 용어·재빌드 엔진 트리(`build\app`)를 `-Upstream` 으로 읽기 전용 사용해 화면·용어·보기 탭 항목·탐색 "페이지" 탭이 옛 앱처럼 나옴. 열기 3.1 s(원본 트리 2.6 s). 이 트리에서의 저장·인쇄·그림은 미시험.
+- **아직:** 문서 탭, 시작 화면, 정보(About) 화면·창 제목·앱 아이콘, 패키징, 복구, 입력 지연·대용량 성능 시험, xlsx/pptx 인쇄·쪽 범위, 폰트 목록 생성기(지금은 공식 앱 캐시 복사).
+- **다음 후보:** 오버레이 트리에서 저장·인쇄·그림·틀 고정 저장 시험, 성능 시험 이식, 문서 탭·시작 화면, 정보(About) 화면(`docs/COMPARISON.md` 7·8절).
 - 문서 안내: 함수 목록 `BRIDGE-INVENTORY.md`(8절에 예측 대 결과), 실험 기록 `EXPERIMENTS.md`(1~38절), 비교·판정 `COMPARISON.md`, 이어하기 `HANDOVER.md`.
 - 실행: `powershell -NoProfile -ExecutionPolicy Bypass -File tools\run-proto.ps1` (옛 실행이 남아 있으면 스크립트가 정리한다). 로그 `build\bridge-log\bridge-*.log`(시각 포함).
 
@@ -59,3 +60,6 @@
 - 2026-11-19 committed f639bf1 (picture paste). Drag&drop of files (images insert, office docs open in new window, navigation guard) + clipboard notes written, syntax-checked only; window test pending. EXPERIMENTS 36.
 - 2026-11-19 drag&drop: pictures OK, txt ignored OK, clipboard text OK; Office doc drop failed (dropEffect none) -> dragover fix written, untested; Word text box pastes as picture (clipboard html uses image) - compare with stock app. EXPERIMENTS 37.
 - 2026-11-19 drag&drop verified: pictures insert, Office documents open in new windows, other files ignored; text box copy between app windows keeps text box. Uncommitted.
+- 2026-11-19 committed 915342a (cleanup). Overlay tree test prepared: run-proto.ps1 -Upstream/-Theme, old build\app reused read-only, static engine comparison OK; window test pending. EXPERIMENTS 39.
+- 2026-11-19 overlay tree runs on the Electron shell without errors (open+spell+theme switch); open 3.1 s vs 2.6 s stock. Visual check, save/print/picture on overlay still to confirm. EXPERIMENTS 39.
+- 2026-11-19 overlay tree visually confirmed (look, Korean terms, View tab items, Navigation pages). COMPARISON/PROGRESS/HANDOVER updated; new gaps: About screen/window title/app icon, save-print-picture on overlay.

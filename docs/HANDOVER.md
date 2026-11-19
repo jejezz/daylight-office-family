@@ -21,7 +21,7 @@ Start-up stops leftover prototype electron.exe processes of this app first. File
 - `app/spell.js`, `app/spell-worker.js`, `app/spell-languages.json` spell check; `app/x2t.js` x2t calls.
 
 ## Next (see COMPARISON.md section 8)
-1. Overlay check: point `--upstream` at the patched/branded tree built by the old repo's `tools\build.ps1` (`build\app`) and see what differs.
+1. Overlay check DONE for load and looks (`-Upstream ..\daylight-office-family\build\app -Theme theme-night`, read only). Still to do on that tree: save / print / picture / frozen-pane xlsx save, input latency; then add window title, app icon and an About screen (licence condition).
 2. Port the old performance tests (input latency, long / big document, Korean typing) to Electron and compare with the old numbers.
 3. Document tabs + start screen (`WebContentsView` idea in CLAUDE.md); print for xlsx/pptx, page range, paper; font-list generation; packaging; recovery.
 

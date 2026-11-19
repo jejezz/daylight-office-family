@@ -68,7 +68,7 @@ function createDocWindow(s) {
       nodeIntegration: false,
       nodeIntegrationInSubFrames: true, // the editor runs in an iframe created by api.js
       sandbox: false,                   // preload needs fs
-      additionalArguments: ['--proto-bin=' + s.bin, '--proto-log=' + LOGFILE, '--proto-title=' + s.title, '--proto-docx=' + s.source],
+      additionalArguments: ['--proto-bin=' + s.bin, '--proto-log=' + LOGFILE, '--proto-title=' + s.title, '--proto-docx=' + s.source, '--proto-theme=' + arg('theme', '')],
     },
   });
   const id = win.webContents.id;
