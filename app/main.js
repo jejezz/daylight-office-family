@@ -743,8 +743,9 @@ app.whenReady().then(async () => {
       { role: 'quit' },
     ] },
     { label: 'View', submenu: [{ role: 'reload' }, { role: 'toggleDevTools' }] },
-    // the About screen must stay easy to find (licence condition of the upstream project)
-    { label: 'Help', submenu: [{ label: '정보 / About ' + about.brand.product + '...', click: () => showAbout() }] },
+    // the About screen must stay easy to find (licence condition of the upstream project): the menu bar is hidden in document windows,
+    // so the shortcut (works while the bar is hidden; F1 itself belongs to the editor's help) and the start screen are the ways in
+    { label: 'Help', submenu: [{ label: '정보 / About ' + about.brand.product + '...', accelerator: 'CmdOrCtrl+Shift+F1', click: () => showAbout() }] },
   ]));
 
   let win = null;
