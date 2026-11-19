@@ -132,3 +132,6 @@
 
 ## 2026-11-19 - distro.ps1
 - `distro.ps1` (repo root): one command for the installer = prerequisites check (`-CheckOnly` reports only) -> `build.ps1` (syntax + headless checks, `-SkipTests`, `-Overlay`) -> `tools\package.ps1` (`-Version`, `-StageOnly`, `-Zip`) -> prints installer path, size and SHA-256; deletes `dist\stage` unless `-KeepStage`. README table updated.
+
+## 2026-11-19 - installed app confirmed
+- Installer tried by the user: font list generated on the first start, new documents, drag and drop and File > Open all work. Clean-PC / VM test, file association, upgrade over an install still open. EXPERIMENTS 63.
