@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:;">
+<title>정보 / About</title>
+<style>
+  :root { --bg: #f4f5f7; --fg: #1f2328; --muted: #5b6470; --card: #ffffff; --line: #d8dce2; --accent: #2b579a; --accent-fg: #ffffff; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #1d2026; --fg: #e6e8eb; --muted: #a2a9b3; --card: #272b33; --line: #3a404a; --accent: #5b8bd6; --accent-fg: #0f1115; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.55 "Malgun Gothic", "Segoe UI", sans-serif; }
+  main { padding: 20px 24px 12px; }
+  h1 { margin: 0; font-size: 22px; }
+  .ver { color: var(--muted); margin-top: 2px; }
+  .tag { margin: 10px 0 0; font-size: 15px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; margin-top: 12px; }
+  section h2 { margin: 0 0 6px; font-size: 13px; letter-spacing: .02em; color: var(--muted); font-weight: 600; }
+  p { margin: 4px 0; }
+  .key { font-weight: 600; }
+  .tm { font-weight: 600; }
+  table { border-collapse: collapse; width: 100%; }
+  td { padding: 2px 0; vertical-align: top; }
+  td:first-child { color: var(--muted); width: 34%; padding-right: 8px; }
+  ul { margin: 4px 0 0; padding-left: 18px; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  button { font: inherit; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--card); color: var(--fg); cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+  footer { padding: 10px 24px 18px; display: flex; justify-content: flex-end; }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="product"></h1>
+  <div class="ver" id="version"></div>
+  <p class="tag" id="tagline"></p>
+
+  <section id="origin">
+    <h2>원 개발자와 수정본 표시 / Original developer and modification notice</h2>
+    <p class="key" id="developer"></p>
+    <p class="key" id="modified"></p>
+    <p id="notEndorsed"></p>
+    <p class="tm" id="trademark"></p>
+  </section>
+
+  <section>
+    <h2>라이선스 / License</h2>
+    <p id="license"></p>
+    <p id="warranty"></p>
+    <div class="buttons" id="licenseButtons"></div>
+  </section>
+
+  <section>
+    <h2>구성 / Components</h2>
+    <table id="components"></table>
+  </section>
+
+  <section>
+    <h2>소스와 고지 / Source and notices</h2>
+    <div class="buttons" id="sourceButtons"></div>
+  </section>
+
+  <section>
+    <h2>사용한 구성요소 / Credits</h2>
+    <ul id="credits"></ul>
+  </section>
+</main>
+<footer><button class="primary" id="close">닫기 / Close</button></footer>
+<script>
+  // everything is rendered with textContent: nothing from the data is ever parsed as HTML
+  const $ = (id) => document.getElementById(id);
+  function button(b, into) {
+    const el = document.createElement('button');
+    el.textContent = b.label + (b.external ? ' ↗' : '');
+    el.addEventListener('click', () => window.aboutAPI.open(b.id));
+    $(into).appendChild(el);
+  }
+  window.aboutAPI.getInfo().then((i) => {
+    $('product').textContent = i.product;
+    $('version').textContent = 'v' + i.version;
+    $('tagline').textContent = i.tagline;
+    $('developer').textContent = i.developerLine;
+    $('modified').textContent = i.modifiedLine;
+    $('notEndorsed').textContent = i.notEndorsed;
+    $('trademark').textContent = i.trademark;
+    $('license').textContent = i.license;
+    $('warranty').textContent = i.warranty;
+    const licenseIds = ['license', 'thirdparty', 'agpl', 'electron', 'chromium'];
+    for (const b of i.buttons) button(b, licenseIds.indexOf(b.id) >= 0 ? 'licenseButtons' : 'sourceButtons');
+    for (const [k, v] of i.components) {
+      const tr = document.createElement('tr');
+      const a = document.createElement('td'); a.textContent = k;
+      const b = document.createElement('td'); b.textContent = v;
+      tr.appendChild(a); tr.appendChild(b); $('components').appendChild(tr);
+    }
+    for (const c of i.credits) { const li = document.createElement('li'); li.textContent = c; $('credits').appendChild(li); }
+  });
+  $('close').addEventListener('click', () => window.aboutAPI.close());
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') window.aboutAPI.close(); });
+</script>
+</body>
+</html>

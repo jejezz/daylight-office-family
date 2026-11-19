@@ -7,6 +7,9 @@ const x2t = require('./x2t.js');
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
+const about = require('./about.js');
+const TITLE_SUFFIX = ' - ' + about.brand.product;      // window title: "<document> - Daylight Office"
+const APP_ICON = path.join(__dirname, 'assets', 'app.ico');
 
 const ROOT = path.resolve(__dirname, '..');
 function arg(name, dflt) {
@@ -58,7 +61,7 @@ async function convertToBin(file) {
 
 function createDocWindow(s) {
   const win = new BrowserWindow({
-    width: 1280, height: 860, show: true, title: s.title,
+    width: 1280, height: 860, show: true, title: s.title + TITLE_SUFFIX, icon: APP_ICON,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       // sdkjs reads window["AscDesktopEditor"] directly and uses return values synchronously,
@@ -200,7 +203,7 @@ ipcMain.handle('proto:save', async (e, o) => {
         s.source = target; s.ext = path.extname(target).slice(1).toLowerCase(); s.saveFmt = fmt; s.inPlace = true;
         s.title = path.basename(target);
         const w = BrowserWindow.fromWebContents(e.sender);
-        if (w) w.setTitle(s.title);
+        if (w) w.setTitle(s.title + TITLE_SUFFIX);
         setSource = target;
       }
     }
@@ -273,6 +276,41 @@ ipcMain.on('proto:open-files', async (e, files) => {
   }
 });
 
+// ---- About screen (licence: original developer, modified version + date, licence access) ----
+let aboutWin = null;
+function aboutCtx() {
+  return {
+    upstream: UPSTREAM, appVersion: app.getVersion(),
+    versions: { electron: process.versions.electron, chrome: process.versions.chrome, node: process.versions.node },
+    electronDir: path.dirname(process.execPath), // LICENSE and LICENSES.chromium.html sit next to electron.exe
+  };
+}
+function showAbout() {
+  if (aboutWin && !aboutWin.isDestroyed()) { aboutWin.show(); aboutWin.focus(); return; }
+  const parent = BrowserWindow.getFocusedWindow() || undefined;
+  aboutWin = new BrowserWindow({
+    width: 660, height: 780, minWidth: 520, minHeight: 480, parent, modal: !!parent, show: false, icon: APP_ICON,
+    title: '정보 / About - ' + about.brand.product, autoHideMenuBar: true, minimizable: false,
+    webPreferences: { preload: path.join(__dirname, 'about-preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
+  });
+  aboutWin.setMenuBarVisibility(false);
+  aboutWin.once('ready-to-show', () => aboutWin.show());
+  aboutWin.webContents.on('will-navigate', (e) => e.preventDefault());
+  aboutWin.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  aboutWin.loadFile(path.join(__dirname, 'about.html'));
+  mainLog('about: opened');
+}
+ipcMain.handle('about:info', () => about.getInfo(aboutCtx()));
+ipcMain.handle('about:open', async (e, kind) => {
+  const t = about.resolveTarget(kind, aboutCtx());
+  mainLog('about: open ' + kind + ' -> ' + (t ? t.type : 'refused'));
+  if (!t) return false;
+  if (t.type === 'url') { await shell.openExternal(t.url); return true; }
+  const err = await shell.openPath(t.path);
+  return err === '';
+});
+ipcMain.on('about:close', () => { if (aboutWin && !aboutWin.isDestroyed()) aboutWin.close(); });
+
 // ---- clipboard / pictures ----
 // Ribbon Copy / Cut / Paste: run the editing command on the focused frame (fires the clipboard events sdkjs listens to)
 ipcMain.on('proto:edit', (e, cmd) => {
@@ -326,7 +364,7 @@ ipcMain.on('proto:img-to-png', async (e, bytes) => {
   e.returnValue = result;
 });
 
-ipcMain.on('proto:title', (e, name) => { const w = BrowserWindow.fromWebContents(e.sender); if (w && name) w.setTitle(name); });
+ipcMain.on('proto:title', (e, name) => { const w = BrowserWindow.fromWebContents(e.sender); if (w && name) w.setTitle(name + TITLE_SUFFIX); });
 
 // OpenFilenameDialog(filter, multi, cb): filter keys used by web-apps/sdkjs ('images','word','cell','csv/txt',...)
 const FILTERS = {
@@ -418,6 +456,8 @@ app.whenReady().then(async () => {
       { role: 'quit' },
     ] },
     { label: 'View', submenu: [{ role: 'reload' }, { role: 'toggleDevTools' }] },
+    // the About screen must stay easy to find (licence condition of the upstream project)
+    { label: 'Help', submenu: [{ label: '정보 / About ' + about.brand.product + '...', click: () => showAbout() }] },
   ]));
 
   let win = null;

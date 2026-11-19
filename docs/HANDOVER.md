@@ -12,6 +12,7 @@ Start-up stops leftover prototype electron.exe processes of this app first. File
 
 ## Headless checks (no window)
 - `node tools\spell-check.js` - spell engine, suggestions, user dictionary (expects ALL PASS).
+- `node tools\about-check.js` - About data: original developer, modified + date, licence access, trademark, refuses unknown targets (expects ALL PASS).
 - `node tools\x2t-save-check.js [--changes=<file>] [--expect=<text>]` - save path through x2t.
 - `tools\x2t-docx-to-bin.ps1` - docx -> Editor.bin by hand.
 
@@ -21,7 +22,7 @@ Start-up stops leftover prototype electron.exe processes of this app first. File
 - `app/spell.js`, `app/spell-worker.js`, `app/spell-languages.json` spell check; `app/x2t.js` x2t calls.
 
 ## Next (see COMPARISON.md section 8)
-1. Overlay check DONE for load and looks (`-Upstream ..\daylight-office-family\build\app -Theme theme-night`, read only). Still to do on that tree: save / print / picture / frozen-pane xlsx save, input latency; then add window title, app icon and an About screen (licence condition).
+1. Overlay check DONE for load and looks (`-Upstream ..\daylight-office-family\build\app -Theme theme-night`, read only). Still to do on that tree: save / print / picture / frozen-pane xlsx save, input latency; The About screen, window title and app icon exist now (Help > About, `app/about.js`, `app/brand.json`; keep `modified` current per release; check with `node tools\about-check.js`). Next: start screen (should also link to About), tabs.
 2. Port the old performance tests (input latency, long / big document, Korean typing) to Electron and compare with the old numbers.
 3. Document tabs + start screen (`WebContentsView` idea in CLAUDE.md); print for xlsx/pptx, page range, paper; font-list generation; packaging; recovery.
 

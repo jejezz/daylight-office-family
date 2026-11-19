@@ -1,0 +1,23 @@
+{
+  "_comment": "Brand and notice settings used by the About screen and the window title. Keep 'modified' current for every release (licence: a modified version must say that it is modified and when).",
+  "name": "Daylight",
+  "product": "Daylight Office",
+  "baseProduct": "ONLYOFFICE Desktop Editors",
+  "baseVersion": "10.0.0.169",
+  "originalDeveloper": "Ascensio System SIA",
+  "modified": "2026-11-19",
+  "trademark": "ONLYOFFICE is a trademark of Ascensio System SIA.",
+  "license": "GNU Affero General Public License v3 (AGPLv3) + additional terms of the upstream project",
+  "urls": {
+    "upstream": "https://github.com/ONLYOFFICE/DesktopEditors",
+    "agpl": "https://www.gnu.org/licenses/agpl-3.0.html",
+    "patches": "https://github.com/jejezz/daylight-office-family"
+  },
+  "credits": [
+    "Icons designed by icons8.com",
+    "Phosphor Icons (Duotone), MIT License, (c) 2020 Phosphor Icons",
+    "SeoulNamsan font, Seoul Metropolitan Government (free to use and share, not for sale)",
+    "Electron and Chromium (MIT / BSD and other licences, see the licence buttons)",
+    "Hunspell dictionaries and spell engine of the upstream project (licences in the dictionaries folder)"
+  ]
+}
