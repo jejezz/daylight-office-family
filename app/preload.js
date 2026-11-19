@@ -37,17 +37,34 @@ if (!IS_START && arg('proto-font')) {
     new MutationObserver((m, o) => { if (applyUiFont(arg('proto-font'))) o.disconnect(); }).observe(document, { childList: true });
   }
 }
-// Look fix: the rounded ribbon panel reached below the blue header band (title + tabs row). The band is the background of
-// #toolbar; this strip extends it HEADER_EXTRA_PX further down (drawn over the first pixels of the gap above the ruler), so the
-// whole ribbon sits inside the header (the PDF editor defines --toolbar-header-pdf: red; the other editors only the blue one). Raise / lower the number to taste.
+// Look fix: the rounded ribbon panel reached below the header band (title + tabs row). This strip extends the band
+// HEADER_EXTRA_PX further down (drawn over the first pixels of the gap above the ruler), so the whole ribbon sits inside the header.
+// The band colour differs per editor (blue / green / orange / red) and per theme, and every editor stylesheet defines all of the
+// --toolbar-header-* variables, so the colour is read from the tabs row itself and kept in sync. Raise / lower the number to taste.
 const HEADER_EXTRA_PX = 4;
 if (!IS_START) {
   const css = '#toolbar{position:relative}#toolbar::after{content:"";position:absolute;left:0;right:0;top:100%;height:' + HEADER_EXTRA_PX +
-    'px;background:var(--toolbar-header-pdf,var(--toolbar-header-document,#446995));pointer-events:none;z-index:50}';
+    'px;background:var(--dl-header-bg,transparent);pointer-events:none;z-index:50}';
+  const syncColor = () => {
+    try {
+      const t = document.querySelector('#toolbar .toolbar .tabs') || document.querySelector('#toolbar .tabs') || document.querySelector('#toolbar');
+      if (!t) return;
+      const c = getComputedStyle(t).backgroundColor;
+      if (c && c !== 'rgba(0, 0, 0, 0)' && c !== 'transparent') document.documentElement.style.setProperty('--dl-header-bg', c);
+    } catch (e) { /* cosmetic only */ }
+  };
+  let queued = false;
+  const later = () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; syncColor(); }); } };
   const put = () => {
     const root = document.documentElement;
-    if (!root || root.querySelector('style[data-dl-header]')) return !!root;
-    const st = document.createElement('style'); st.setAttribute('data-dl-header', '1'); st.textContent = css; root.appendChild(st);
+    if (!root) return false;
+    if (!root.querySelector('style[data-dl-header]')) {
+      const st = document.createElement('style'); st.setAttribute('data-dl-header', '1'); st.textContent = css; root.appendChild(st);
+      // theme switches change classes / styles on the root and body; the toolbar itself appears later while the editor loads
+      new MutationObserver(later).observe(root, { attributes: true, attributeFilter: ['class', 'style'], subtree: false });
+      document.addEventListener('DOMContentLoaded', () => { later(); if (document.body) new MutationObserver(later).observe(document.body, { attributes: true, attributeFilter: ['class'] }); });
+      let n = 0; const iv = setInterval(() => { later(); if (++n > 40) clearInterval(iv); }, 500); // the first 20 s: toolbar and theme arrive asynchronously
+    }
     return true;
   };
   if (!put()) new MutationObserver((m, o) => { if (put()) o.disconnect(); }).observe(document, { childList: true });

@@ -125,3 +125,4 @@
 
 ## 2026-11-19 - PDF open confirmed (one file)
 - A PDF opens and shows in the PDF editor (raw bytes as Editor.bin). Untested: multi-page / forms / password / annotations / print / save. EXPERIMENTS 61.
+- Header strip colour: the editor stylesheets define ALL `--toolbar-header-*` variables, so choosing a variable by name gave the same colour everywhere (blue strip on the red PDF header; spreadsheet / presentation looked the same). The strip now takes the computed background of the tabs row (`--dl-header-bg`, synced on theme / class changes and for 20 s after load). Window check pending.
