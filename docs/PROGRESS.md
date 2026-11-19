@@ -122,3 +122,6 @@
 
 ## 2026-11-19 - PDF open experiment
 - x2t cannot make a PDF-editor bin (only a reflowed Word doc via 8193), so `.pdf` is opened by giving the PDF bytes as Editor.bin to the PDF editor (`KINDS.pdf`, raw). Open only (no save). Not tried in a window: open `build\pdf-test\hello.pdf` from the start page. EXPERIMENTS 60.
+
+## 2026-11-19 - PDF open confirmed (one file)
+- A PDF opens and shows in the PDF editor (raw bytes as Editor.bin). Untested: multi-page / forms / password / annotations / print / save. EXPERIMENTS 61.
