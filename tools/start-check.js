@@ -114,6 +114,23 @@ for (const up of trees) {
   expect('PDF form has no template route (not supported yet)', n.createNew('form', path.join(tmp, 'new')) === null);
   expect('unknown kind refused', n.createNew('__proto__', path.join(tmp, 'new')) === null && n.createNew('', path.join(tmp, 'new')) === null);
 }
+// ---- remembered window size and position ----
+{
+  const D = { width: 1100, height: 760, minWidth: 550, minHeight: 420 };
+  const one = [{ x: 0, y: 0, width: 1920, height: 1040 }];
+  const two = one.concat([{ x: 1920, y: 0, width: 1280, height: 984 }]);
+  const fb = start.fitBounds;
+  const r1 = fb({ x: 100, y: 50, width: 900, height: 600, maximized: true }, one, D);
+  expect('window bounds: a saved window comes back as it was (also maximized)', r1.x === 100 && r1.y === 50 && r1.width === 900 && r1.height === 600 && r1.maximized === true);
+  const r2 = fb({ x: 2500, y: 100, width: 900, height: 600 }, one, D);
+  expect('window bounds: a window saved on a monitor that is gone gets no position (the system places it), size kept', r2.x === undefined && r2.y === undefined && r2.width === 900 && r2.height === 600);
+  expect('window bounds: the same position is fine while that monitor exists', fb({ x: 2500, y: 100, width: 900, height: 600 }, two, D).x === 2500);
+  expect('window bounds: barely visible (a few pixels at the edge) counts as gone', fb({ x: 1900, y: 100, width: 900, height: 600 }, one, D).x === undefined);
+  const r3 = fb({ x: 0, y: 0, width: 10, height: 10 }, one, D);
+  expect('window bounds: too small is raised to the minimum, too big is cut to the biggest display', r3.width === 550 && r3.height === 420 && fb({ width: 9000, height: 9000 }, one, D).width === 1920);
+  expect('window bounds: nothing saved / garbage gives the default size and no position', [undefined, null, 'x', 5, {}, { width: 'a', height: NaN, x: Infinity, y: '1' }].every((v) => { const r = fb(v, one, D); return r.width === 1100 && r.height === 760 && r.x === undefined && r.maximized === false; }));
+  expect('window bounds: maximized only when it is exactly true', fb({ width: 800, height: 600, maximized: 'true' }, one, D).maximized === false);
+}
 try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e) { /* ignore */ }
 console.log(fail ? 'FAILED: ' + fail : 'ALL PASS');
 process.exit(fail ? 1 : 0);

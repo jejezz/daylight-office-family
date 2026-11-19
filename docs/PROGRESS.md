@@ -93,3 +93,6 @@
 
 ## 2026-11-19 - font list refresh
 - The settings dialog asks the shell (`start:fonts`) when it opens; a system font dump older than 30 s is repeated first (about 1 s) and the box is refilled when the list changed (the choice made meanwhile is kept). A font installed while the app runs shows up without a restart. Headless checks pass; not tried in a window.
+
+## 2026-11-19 - window size and position remembered
+- Start window and document windows keep their last size, position and maximized state (`userData/window-state.json`, one entry per kind; written when a window closes). `start.fitBounds` checks every number, drops the position when it is not on any display any more (monitor removed), clamps the size; a second document window steps 32 px down / right when another one sits at the same spot. 7 headless checks in `start-check`. Not tried in a window.

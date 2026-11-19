@@ -91,6 +91,30 @@ function buildFontList(system, editorNames, hasNamsan) {
   if (!list.length) list = (editorNames || []).map((n) => ({ v: n, ko: '' })); // no system list (not Windows / dump failed)
   return (hasNamsan ? [{ v: NAMSAN, ko: '서울남산체' }] : []).concat(list);
 }
+// ---- window size and position ----
+// saved = {x, y, width, height, maximized} read from a file the user could have edited: every number is checked. areas = work areas
+// of the displays [{x, y, width, height}]. The position is kept only when a good part of the window is on a display (a monitor that
+// is gone must not leave the window out of reach); size is always kept (within min and the biggest display). Returns {width, height,
+// [x, y], maximized}.
+function fitBounds(saved, areas, dflt) {
+  const num = (v) => (typeof v === 'number' && isFinite(v) ? Math.round(v) : null);
+  const out = { width: dflt.width, height: dflt.height, maximized: false };
+  if (!saved || typeof saved !== 'object') return out;
+  const w = num(saved.width), h = num(saved.height);
+  const maxW = Math.max.apply(null, [dflt.width].concat((areas || []).map((a) => a.width)));
+  const maxH = Math.max.apply(null, [dflt.height].concat((areas || []).map((a) => a.height)));
+  if (w !== null && h !== null) {
+    out.width = Math.min(Math.max(w, dflt.minWidth || 400), maxW);
+    out.height = Math.min(Math.max(h, dflt.minHeight || 300), maxH);
+  }
+  const x = num(saved.x), y = num(saved.y);
+  if (x !== null && y !== null) {
+    const seen = (areas || []).some((a) => Math.min(x + out.width, a.x + a.width) - Math.max(x, a.x) >= 120 && Math.min(y + out.height, a.y + a.height) - Math.max(y, a.y) >= 80);
+    if (seen) { out.x = x; out.y = y; }
+  }
+  out.maximized = saved.maximized === true;
+  return out;
+}
 // Themes offered in the settings: id, label (ko / en), type. 'theme-night' / 'theme-white' are the two the old repo's palette
 // overwrites (its signature dark / light look); the rest are the editors' own themes.
 const THEMES = [
@@ -265,4 +289,4 @@ function create(opts) {
   };
 }
 
-module.exports = { create, FORMAT, KINDS, LANGS, THEMES, sdkDate, editorLang, hashCode, themeType, THEME_TYPES, sanitizeFont, fontStack, listFonts, NAMSAN, namsanCss, parseSystemFonts, buildFontList };
+module.exports = { create, FORMAT, KINDS, LANGS, THEMES, sdkDate, editorLang, hashCode, themeType, THEME_TYPES, sanitizeFont, fontStack, listFonts, NAMSAN, namsanCss, parseSystemFonts, buildFontList, fitBounds };

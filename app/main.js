@@ -2,7 +2,7 @@
 // Prototype shell: one BrowserWindow per document (session = work dir with Editor.bin + changes/).
 // file:// page origin (old upstream install tree), AllFonts.js and font thumbnails served from build/fonts-cache.
 // Open: Ctrl+O / File menu (or command-line file args) -> x2t converts to Editor.bin -> new window.
-const { app, BrowserWindow, protocol, net, ipcMain, dialog, Menu, shell, nativeTheme, session } = require('electron');
+const { app, BrowserWindow, protocol, net, ipcMain, dialog, Menu, shell, nativeTheme, session, screen } = require('electron');
 const x2t = require('./x2t.js');
 const path = require('path');
 const fs = require('fs');
@@ -84,9 +84,31 @@ function lockWindow(wc, label) {
     if (/^file:/i.test(url) && DOC_URL.test(url.split('?')[0].split('#')[0])) { e.preventDefault(); mainLog('blocked navigation of a frame of ' + label + ' to ' + url.slice(0, 90)); }
   });
 }
+// ---- window size and position: remembered per kind of window ('doc', 'start') in userData/window-state.json ----
+const WINSTATE_FILE = () => path.join(app.getPath('userData'), 'window-state.json');
+function readWinState() { try { return JSON.parse(fs.readFileSync(WINSTATE_FILE(), 'utf8')) || {}; } catch (e) { return {}; } }
+// bounds for a new window; dflt = {width, height, minWidth, minHeight}
+function boundsFor(kind, dflt) {
+  return startMod.fitBounds(readWinState()[kind], screen.getAllDisplays().map((d) => d.workArea), dflt);
+}
+function trackBounds(win, kind) {
+  win.on('close', () => { // the last window to close wins; the normal bounds are kept while it is maximized
+    try {
+      const b = win.getNormalBounds(), all = readWinState();
+      all[kind] = { x: b.x, y: b.y, width: b.width, height: b.height, maximized: win.isMaximized() };
+      fs.writeFileSync(WINSTATE_FILE(), JSON.stringify(all));
+    } catch (e) { /* not worth an error */ }
+  });
+}
 function createDocWindow(s) {
+  const bd = boundsFor('doc', { width: 1280, height: 860, minWidth: 500, minHeight: 360 });
+  // a second window must not hide the first one exactly: step down and right while another document window sits at the same place
+  if (bd.x !== undefined) {
+    const at = () => BrowserWindow.getAllWindows().some((w) => sessions.has(w.webContents.id) && w.getPosition()[0] === bd.x && w.getPosition()[1] === bd.y);
+    for (let i = 0; i < 10 && at(); i++) { bd.x += 32; bd.y += 32; }
+  }
   const win = new BrowserWindow({
-    width: 1280, height: 860, show: true, title: s.title + TITLE_SUFFIX, icon: APP_ICON,
+    ...(bd.x !== undefined ? { x: bd.x, y: bd.y } : {}), width: bd.width, height: bd.height, show: true, title: s.title + TITLE_SUFFIX, icon: APP_ICON,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       // sdkjs reads window["AscDesktopEditor"] directly and uses return values synchronously,
@@ -99,6 +121,8 @@ function createDocWindow(s) {
       additionalArguments: ['--proto-bin=' + s.bin, '--proto-log=' + LOGFILE, '--proto-title=' + s.title, '--proto-docx=' + s.source, '--proto-theme=' + editorTheme(), '--proto-system=' + systemTheme(), '--proto-font=' + (startSvc ? startSvc.settings.uiFont : ''), '--proto-fontcss=' + namsanCss()],
     },
   });
+  if (bd.maximized) win.maximize();
+  trackBounds(win, 'doc');
   const id = win.webContents.id;
   lockWindow(win.webContents, 'document window');
   sessions.set(id, s);
@@ -394,8 +418,9 @@ async function openNew(kind) {
 function createStartWindow() {
   const theme = editorTheme();
   const own = START_PAGE !== 'tree';
+  const sb = boundsFor('start', { width: 1100, height: 760, minWidth: 550, minHeight: 420 });
   startWin = new BrowserWindow({
-    width: 1100, height: 760, minWidth: 550, minHeight: 420, show: true, title: about.brand.product, icon: APP_ICON, autoHideMenuBar: true,
+    ...(sb.x !== undefined ? { x: sb.x, y: sb.y } : {}), width: sb.width, height: sb.height, minWidth: 550, minHeight: 420, show: true, title: about.brand.product, icon: APP_ICON, autoHideMenuBar: true,
     backgroundColor: own ? '#0b0f17' : undefined,
     webPreferences: own ? {
       // our own page: isolated, sandboxed, a handful of functions (start-preload.js)
@@ -408,6 +433,8 @@ function createStartWindow() {
     },
   });
   startWin.setMenuBarVisibility(false);
+  if (sb.maximized) startWin.maximize();
+  trackBounds(startWin, 'start');
   lockWindow(startWin.webContents, 'start window');
   startWin.on('closed', () => { startWin = null; maybeQuit(); });
   startWin.on('page-title-updated', (e) => e.preventDefault());

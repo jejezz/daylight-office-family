@@ -1,34 +1,39 @@
 # HANDOVER (for a fresh session)
 
-Read first: `CLAUDE.md`, then `docs/PROGRESS.md` (top summary), `docs/COMPARISON.md` (decisions, next steps), `docs/EXPERIMENTS.md` (sections 4-38 = history), `docs/BRIDGE-INVENTORY.md` (section 8 = predictions vs results).
+Read first: `CLAUDE.md`, `README.md`, then `docs/PROGRESS.md` (newest entries at the bottom), `docs/COMPARISON.md` (decisions, gaps), `docs/EXPERIMENTS.md` (history; 53 = font names), `docs/BRIDGE-INVENTORY.md` (section 8 = predictions vs results).
 
-## State (git, branch main, not pushed)
-Prototype commits: shell + inventory -> save -> multi-document/open dialog/spell stub -> image insert -> Save As -> print -> spell check -> font sprites -> picture paste -> drag and drop. The last commit before the cleanup is `2960825`; the cleanup (COMPARISON.md, BRIDGE-INVENTORY section 8, PROGRESS summary, this file) follows it (commit it if `git status` shows these files as changed).
-`test/` (untracked) is the user's own scratch folder created by a Save As test; do not commit it.
+## State (git, branch main, pushed to the private remote `jejezz/daylight-office-family2`)
+The shell is feature-complete for the prototype scope: open / new / save / Save As / print (PDF) / pictures (insert, paste) / clipboard / drag and drop / spell check / font list preview / recent documents / own start screen (8 languages, settings: language, theme, user name, interface font, drop zone, 2 x 2 new-document cards) / About screen (8 languages, licence statements) / window title and icon / no Electron menu bar in document windows. Works with the stock editor tree and with the old repo's branded overlay tree.
+`test/` is the user's scratch folder (git-ignored). Commit and push only when the user asks ("commit and push" = both).
+
+## New PC (see README.md)
+`bootstrap.ps1` (-CheckOnly, -PrepareUpstream) -> `build.ps1` (-Overlay, -SkipTests) -> `run.ps1` (-Stock, -Docx, -Theme, -AutoQuit, -Upstream). The old repo must sit next to this one (`..\daylight-office-family`); the font cache `build\fonts-cache` is copied from an installed editor app on every PC (AllFonts.js holds absolute font paths).
 
 ## Run (the user runs it; agent launches of app windows are not allowed by CLAUDE.md)
-`powershell -NoProfile -ExecutionPolicy Bypass -File tools\run-proto.ps1 [-Docx path] [-AutoQuit 40]`
-Start-up stops leftover prototype electron.exe processes of this app first. Files can also be opened with Ctrl+O, dropped on a window, or passed on the command line to `electron app <file>` (without `--bin`). Log: `build\bridge-log\bridge-*.log` (every bridge call with a time stamp; `main` lines come from the main process).
+`powershell -NoProfile -ExecutionPolicy Bypass -File run.ps1`  (older form: `tools\run-proto.ps1 [-Start] [-Upstream <tree>] [-Theme theme-night] [-AutoQuit n]`). Start-up stops leftover electron.exe processes of this app. Log: `build\bridge-log\bridge-*.log` (bridge calls with time stamps; `main` lines come from the main process; `start page:` lines from the start window).
 
-## Headless checks (no window)
-- `node tools\spell-check.js` - spell engine, suggestions, user dictionary (expects ALL PASS).
-- `node tools\start-check.js` - recents / settings / new-document templates / page messages (expects ALL PASS).
-- `node tools\about-check.js` - About data: original developer, modified + date, licence access, trademark, refuses unknown targets (expects ALL PASS).
-- `node tools\x2t-save-check.js [--changes=<file>] [--expect=<text>]` - save path through x2t.
-- `tools\x2t-docx-to-bin.ps1` - docx -> Editor.bin by hand.
+## Headless checks (no window; `build.ps1` runs them all; each must print ALL PASS)
+`node tools\start-check.js`, `start-page-check.js`, `about-check.js`, `spell-check.js`, `frozen-check.js`, `gen-start-icons.js --check`; `overlay-check.js` and `x2t-save-check.js` need arguments (see their headers); `tools\x2t-docx-to-bin.ps1` converts one docx by hand.
 
 ## Layout
-- `app/main.js` windows, sessions (one work dir per document under `build/docs`), x2t save / print, dialogs, menus, protocol handlers (`file://` redirects, `ascdesktop://fonts/`), IPC (spell, pictures, printers, drop).
-- `app/preload.js` the `window.AscDesktopEditor` bridge (impl object; unknown names are logged, not faked).
-- `app/spell.js`, `app/spell-worker.js`, `app/spell-languages.json` spell check; `app/x2t.js` x2t calls.
+- `app/main.js` windows, sessions (one work dir per document under `build/docs`), x2t save / print, dialogs, menus (hidden bar, shortcuts: Ctrl+O, Ctrl+R, Ctrl+Shift+I, About = Ctrl+Shift+F1), protocol handlers (`file://` redirects, `ascdesktop://fonts/`), IPC, system font list (PowerShell dump cached in userData, refreshed when the settings dialog opens).
+- `app/preload.js` the `window.AscDesktopEditor` bridge for editor frames (unknown names are logged, not faked); `app/start-preload.js` the narrow `startAPI` of the sandboxed start page.
+- `app/start.js` (recents, settings, templates, font list data; no Electron), `start.html` + `start-page.js` + `start-page.css` (start page, 8 languages), `about.js` + `about-text.js` + `about.html` + `brand.json` + `NOTICE.txt` (About), `spell*.js`, `x2t.js`.
+- Interface font: stored in the settings (`uiFont`), applied to the start page, About and every editor frame (`--font-family-base-custom`); default = OS system font; Seoul Namsan from the tree's `fonts` folder.
 
-## Next (see COMPARISON.md section 8)
-1. Overlay check DONE for load and looks (`-Upstream ..\daylight-office-family\build\app -Theme theme-night`, read only). Still to do on that tree: save / print / picture / frozen-pane xlsx save, input latency; The About screen, window title and app icon exist now (Help > About, `app/about.js`, `app/brand.json`; keep `modified` current per release; check with `node tools\about-check.js`). The start screen exists too (`-Start`, `app/start.js`, EXPERIMENTS 41; headless check `node tools\start-check.js`). Next: window check of the start screen, remove the Electron menu bar, tabs.
-2. Port the old performance tests (input latency, long / big document, Korean typing) to Electron and compare with the old numbers.
-3. Document tabs + start screen (`WebContentsView` idea in CLAUDE.md); print for xlsx/pptx, page range, paper; font-list generation; packaging; recovery.
+## Waiting for a window check by the user
+Drop zone opening documents; interface font on the start page / About / editors; font list refresh after installing a font; start page in the 6 new languages (long German / French texts); About shortcut Ctrl+Shift+F1; no menu bar and no "ONLYOFFICE" in the title bar.
+
+## Next (candidates, see COMPARISON.md section 8)
+1. PDF: the editor tree has `pdfeditor` and `sdkjs/pdf`, x2t handles PDF; missing is the open / save path (PDF is not in `KINDS`) and the bridge calls of the PDF editor. First a small open-only experiment. The "New PDF" card is still "coming soon".
+2. Own dialogs instead of `dialog.showMessageBox` (close confirmation with a Save button, errors, missing recent file), same look as the start screen. Do all of them at once.
+3. Document tabs (`WebContentsView`) and the "tabs / windows" setting (stored only, no effect yet).
+4. Performance tests ported from the old repo (input latency, long documents, Korean typing) and compared with the old numbers.
+5. Print for xlsx / pptx, page range, paper; font-list generation (AllFonts.js generator, see EXPERIMENTS 53); packaging; recovery list; remember window size and position.
 
 ## Notes
-- Old repo `..\daylight-office-family` is read-only reference (sources in its `external\`, x2t in `external\upstream-10.0.0.169\converter`). The font cache is in `build\fonts-cache` (PC specific, untracked, generated by the stock app together with AllFonts.js).
+- Old repo `..\daylight-office-family` is read-only reference (its `external\` and `build\app` are used as editor trees, x2t comes from the tree). Its own build scripts write only into its git-ignored folders.
 - Electron is pinned to 39.8.10 because Node 20 cannot install 40+.
 - Save safety rule: plain Save writes `<work>/saved.<ext>` (original untouched) until Save As was used, or `--save-in-place` is passed.
+- Pitfall when editing from a shell: heredocs and `node -e` lose backslashes in regexes; use the Write / Edit tools. `.ps1` files must be ASCII.
 - Known gaps and risks: COMPARISON.md section 5.
