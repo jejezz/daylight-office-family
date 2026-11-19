@@ -264,6 +264,59 @@ ipcMain.handle('proto:printers', async (e) => {
   } catch (err) { mainLog('printers failed: ' + err.message); return []; }
 });
 
+// ---- clipboard / pictures ----
+// Ribbon Copy / Cut / Paste: run the editing command on the focused frame (fires the clipboard events sdkjs listens to)
+ipcMain.on('proto:edit', (e, cmd) => {
+  const wc = e.sender;
+  if (cmd === 'copy') wc.copy(); else if (cmd === 'cut') wc.cut(); else if (cmd === 'paste') wc.paste();
+});
+
+// Picture from a web page (http/https) for LocalFileGetImageUrl. The renderer waits (sendSync), so keep it short and
+// bounded: 15 s, 50 MB, no cookies, http(s) only.
+ipcMain.on('proto:img-download', async (e, url) => {
+  let result = null;
+  try {
+    if (!/^https?:\/\//i.test(String(url))) throw new Error('scheme');
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 15000);
+    const r = await net.fetch(String(url), { signal: ctrl.signal, credentials: 'omit' });
+    const ab = r.ok ? await r.arrayBuffer() : null;
+    clearTimeout(timer);
+    if (ab && ab.byteLength <= 50 * 1024 * 1024) result = Buffer.from(ab);
+    mainLog('img-download ' + String(url).slice(0, 60) + ' -> ' + (result ? result.length + ' bytes' : 'failed ' + r.status));
+  } catch (err) { mainLog('img-download failed: ' + err.message); }
+  e.returnValue = result;
+});
+
+// Picture formats that sdkjs/x2t do not take as they are (bmp, webp, ico, avif...) -> png. Chromium decodes them in a
+// hidden window (createImageBitmap + OffscreenCanvas); tiff / emf / wmf are not decodable that way (returns null).
+let decoderWin = null;
+async function decodeToPng(buf) {
+  if (!decoderWin || decoderWin.isDestroyed()) {
+    decoderWin = new BrowserWindow({ show: false, webPreferences: { contextIsolation: true, sandbox: true } });
+    await decoderWin.loadURL('about:blank');
+  }
+  const b64 = Buffer.from(buf).toString('base64');
+  const js = '(async () => {' +
+    'const blob = await (await fetch("data:application/octet-stream;base64," + ' + JSON.stringify(b64) + ')).blob();' +
+    'const bmp = await createImageBitmap(blob);' +
+    'const c = new OffscreenCanvas(bmp.width, bmp.height); c.getContext("2d").drawImage(bmp, 0, 0);' +
+    'const out = new Uint8Array(await (await c.convertToBlob({ type: "image/png" })).arrayBuffer());' +
+    'let s = ""; for (let i = 0; i < out.length; i += 0x8000) s += String.fromCharCode.apply(null, out.subarray(i, i + 0x8000));' +
+    'return btoa(s); })()';
+  const r = await decoderWin.webContents.executeJavaScript(js);
+  return Buffer.from(r, 'base64');
+}
+ipcMain.on('proto:img-to-png', async (e, bytes) => {
+  let result = null;
+  const t0 = Date.now();
+  try {
+    result = await Promise.race([decodeToPng(bytes), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 10000))]);
+    mainLog('img-to-png ' + bytes.length + ' -> ' + result.length + ' bytes in ' + (Date.now() - t0) + ' ms');
+  } catch (err) { mainLog('img-to-png failed: ' + err.message); }
+  e.returnValue = result;
+});
+
 ipcMain.on('proto:title', (e, name) => { const w = BrowserWindow.fromWebContents(e.sender); if (w && name) w.setTitle(name); });
 
 // OpenFilenameDialog(filter, multi, cb): filter keys used by web-apps/sdkjs ('images','word','cell','csv/txt',...)

@@ -73,8 +73,7 @@ function nextImageIndex() {
   }
   return imgNext++;
 }
-// png/jpg/gif/svg are copied as they are. Other formats (bmp, tif, webp, emf, wmf) need a conversion
-// to png that has to be synchronous here -> not done yet (returns "error", logged).
+// png/jpg/gif/svg are copied as they are; everything else is converted to png by main (see localImageUrl).
 function imageExt(b) {
   if (b.length > 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return "png";
   if (b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "jpg";
@@ -91,6 +90,11 @@ function localImageUrl(src) {
     if (src.indexOf("data:") === 0) {
       const i = src.indexOf("base64,");
       if (i >= 0) data = Buffer.from(src.slice(i + 7), "base64");
+    } else if (/^https?:\/\//i.test(src)) {
+      // image copied from a web page: the native app downloads it; main does the request (sync from our side)
+      const r = ipcRenderer.sendSync("proto:img-download", src);
+      if (r) data = Buffer.from(r);
+      else { log("LocalFileGetImageUrl: download failed: " + short(src.slice(0, 80))); return "error"; }
     } else {
       let p = src;
       if (p.indexOf("file://") === 0) p = require("url").fileURLToPath(p);
@@ -98,8 +102,14 @@ function localImageUrl(src) {
     }
   } catch (e) { log("LocalFileGetImageUrl read failed: " + e.message); return "error"; }
   if (!data) return "error";
-  const ext = imageExt(data);
-  if (!ext) { log("LocalFileGetImageUrl: unsupported image format (needs conversion): " + short(src)); return "error"; }
+  let ext = imageExt(data);
+  if (!ext) {
+    // bmp / webp / ico / avif ...: Chromium can decode them, main re-encodes to png (main may answer a sync
+    // message late, so the async work is fine). tiff / emf / wmf cannot be decoded that way.
+    const png = ipcRenderer.sendSync("proto:img-to-png", data);
+    if (png) { data = Buffer.from(png); ext = "png"; }
+    else { log("LocalFileGetImageUrl: unsupported image format: " + short(src.slice(0, 80))); return "error"; }
+  }
   const h = crypto.createHash("md5").update(data).digest("hex");
   let name = imgByHash.get(h);
   if (!name) {
@@ -279,6 +289,23 @@ const impl = {
     }, (e) => log('spell failed: ' + e));
   },
   LocalFileGetImageUrl(src) { return localImageUrl(src); },
+  // GetImageBase64(path or file:// url) -> data: URL (used when sdkjs needs the picture as an <img> source, e.g. paste
+  // of file:/ images, watermark). Empty string when it cannot be read.
+  GetImageBase64(src) {
+    try {
+      let p = String(src || '');
+      if (p.indexOf('file://') === 0) p = require('url').fileURLToPath(p);
+      const b = fs.readFileSync(p);
+      const ext = imageExt(b);
+      if (!ext) return '';
+      return 'data:image/' + (ext === 'jpg' ? 'jpeg' : ext === 'svg' ? 'svg+xml' : ext) + ';base64,' + b.toString('base64');
+    } catch (e) { log('GetImageBase64 failed: ' + e.message); return ''; }
+  },
+  // Ribbon / context-menu Copy, Cut, Paste (sdkjs asc_desktop_copypaste): native runs the editing command on the frame
+  // that has the focus, which fires the normal clipboard events on the editor's hidden textarea.
+  Copy() { ipcRenderer.send('proto:edit', 'copy'); },
+  Cut() { ipcRenderer.send('proto:edit', 'cut'); },
+  Paste() { ipcRenderer.send('proto:edit', 'paste'); },
   endReporter() {}, // presenter-view window teardown (slide editor, fired right after open); presenter mode not implemented
   LocalFileRecents() {}, // real app answers asynchronously with the recent-files list; no-op for now
   attachEvent() {},

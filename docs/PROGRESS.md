@@ -43,3 +43,7 @@
 - 2026-11-19 spell check confirmed working by the user in the window (EXPERIMENTS 32). Uncommitted.
 - 2026-11-19 committed 3b1c482 (spell check). Font list sprites: getFontsSprite/isSupportBinaryFontsSprite/GetFontThumbnailHeight + ascdesktop sprite serving; headless-checked (370 rows = 370 fonts); window test pending. EXPERIMENTS 33.
 - 2026-11-19 font list previews confirmed working in the window (EXPERIMENTS 33). Uncommitted.
+- 2026-11-19 committed b571db6 (font sprites). Picture paste: ribbon Copy/Cut/Paste, http(s) download, bmp/webp->png via hidden decoder window, GetImageBase64. Syntax-checked only; window test pending. EXPERIMENTS 34.
+- 2026-11-19 picture paste verified: clipboard PNG, web image download, ribbon Paste (EXPERIMENTS 35). Still untested: ribbon Copy/Cut, bmp/webp via img-to-png. Uncommitted.
+- 2026-11-19 ribbon Cut/Paste verified; bmp/webp img-to-png still untested (test file build/testimg/test.bmp prepared); Copy button not seen.
+- 2026-11-19 bmp->png via hidden decoder verified (166 ms, valid 240x120 PNG). Picture paste feature complete except tiff/emf/wmf, EXIF orientation, ribbon Copy not seen.
