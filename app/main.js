@@ -107,6 +107,11 @@ function createDocWindow(s) {
   // the close in that case unless this event is handled -> the window "cannot be closed".
   // Ask the user; preventDefault() here means "ignore the guard and close".
   // A file dropped on the page must never replace the editor (Chromium would navigate the window to it).
+  // the editor page's own <title> is "ONLYOFFICE ...": never let it reach the title bar (the shell sets the title itself)
+  win.on('page-title-updated', (e) => e.preventDefault());
+  // no Electron menu bar in document windows (the shortcuts of the menu - Ctrl+O, Ctrl+R, Ctrl+Shift+I - keep working while it is hidden;
+  // About is reached from the start screen)
+  win.setMenuBarVisibility(false);
   win.webContents.on('will-navigate', (e, url) => { e.preventDefault(); mainLog('blocked navigation of the document window to ' + String(url).slice(0, 80)); });
   win.webContents.on('will-prevent-unload', (e) => {
     const choice = dialog.showMessageBoxSync(win, {
@@ -405,6 +410,7 @@ function createStartWindow() {
   startWin.setMenuBarVisibility(false);
   lockWindow(startWin.webContents, 'start window');
   startWin.on('closed', () => { startWin = null; maybeQuit(); });
+  startWin.on('page-title-updated', (e) => e.preventDefault());
   startWin.webContents.on('will-navigate', (e, url) => { e.preventDefault(); mainLog('blocked navigation of the start window to ' + String(url).slice(0, 80)); });
   startWin.webContents.on('console-message', (e, level, message, line, sourceId) => {
     const d = (e && e.message !== undefined) ? e : { level, message, lineNumber: line, sourceId };
