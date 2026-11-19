@@ -1,5 +1,14 @@
 # PROGRESS
 
+## 현재 상태 요약 (2026-11-19 기준, 아래는 시간순 기록)
+
+- **결론:** 편집 껍데기를 Electron 으로 대체하는 것은 가능하다. 단계 1(브리지 목록)·2(최소 프로토타입)·3(브리지 확장)의 편집 코어가 docx/xlsx/pptx 에서 확인됐다. 단계 4(병행·넘김)는 `docs/COMPARISON.md` 에 판정과 순서를 정리했다.
+- **확인(창)된 것:** 열기, 저장, 다른 이름으로 저장·PDF, 한글 입력·한자, 클립보드(키보드·리본), 이미지 삽입·붙여넣기(bmp/webp 변환·웹 이미지 포함)·끌어다 놓기, Office 문서 끌어다 놓기(새 창), 인쇄(docx), 맞춤법(영어·한국어), 글꼴 목록 미리보기.
+- **아직:** 문서 탭, 시작 화면, 브랜드·테마·한국어 용어·엔진/화면 패치(옛 저장소 자산)의 이식, 패키징, 복구, 입력 지연·대용량 성능 시험, xlsx/pptx 인쇄·쪽 범위, 폰트 목록 생성기(지금은 공식 앱 캐시 복사).
+- **다음 1순위:** 옛 저장소가 만든 패치·브랜드·테마·엔진 적용 트리를 `--upstream` 으로 Electron 에 물려 보기(`docs/COMPARISON.md` 8절).
+- 문서 안내: 함수 목록 `BRIDGE-INVENTORY.md`(8절에 예측 대 결과), 실험 기록 `EXPERIMENTS.md`(1~38절), 비교·판정 `COMPARISON.md`, 이어하기 `HANDOVER.md`.
+- 실행: `powershell -NoProfile -ExecutionPolicy Bypass -File tools\run-proto.ps1` (옛 실행이 남아 있으면 스크립트가 정리한다). 로그 `build\bridge-log\bridge-*.log`(시각 포함).
+
 ## 2026-11-19 — 1단계: 브리지 목록 (읽기 전용)
 - `docs/BRIDGE-INVENTORY.md` 작성. 옛 저장소 `external\` 의 기존 복제본(web-apps v10.0.0.166, sdkjs v10.0.0.167, desktop-sdk v10.0.0.156, desktop-apps v10.0.0.169)을 읽기 전용으로 사용했다. 새로 복제하지 않았다(정확한 169 태그 아님 — 문서 0절 참고).
 - 결론: 프로토타입 가능성 높음(조건부). x2t 는 이미 자식 프로세스+XML 방식. 최대 위험은 AllFonts.js/font_selection.bin 생성(core 라이브러리)과 인쇄 스트림→PDF.
