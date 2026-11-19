@@ -27,3 +27,5 @@
 - 2026-11-19 pptx re-run (log 05-02-02): no errors; text + embedded image render, thumbnail panel OK. SpellCheck/endReporter fixes confirmed. Still unchecked: edit+save pptx/xlsx, Korean IME.
 - 2026-11-19 xlsx and pptx save with real edits verified (EXPERIMENTS 17). Save is now OK for docx/xlsx/pptx (to <work>/saved.<ext>). Next: Korean IME/hanja, image insert dialog, Save As to a real path, print, spell check dictionaries.
 - 2026-11-19 Korean IME + Hanja conversion verified working (EXPERIMENTS 19-20). Key diagnostics removed. Risk 'Hangul IME / Hanja' from CLAUDE.md is cleared for the editing surface.
+- 2026-11-19 committed 43cbb9d. Image insert: LocalFileGetImageUrl implemented (png/jpg/gif/svg, data:/file: URLs), headless-tested; window test pending. bmp/tif/webp/emf conversion TODO. EXPERIMENTS 21.
+- 2026-11-19 image insert verified end to end in docx (inserted, saved, image1.png inside saved.docx). EXPERIMENTS 22. Uncommitted: LocalFileGetImageUrl.

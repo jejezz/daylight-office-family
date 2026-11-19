@@ -57,6 +57,61 @@ function removeChanges(deleteIndex) {
   }
 }
 
+// ---- local images: LocalFileGetImageUrl(pathOrUrl) -> name inside <work>/media (contract: client_renderer_wrapper.cpp GetLocalImageUrl) ----
+// The editor then builds documentUrl + "/media/" + name, which the file:// handler serves.
+const crypto = require("crypto");
+const MEDIA = path.join(path.dirname(BIN), "media");
+const imgByHash = new Map(); // content hash -> media name (same picture inserted twice = one file)
+const imgBySrc = new Map();  // source string -> media name
+let imgNext = 0;
+function nextImageIndex() {
+  if (!imgNext) {
+    imgNext = 1;
+    try {
+      for (const f of fs.readdirSync(MEDIA)) { const m = /^image(\d+)\./.exec(f); if (m) imgNext = Math.max(imgNext, +m[1] + 1); }
+    } catch (e) { /* no media dir yet */ }
+  }
+  return imgNext++;
+}
+// png/jpg/gif/svg are copied as they are. Other formats (bmp, tif, webp, emf, wmf) need a conversion
+// to png that has to be synchronous here -> not done yet (returns "error", logged).
+function imageExt(b) {
+  if (b.length > 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return "png";
+  if (b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "jpg";
+  if (b.length > 6 && b.toString("latin1", 0, 4) === "GIF8") return "gif";
+  if (/<svg[\s>]/i.test(b.toString("utf8", 0, Math.min(b.length, 2048)))) return "svg";
+  return "";
+}
+function localImageUrl(src) {
+  src = String(src || "");
+  if (src.indexOf("image") === 0 || src.indexOf("display") === 0) return src; // already a media name
+  if (imgBySrc.has(src)) return imgBySrc.get(src);
+  let data = null;
+  try {
+    if (src.indexOf("data:") === 0) {
+      const i = src.indexOf("base64,");
+      if (i >= 0) data = Buffer.from(src.slice(i + 7), "base64");
+    } else {
+      let p = src;
+      if (p.indexOf("file://") === 0) p = require("url").fileURLToPath(p);
+      data = fs.readFileSync(p);
+    }
+  } catch (e) { log("LocalFileGetImageUrl read failed: " + e.message); return "error"; }
+  if (!data) return "error";
+  const ext = imageExt(data);
+  if (!ext) { log("LocalFileGetImageUrl: unsupported image format (needs conversion): " + short(src)); return "error"; }
+  const h = crypto.createHash("md5").update(data).digest("hex");
+  let name = imgByHash.get(h);
+  if (!name) {
+    name = "image" + nextImageIndex() + "." + ext;
+    fs.mkdirSync(MEDIA, { recursive: true });
+    fs.writeFileSync(path.join(MEDIA, name), data);
+    imgByHash.set(h, name);
+  }
+  if (src.indexOf("data:") !== 0) imgBySrc.set(src, name);
+  return name;
+}
+
 const OPENED = 'binary_content://proto-1';
 const impl = {
   // ---- needed to reach open ----
@@ -158,6 +213,7 @@ const impl = {
     req.usrCorrect = new Array(n).fill(true);
     setTimeout(() => { if (window.asc_nativeOnSpellCheck) window.asc_nativeOnSpellCheck(req); }, 0);
   },
+  LocalFileGetImageUrl(src) { return localImageUrl(src); },
   endReporter() {}, // presenter-view window teardown (slide editor, fired right after open); presenter mode not implemented
   LocalFileRecents() {}, // real app answers asynchronously with the recent-files list; no-op for now
   attachEvent() {},
