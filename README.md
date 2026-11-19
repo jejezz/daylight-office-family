@@ -42,42 +42,27 @@ Electron main + preload (window.AscDesktopEditor 재구현)
 
 ## 새 PC 에서 시작하기
 
-필요한 것: Windows x64, Node.js 20+, git, 그리고 이 저장소와 **같은 폴더**에 받은 옛 저장소.
+필요한 것: Windows x64 또는 macOS(Apple Silicon), Node.js 20+(macOS: `brew install node@22`), git, 그리고 이 저장소와 **같은 폴더**에 받은 옛 저장소.
 
-```powershell
+```bash
 git clone https://github.com/jejezz/daylight-office-family
 git clone https://github.com/jejezz/daylight-office-family2
 cd daylight-office-family2
-powershell -NoProfile -ExecutionPolicy Bypass -File bootstrap.ps1 -PrepareUpstream
-powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1
-powershell -NoProfile -ExecutionPolicy Bypass -File run.ps1
+npm run bootstrap -- --prepare-upstream
+npm run build
+npm run execute
 ```
 
-Windows 와 macOS(Apple Silicon) 모두 **같은 Node 스크립트**로 합니다(Node.js 20+ 만 있으면 됩니다. macOS 는 `brew install node@22`).
-
-```bash
-node scripts/bootstrap.js --prepare-upstream   # 도구 확인, npm ci, 편집기 트리(공식 설치본 내려받기), 글꼴 목록
-node scripts/build.js                          # 문법·헤드리스 검사(창 없음)
-node scripts/run.js                            # 시작 화면
-```
+명령은 이 4개뿐이고 Windows·macOS 가 같습니다. 옵션은 `--` 뒤에 붙입니다(`npm run execute -- --docx 파일`).
 
 | 명령 | 하는 일 |
 | --- | --- |
-| `node scripts/bootstrap.js` | `--check-only`(확인만), `--prepare-upstream`(편집기 트리 준비). Windows 는 옛 저장소 `tools\bootstrap.ps1`, macOS 는 `upstream-macos-arm64.txt` 의 dmg(크기·SHA-256 확인 → `hdiutil` → `ditto`)로 만듭니다. |
-| `node scripts/prepare-upstream.js` | 편집기 트리만 준비. 내려받기는 `--download` 를 줘야 하고, 받아 둔 파일은 `--dmg <파일>`. |
-| `node scripts/build.js` | 패키지·문법·헤드리스 검사. `--skip-tests`, `--overlay`(Windows 전용). 편집기 트리가 없으면 트리가 필요한 검사는 건너뜁니다. |
-| `node scripts/run.js` | 시작 화면. `--stock`, `--docx <파일>`, `--theme`, `--autoquit <초>`, `--no-font-gen`. |
+| `npm run bootstrap` | 도구 확인, `npm ci`(Electron 39.8.10), 편집기 트리 준비, 글꼴 목록 생성. `--check-only`(확인만), `--prepare-upstream`(편집기 트리 내려받기: Windows 는 공식 설치본을 옛 저장소 `tools\bootstrap.ps1` 로, macOS 는 `upstream-macos-arm64.txt` 의 dmg 를 크기·SHA-256 확인 후 `hdiutil`+`ditto` 로). |
+| `npm run build` | 컴파일할 것은 없습니다. 패키지·문법·헤드리스 검사(창 없음). `--skip-tests`, `--overlay`(Windows 전용: 옛 저장소의 브랜드 트리 다시 만들기). 편집기 트리가 없으면 트리가 필요한 검사는 건너뜁니다. |
+| `npm run execute` | 시작 화면을 엽니다(앱 창이 뜹니다). 브랜드 트리가 있으면 그것을, 없으면 원본 트리를 씁니다. `--stock`, `--docx <파일>`, `--theme`, `--autoquit <초>`, `--no-font-gen`. |
+| `npm run distro` | 설치 파일을 만듭니다(창은 열지 않음). Windows: `dist\DaylightOffice-Setup-<버전>.exe`(`distro.ps1` → `tools\package.ps1` → 옛 저장소의 Inno Setup, 5~10분). macOS: `dist/DaylightOffice-<버전>-mac-arm64.dmg`(ad hoc 서명, 공증 없음). `--check-only`, `--version`, `--skip-tests`, `--stage-only`, `--keep-stage`, `--office-tree`, Windows 만 `--zip` `--overlay`. |
 
-아래 `.ps1` 스크립트는 Windows 에서 그대로 쓸 수 있습니다(설치 파일은 `distro.ps1`). macOS 의 .app/.dmg 패키징은 아직 없습니다.
-
-| 스크립트 | 하는 일 |
-| --- | --- |
-| `bootstrap.ps1` | 도구 확인, `npm ci`(Electron 39.8.10), 옛 저장소의 편집기 트리 준비(`-PrepareUpstream`), 글꼴 캐시 복사. `-CheckOnly` 는 확인만 합니다. |
-| `build.ps1` | 컴파일할 것은 없습니다. 패키지·문법·헤드리스 검사(창 없음)를 돌립니다. `-Overlay` 는 옛 저장소의 브랜드 트리를 다시 만듭니다. |
-| `run.ps1` | 시작 화면을 엽니다. 브랜드 트리가 있으면 그것을, 없으면 원본 트리를 씁니다. `-Stock`, `-Docx <파일>`, `-Theme`, `-AutoQuit`. |
-| `distro.ps1` | 설치 파일(`dist\DaylightOffice-Setup-<버전>.exe`)을 만듭니다: 준비물 점검 → `build.ps1` 검사 → `tools\package.ps1`(배치 폴더 + Inno Setup). `-CheckOnly`(점검만), `-Version`, `-SkipTests`, `-StageOnly`, `-Zip`, `-Overlay`, `-KeepStage`. 창은 열지 않고 5~10분 걸립니다. |
-
-글꼴 목록·미리보기(`build\fonts-own`)는 `bootstrap.ps1`/`run.ps1` 이 이 PC 의 글꼴로 직접 만듭니다(약 12초, 편집기 트리가 바뀌면 다시; `run.ps1 -NoFontGen` 으로 건너뜀). `AllFonts.js` 에 이 PC 의 글꼴 경로가 들어 있어 PC 마다 필요합니다. 예전 `build\fonts-cache` 는 `build\fonts-own` 이 없을 때만 씁니다. 실행 기록은 `build\bridge-log\` 에 남습니다.
+글꼴 목록·미리보기(`build/fonts-own`)는 `bootstrap`/`execute` 가 이 PC 의 글꼴로 직접 만듭니다(약 12초, 편집기 트리가 바뀌면 다시; `--no-font-gen` 으로 건너뜀). `AllFonts.js` 에 이 PC 의 글꼴 경로가 들어 있어 PC 마다 필요합니다. 예전 `build/fonts-cache` 는 `build/fonts-own` 이 없을 때만 씁니다. 실행 기록은 `build/bridge-log/` 에 남습니다. 남아 있는 `distro.ps1`·`tools/package.ps1` 은 `npm run distro` 가 Windows 에서 부르는 내부 도구입니다.
 
 ## 폴더
 

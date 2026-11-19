@@ -22,6 +22,6 @@ if (a.includes('--thumbs')) { // preview sheets, drawn by Electron (hidden windo
   const p = require('child_process').spawnSync(exe, [path.join(__dirname, 'gen-thumbs.js'), out], { encoding: 'utf8' });
   process.stdout.write(p.stdout || ''); process.stderr.write(p.stderr || '');
   if (p.status !== 0) process.exit(p.status || 1);
-  gen.markCurrent(out, up); // run.ps1 and the installed app regenerate when this names another editor tree
+  gen.markCurrent(out, up); // npm run execute and the installed app regenerate when this names another editor tree
 } else if (fs.existsSync(path.join(out, 'fonts-source.txt'))) fs.unlinkSync(path.join(out, 'fonts-source.txt')); // no sheets yet: not current
 if (r.bad.length) console.log('unreadable: ' + r.bad.length + '\n  ' + r.bad.slice(0, 5).join('\n  '));

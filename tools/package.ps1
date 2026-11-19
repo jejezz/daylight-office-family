@@ -42,12 +42,12 @@ function Copy-Tree($from, $to, $extra) {
 $pkg = Get-Content (Join-Path $root 'app\package.json') -Raw | ConvertFrom-Json
 if ($Version -eq '') { $Version = $pkg.version }
 $electron = if ($ElectronDist -ne '') { $ElectronDist } else { Join-Path $root 'app/node_modules/electron/dist' }
-if (-not (Test-Path (Join-Path $electron 'electron.exe'))) { throw 'Electron is not installed: run bootstrap.ps1 (or build.ps1)' }
+if (-not (Test-Path (Join-Path $electron 'electron.exe'))) { throw 'Electron is not installed: run npm run bootstrap' }
 if ($OfficeTree -eq '') {
   $cands = @((Join-Path $OldRepo 'build\app'), (Join-Path $OldRepo 'external\upstream-10.0.0.169'))
   $OfficeTree = $cands | Where-Object { (Test-Path (Join-Path $_ 'editors\web-apps')) -and (Test-Path (Join-Path $_ 'converter\x2t.exe')) } | Select-Object -First 1
 }
-if (-not $OfficeTree -or -not (Test-Path (Join-Path $OfficeTree 'converter\x2t.exe'))) { throw 'no editor tree found (run bootstrap.ps1 -PrepareUpstream, or pass -OfficeTree)' }
+if (-not $OfficeTree -or -not (Test-Path (Join-Path $OfficeTree 'converter\x2t.exe'))) { throw 'no editor tree found (run npm run bootstrap -- --prepare-upstream, or pass -OfficeTree)' }
 Say ('version ' + $Version + ', editor tree ' + $OfficeTree)
 
 $dist = Join-Path $root 'dist'

@@ -33,7 +33,7 @@ function arg(name, dflt) {
 const UPSTREAM = path.resolve(arg('upstream', x2t.UPSTREAM_DEFAULT));
 const FONTS = path.resolve(arg('fonts', require('./x2t.js').fontsDefault()));
 const LOGDIR = path.resolve(arg('logdir', path.join(x2t.dataDir(), 'bridge-log')));
-// legacy mode (tools\run-proto.ps1): Editor.bin already made by x2t-docx-to-bin.ps1
+// legacy mode (scripts/run.js --docx): Editor.bin already made by tools/x2t-docx-to-bin.js
 const LEGACY_BIN = arg('bin', '');
 const LEGACY_TITLE = arg('title', 'hello.docx');
 const LEGACY_DOCX = path.resolve(arg('docx', path.join(ROOT, '..', 'daylight-office-family', 'tests', 'data', 'hello.docx')));
@@ -742,7 +742,7 @@ ipcMain.handle('proto:spell', (e, req) => (spellSvc ? spellSvc.handle(req) : nul
 
 // Installed app: the font list (AllFonts.js, font_selection.bin, preview sheets) is made for THIS PC on the first start, and again
 // when the editor tree changed (an update) or fonts were installed / removed (fingerprint of the system font folders).
-// Checkouts use run.ps1 / tools/gen-allfonts.js instead. A small window says what is going on (about 15 s).
+// Checkouts use scripts/run.js / tools/gen-allfonts.js instead. A small window says what is going on (about 15 s).
 async function ensureFonts() {
   if (!x2t.PACKAGED || arg('fonts', '')) return;
   const fg = require('./fonts-gen.js');
@@ -836,7 +836,7 @@ app.whenReady().then(async () => {
     // files given on the command line open next to the start screen
     for (const f of ARGS.filter((a) => !a.startsWith('--') && fs.existsSync(a) && KINDS[path.extname(a).slice(1).toLowerCase()])) await openFile(path.resolve(f));
   } else if (LEGACY_BIN) {
-    // legacy: bin prepared by tools\run-proto.ps1
+    // legacy: bin prepared by scripts/run.js
     const ext = path.extname(LEGACY_DOCX).slice(1).toLowerCase() || 'docx';
     const work = path.dirname(LEGACY_BIN);
     try { fs.rmSync(path.join(work, 'changes'), { recursive: true, force: true }); } catch (e) { /* ignore */ }

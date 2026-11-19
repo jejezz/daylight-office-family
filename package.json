@@ -1,0 +1,11 @@
+{
+  "name": "daylight-office-family2",
+  "private": true,
+  "description": "Daylight Office (Electron shell). Four commands for Windows and macOS: bootstrap, build, execute, distro. Extra options: npm run <name> -- <options>",
+  "scripts": {
+    "bootstrap": "node scripts/bootstrap.js",
+    "build": "node scripts/build.js",
+    "execute": "node scripts/run.js",
+    "distro": "node scripts/distro.js"
+  }
+}

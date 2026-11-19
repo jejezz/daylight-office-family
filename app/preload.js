@@ -256,7 +256,7 @@ const impl = {
   // ---- needed to reach open ----
   LocalStartOpen() {
     // Real app: x2t converts the file, then native calls DesktopOfflineAppDocumentEndLoad(url, data, len).
-    // Here x2t was already run by tools\run-proto.ps1; we only announce the result asynchronously.
+    // Here x2t was already run by scripts/run.js (tools/x2t-docx-to-bin.js); we only announce the result asynchronously.
     const dir = 'file:///' + path.dirname(BIN).replace(/\\/g, '/');
     setTimeout(() => {
       log('NATIVE->JS DesktopOfflineAppDocumentEndLoad(' + dir + ', ' + OPENED + ')');
@@ -486,7 +486,7 @@ const proxy = new Proxy(impl, {
 // and Desktop.js). Minimal guess: dark theme, system theme "dark" (the log showed Desktop.js
 // systemThemeSupported() crashing without it).
 window.RendererProcessVariable = {
-  // id from --theme (run-proto.ps1 -Theme): 'theme-night' / 'theme-white' are the two themes the old repo's palette
+  // id from --theme (scripts/run.js --theme): 'theme-night' / 'theme-white' are the two themes the old repo's palette
   // overwrites; default stays the upstream dark theme
   theme: (function () { const id = arg('proto-theme') || 'theme-dark'; return { id, type: require('./start.js').themeType(id), system: arg('proto-system') || 'dark' }; })(),
   localthemes: {},

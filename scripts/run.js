@@ -1,6 +1,6 @@
 'use strict';
 // Run the Electron shell (start screen by default).
-// Usage: node scripts/run.js [--docx <file>] [--theme theme-night] [--autoquit <sec>] [--stock] [--upstream <tree>] [--no-font-gen] [--old-repo <dir>]
+// Usage: npm run execute -- [--docx <file>] [--theme theme-night] [--autoquit <sec>] [--stock] [--upstream <tree>] [--no-font-gen] [--old-repo <dir>]
 //   --stock   use the stock editor tree even when the branded overlay tree exists (macOS has no overlay tree yet: always stock)
 // The bridge log of every run is written to build/bridge-log/bridge-<time>.log. Opens an application window: run it only when you want one.
 const path = require('path');
@@ -12,14 +12,14 @@ const old = C.oldRepo(a.opts['old-repo']);
 const fail = (m) => { console.error('FAIL: ' + m); process.exit(1); };
 
 const electron = C.electronPath();
-if (!electron) fail('Electron is not installed: run node scripts/bootstrap.js');
+if (!electron) fail('Electron is not installed: run npm run bootstrap');
 
 let up = a.opts.upstream ? path.resolve(a.opts.upstream) : '';
 if (!up) {
   const overlay = C.overlayTree(old), stock = C.stockTree(old);
   if (!a.flags.has('stock') && fs.existsSync(path.join(overlay, 'editors', 'web-apps'))) up = overlay;
   else if (fs.existsSync(path.join(stock, 'editors', 'web-apps'))) up = stock;
-  else fail('no editor tree found under ' + old + ' (run: node scripts/bootstrap.js --prepare-upstream)');
+  else fail('no editor tree found under ' + old + ' (run: npm run bootstrap -- --prepare-upstream)');
 }
 if (!fs.existsSync(path.join(up, 'editors', 'web-apps'))) fail('not an upstream-shaped tree: ' + up);
 console.log('editor tree: ' + up);

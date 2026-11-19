@@ -1,5 +1,5 @@
 'use strict';
-// docx -> Editor.bin with x2t as a child process (Windows and macOS). Replaces x2t-docx-to-bin.ps1.
+// docx -> Editor.bin with x2t as a child process (Windows and macOS). Used by scripts/run.js --docx.
 // Usage: node tools/x2t-docx-to-bin.js [--docx <file>] [--out build/x2t-out] [--upstream <tree>]
 const path = require('path');
 const fs = require('fs');

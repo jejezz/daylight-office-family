@@ -2,7 +2,7 @@
 // Headless save check (no window): Editor.bin (+ optional changes file) -> docx via x2t, then verify
 // that word/document.xml of the result contains the expected text.
 // Usage: node tools/x2t-save-check.js [--changes=<file>] [--expect=<text>]... [--out=<docx>]
-//   (expects build/x2t-out/Editor.bin from tools/x2t-docx-to-bin.ps1)
+//   (expects build/x2t-out/Editor.bin from tools/x2t-docx-to-bin.js)
 const path = require('path');
 const fs = require('fs');
 const zlib = require('zlib');
@@ -41,7 +41,7 @@ function readZipEntry(buf, name) {
 (async () => {
   const work = path.join(ROOT, 'build', 'x2t-out');
   const bin = path.join(work, 'Editor.bin');
-  if (!fs.existsSync(bin)) { console.error('FAIL: ' + bin + ' missing (run tools\\x2t-docx-to-bin.ps1)'); process.exit(2); }
+  if (!fs.existsSync(bin)) { console.error('FAIL: ' + bin + ' missing (run node tools/x2t-docx-to-bin.js)'); process.exit(2); }
   const out = path.resolve(arg('out') || path.join(work, 'saved-check.docx'));
   const changes = arg('changes');
   const chDir = path.join(work, 'changes');

@@ -1,6 +1,6 @@
 'use strict';
 // Prepare a fresh clone so that scripts/build.js and scripts/run.js work. Safe to run again: every step checks first.
-// Usage: node scripts/bootstrap.js [--check-only] [--prepare-upstream] [--old-repo <dir>]
+// Usage: npm run bootstrap -- [--check-only] [--prepare-upstream] [--old-repo <dir>]
 //   --check-only        only report, change nothing
 //   --prepare-upstream  also make the editor tree (downloads the pinned official installer/dmg, about 300 MB)
 const path = require('path');
@@ -42,9 +42,9 @@ else {
   else if (a.flags.has('prepare-upstream') && !check) {
     const code = C.run(process.execPath, [path.join(__dirname, 'prepare-upstream.js'), '--download', '--old-repo', old]);
     if (code === 0 && C.hasTree(tree)) C.ok('stock tree: ' + tree); else todo('stock tree still missing: ' + tree);
-  } else todo('stock tree ' + tree + ' (run: node scripts/bootstrap.js --prepare-upstream)');
+  } else todo('stock tree ' + tree + ' (run: npm run bootstrap -- --prepare-upstream)');
   if (fs.existsSync(path.join(C.overlayTree(old), 'editors', 'web-apps'))) C.ok('overlay tree (branded, optional): ' + C.overlayTree(old));
-  else C.say('overlay tree not built (optional; run.js then uses the stock tree)');
+  else C.say('overlay tree not built (optional; npm run execute then uses the stock tree)');
 }
 
 C.step('4. fonts (build/fonts-own: AllFonts.js + preview sheets of THIS computer)');
@@ -58,5 +58,5 @@ else {
 }
 
 console.log('');
-if (!problems.length) console.log('READY. Next: node scripts/build.js (checks), node scripts/run.js (start screen).');
+if (!problems.length) console.log('READY. Next: npm run build (checks), npm run execute (start screen).');
 else { console.log('NOT READY: ' + problems.length + ' item(s) missing (listed above).'); process.exit(1); }

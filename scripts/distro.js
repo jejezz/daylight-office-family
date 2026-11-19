@@ -1,0 +1,125 @@
+'use strict';
+// Make the installable package.
+//   Windows : dist/DaylightOffice-Setup-<version>.exe   (distro.ps1 -> tools/package.ps1 -> Inno Setup of the old repo)
+//   macOS   : dist/DaylightOffice-<version>-mac-arm64.dmg with "Daylight Office.app" (ad-hoc signed; no notarization yet)
+// Usage: npm run distro -- [--version 0.2.0] [--check-only] [--skip-tests] [--stage-only] [--keep-stage] [--office-tree <dir>] [--old-repo <dir>]
+//        Windows only: --zip (portable zip), --overlay (rebuild the branded editor tree first)
+// No application window is opened. Takes minutes (copies the 1 GB editor tree).
+const path = require('path');
+const fs = require('fs');
+const crypto = require('crypto');
+const C = require('./lib/common.js');
+
+const a = C.parseArgs(process.argv.slice(2), ['version', 'office-tree', 'old-repo']);
+const fail = (m) => { console.error('FAIL: ' + m); process.exit(1); };
+const old = C.oldRepo(a.opts['old-repo']);
+const pkg = JSON.parse(fs.readFileSync(path.join(C.APP, 'package.json'), 'utf8'));
+const version = a.opts.version || pkg.version;
+
+if (C.WIN) {
+  // Windows keeps its PowerShell installer pipeline; this only maps the options (--check-only -> -CheckOnly, --old-repo -> -OldRepo ...)
+  const cap = (s) => s.split('-').map((p) => p[0].toUpperCase() + p.slice(1)).join('');
+  const args = ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(C.ROOT, 'distro.ps1')];
+  for (const f of a.flags) args.push('-' + cap(f));
+  for (const [k, v] of Object.entries(a.opts)) args.push('-' + cap(k), v);
+  process.exit(C.run('powershell.exe', args));
+}
+if (!C.MAC) fail('unsupported OS: ' + process.platform);
+if (process.arch !== 'arm64') fail('only Apple Silicon (arm64) is packaged so far');
+if (a.flags.has('overlay') || a.flags.has('zip')) fail('--overlay and --zip are Windows only');
+
+// ---- 1. prerequisites ----
+C.step('1. prerequisites');
+const problems = [];
+const todo = (m) => { console.log('  TODO  ' + m); problems.push(m); };
+C.ok('node ' + process.version);
+const electron = C.electronPath();
+const electronApp = electron ? electron.replace(/\/Contents\/MacOS\/[^/]+$/, '') : '';
+if (electron && electronApp.endsWith('.app')) C.ok('electron ' + electronApp); else todo('Electron is not installed (npm run bootstrap)');
+const tree = a.opts['office-tree'] ? path.resolve(a.opts['office-tree']) : C.stockTree(old);
+if (C.hasTree(tree)) C.ok('editor tree: ' + tree); else todo('no editor tree at ' + tree + ' (npm run bootstrap -- --prepare-upstream)');
+C.ok('version ' + version);
+const brand = JSON.parse(fs.readFileSync(path.join(C.APP, 'brand.json'), 'utf8'));
+C.say('note  About screen says "modified ' + brand.modified + '" (app/brand.json): update it for a release');
+const dfk = C.capture('df', ['-k', C.ROOT]).out.split('\n')[1] || '';
+const freeGB = (+dfk.trim().split(/\s+/)[3] || 0) / 1048576;
+if (freeGB < 5) todo('free disk space ' + freeGB.toFixed(1) + ' GB; the stage needs about 1 GB twice (app + dmg)'); else C.ok('free disk space ' + freeGB.toFixed(1) + ' GB');
+if (problems.length) { console.log('\nNOT READY: ' + problems.length + ' item(s) missing (listed above).'); process.exit(1); }
+if (a.flags.has('check-only')) { console.log('\nREADY. Run npm run distro to build the dmg.'); process.exit(0); }
+
+// ---- 2. checks ----
+C.step('2. build (syntax + headless checks)');
+const bargs = [path.join(__dirname, 'build.js'), '--old-repo', old];
+if (a.flags.has('skip-tests')) bargs.push('--skip-tests');
+if (C.run(process.execPath, bargs) !== 0) fail('build failed: fix the checks before making a package');
+
+// ---- 3. .app ----
+const t0 = Date.now();
+const dist = path.join(C.ROOT, 'dist');
+const stage = path.join(dist, 'stage');
+const APP_NAME = 'Daylight Office';
+const appDir = path.join(stage, APP_NAME + '.app');
+const res = path.join(appDir, 'Contents', 'Resources');
+C.step('3. ' + APP_NAME + '.app');
+fs.rmSync(stage, { recursive: true, force: true });
+fs.mkdirSync(stage, { recursive: true });
+const must = (r, what) => { if (r.code !== 0) fail(what + ': ' + r.out.trim().slice(0, 300)); };
+must(C.capture('ditto', [electronApp, appDir]), 'ditto electron'); // keeps symlinks of the frameworks
+fs.renameSync(path.join(appDir, 'Contents', 'MacOS', 'Electron'), path.join(appDir, 'Contents', 'MacOS', APP_NAME));
+const plist = path.join(appDir, 'Contents', 'Info.plist');
+const setP = (k, v) => must(C.capture('plutil', ['-replace', k, '-string', v, plist]), 'plutil ' + k);
+setP('CFBundleExecutable', APP_NAME); setP('CFBundleName', APP_NAME); setP('CFBundleDisplayName', APP_NAME);
+setP('CFBundleIdentifier', 'com.daylight.office2'); setP('CFBundleShortVersionString', version); setP('CFBundleVersion', version);
+setP('CFBundleIconFile', 'daylight.icns');
+C.say('resources/app (the shell)');
+fs.cpSync(C.APP, path.join(res, 'app'), { recursive: true, filter: (s) => path.basename(s) !== 'node_modules' });
+C.say('resources/office (editors, converter, dictionaries) - this takes a while');
+for (const d of ['editors', 'converter', 'dictionaries', 'fonts']) {
+  const src = path.join(tree, d);
+  if (!fs.existsSync(src)) { if (d === 'fonts') continue; fail('editor tree has no ' + d + ' folder'); }
+  must(C.capture('ditto', [src, path.join(res, 'office', d)]), 'ditto ' + d);
+}
+for (const f of ['LICENSE.txt', '3DPARTYLICENSE.txt']) if (fs.existsSync(path.join(tree, f))) fs.copyFileSync(path.join(tree, f), path.join(res, 'office', f));
+// icon: app.ico (256 px PNG inside) -> daylight.icns; without it the app simply keeps Electron's icon name missing, so fail loudly
+{
+  const tmp = path.join(stage, 'icon.iconset'); fs.mkdirSync(tmp);
+  const png = path.join(stage, 'icon-256.png');
+  must(C.capture('sips', ['-s', 'format', 'png', path.join(C.APP, 'assets', 'app.ico'), '--out', png]), 'sips ico');
+  for (const [n, px] of [['16x16', 16], ['16x16@2x', 32], ['32x32', 32], ['32x32@2x', 64], ['128x128', 128], ['128x128@2x', 256], ['256x256', 256]]) {
+    must(C.capture('sips', ['-z', px, px, png, '--out', path.join(tmp, 'icon_' + n + '.png')]), 'sips ' + n);
+  }
+  must(C.capture('iconutil', ['-c', 'icns', tmp, '-o', path.join(res, 'daylight.icns')]), 'iconutil');
+  fs.rmSync(tmp, { recursive: true, force: true }); fs.rmSync(png);
+}
+const commit = C.capture('git', ['-C', C.ROOT, 'rev-parse', '--short', 'HEAD']).out.trim();
+fs.writeFileSync(path.join(res, 'BUILD-INFO.txt'), ['Daylight Office ' + version, 'built ' + new Date().toISOString(), 'shell commit ' + commit, 'editor tree ' + tree, ''].join('\n'));
+// changing Info.plist broke Electron's signature; Apple Silicon refuses unsigned code, so sign ad hoc (a real identity / notarization comes later)
+C.say('codesign (ad hoc)');
+must(C.capture('codesign', ['--force', '--deep', '--sign', '-', appDir]), 'codesign');
+must(C.capture('codesign', ['--verify', '--deep', '--strict', appDir]), 'codesign verify');
+
+// ---- 4. check ----
+C.step('4. check');
+const need = ['Contents/MacOS/' + APP_NAME, 'Contents/Resources/app/main.js', 'Contents/Resources/app/package.json', 'Contents/Resources/daylight.icns',
+  'Contents/Resources/office/editors/web-apps', 'Contents/Resources/office/converter/x2t', 'Contents/Resources/office/dictionaries'];
+const miss = need.filter((p) => !fs.existsSync(path.join(appDir, p)));
+if (fs.existsSync(path.join(res, 'app', 'node_modules'))) miss.push('app/node_modules must not be shipped');
+if (miss.length) fail('package check: ' + miss.join(', '));
+C.ok('layout complete, signature valid');
+if (a.flags.has('stage-only')) { console.log('\nstaged: ' + appDir); process.exit(0); }
+
+// ---- 5. dmg ----
+C.step('5. dmg');
+const dmgDir = path.join(stage, 'dmg'); fs.mkdirSync(dmgDir);
+fs.renameSync(appDir, path.join(dmgDir, APP_NAME + '.app'));
+fs.symlinkSync('/Applications', path.join(dmgDir, 'Applications'));
+const dmg = path.join(dist, 'DaylightOffice-' + version + '-mac-arm64.dmg');
+fs.rmSync(dmg, { force: true });
+must(C.capture('hdiutil', ['create', '-quiet', '-volname', APP_NAME, '-srcfolder', dmgDir, '-format', 'UDZO', '-ov', dmg]), 'hdiutil create');
+const h = crypto.createHash('sha256').update(fs.readFileSync(dmg)).digest('hex');
+if (!a.flags.has('keep-stage')) { fs.rmSync(stage, { recursive: true, force: true }); C.say('(dist/stage deleted; --keep-stage keeps it)'); }
+fs.writeFileSync(path.join(dist, 'SHA256SUMS.txt'), fs.readdirSync(dist).filter((n) => /\.dmg$/.test(n)).map((n) => crypto.createHash('sha256').update(fs.readFileSync(path.join(dist, n))).digest('hex') + '  ' + n).join('\n') + '\n');
+C.step('done in ' + ((Date.now() - t0) / 60000).toFixed(1) + ' min');
+console.log('dmg:    ' + dmg + '  (' + (fs.statSync(dmg).size / 1048576).toFixed(1) + ' MB)');
+console.log('sha256: ' + h);
+console.log('Not notarized: on another Mac, open it with right-click > Open. Try it first: copy to Applications, start, open a document and a PDF.');

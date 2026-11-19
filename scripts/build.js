@@ -1,6 +1,6 @@
 'use strict';
 // "Build" of the Electron shell: nothing to compile, so this makes the checkout ready to run and proves it works.
-// Usage: node scripts/build.js [--overlay] [--skip-tests] [--old-repo <dir>]
+// Usage: npm run build -- [--overlay] [--skip-tests] [--old-repo <dir>]
 // Steps: 1 npm ci when needed  2 node --check of every app/*.js  3 headless checks (tools/*-check.js, no window)
 //        4 --overlay (Windows only): old repo tools/build.ps1 writes the branded editor tree into its git-ignored build/
 const path = require('path');
@@ -37,7 +37,7 @@ if (!a.flags.has('skip-tests')) {
   const failed = [];
   for (const c of checks) {
     process.stdout.write('  ' + c);
-    if (needTree.has(c) && !C.hasTree(tree) && !C.hasTree(C.overlayTree(old))) { console.log('  SKIPPED (no editor tree; run scripts/bootstrap.js --prepare-upstream)'); continue; }
+    if (needTree.has(c) && !C.hasTree(tree) && !C.hasTree(C.overlayTree(old))) { console.log('  SKIPPED (no editor tree; run npm run bootstrap -- --prepare-upstream)'); continue; }
     const r = C.capture(process.execPath, [path.join(C.ROOT, 'tools', c)], { maxBuffer: 64 << 20 });
     const lines = r.out.split(/\r?\n/).filter(Boolean);
     if (r.code === 0 && /ALL PASS/.test(lines[lines.length - 1] || '')) console.log('  ALL PASS');
@@ -45,7 +45,7 @@ if (!a.flags.has('skip-tests')) {
   }
   const ic = C.capture(process.execPath, [path.join(C.ROOT, 'tools', 'gen-start-icons.js'), '--check']);
   if (ic.code === 0) console.log('  gen-start-icons --check  in sync'); else { console.log('  gen-start-icons --check  FAILED (run node tools/gen-start-icons.js)'); failed.push('gen-start-icons'); }
-  if (!fs.existsSync(path.join(C.ROOT, 'build', 'fonts-own', 'AllFonts.js'))) C.say('note: build/fonts-own is missing (bootstrap.js / run.js generate it); some checks and the app need it');
+  if (!fs.existsSync(path.join(C.ROOT, 'build', 'fonts-own', 'AllFonts.js'))) C.say('note: build/fonts-own is missing (npm run bootstrap / npm run execute generate it); some checks and the app need it');
   if (failed.length) fail('checks failed: ' + failed.join(', '));
 }
 
@@ -67,4 +67,4 @@ if (fs.existsSync(info)) treeInfo = 'overlay tree (' + fs.readFileSync(info, 'ut
 console.log('  shell:  daylight-office-family2 ' + commit);
 console.log('  node:   ' + process.version + '   electron: ' + pkg.devDependencies.electron + '   os: ' + process.platform + '/' + process.arch);
 console.log('  editor: ' + treeInfo);
-console.log('\nBUILD OK. Next: node scripts/run.js');
+console.log('\nBUILD OK. Next: npm run execute');

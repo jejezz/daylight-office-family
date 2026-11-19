@@ -4,13 +4,13 @@
 #   powershell -NoProfile -ExecutionPolicy Bypass -File distro.ps1                    # checks + installer  -> dist\DaylightOffice-Setup-<version>.exe
 #   powershell -NoProfile -ExecutionPolicy Bypass -File distro.ps1 -Version 0.2.0      # another version number (default: app\package.json)
 #   powershell -NoProfile -ExecutionPolicy Bypass -File distro.ps1 -CheckOnly          # only report what is missing (nothing is built)
-#   powershell -NoProfile -ExecutionPolicy Bypass -File distro.ps1 -SkipTests          # no headless checks (build.ps1 -SkipTests: syntax only)
+#   powershell -NoProfile -ExecutionPolicy Bypass -File distro.ps1 -SkipTests          # no headless checks (build.js --skip-tests: syntax only)
 #   powershell -NoProfile -ExecutionPolicy Bypass -File distro.ps1 -StageOnly          # only dist\stage\DaylightOffice (no installer)
 #   powershell -NoProfile -ExecutionPolicy Bypass -File distro.ps1 -Zip                # also dist\DaylightOffice-<version>-portable.zip
 #   powershell -NoProfile -ExecutionPolicy Bypass -File distro.ps1 -Overlay            # rebuild the branded editor tree in the old repo first
 #   powershell -NoProfile -ExecutionPolicy Bypass -File distro.ps1 -KeepStage          # keep dist\stage after the build (1 GB, deleted by default)
 #
-# Needs (bootstrap.ps1 prepares them): Node, app\node_modules\electron, the old repo next to this one with the editor tree
+# Needs (npm run bootstrap prepares them): Node, app\node_modules\electron, the old repo next to this one with the editor tree
 # (build\app = branded overlay, else external\upstream-10.0.0.169) and its Inno Setup (external\innosetup\ISCC.exe).
 # The work itself is done by tools\package.ps1 (layout, Inno Setup script tools\installer\daylight2.iss, tools\package-check.js).
 # No application window is opened. Takes about 5 to 10 minutes (copying 1 GB, compressing it).
@@ -45,9 +45,9 @@ if ($OldRepo -eq '') {
 
 # ---- 1. prerequisites ----
 Step '1. prerequisites'
-if (Get-Command node -ErrorAction SilentlyContinue) { Ok ('node ' + (& node --version)) } else { Todo 'node not found (run bootstrap.ps1)' }
+if (Get-Command node -ErrorAction SilentlyContinue) { Ok ('node ' + (& node --version)) } else { Todo 'node not found (run npm run bootstrap)' }
 $electron = Join-Path $root 'app\node_modules\electron\dist\electron.exe'
-if (Test-Path $electron) { Ok 'electron (app\node_modules)' } else { Todo 'Electron is not installed (run bootstrap.ps1 or build.ps1)' }
+if (Test-Path $electron) { Ok 'electron (app\node_modules)' } else { Todo 'Electron is not installed (run npm run bootstrap)' }
 if ($OldRepo -ne '' -and (Test-Path $OldRepo)) { Ok ('old repo ' + $OldRepo) } else { Todo 'old repo daylight-office-family not found next to this one (-OldRepo <folder>)' }
 if ($OfficeTree -eq '' -and $OldRepo -ne '') {
   $cands = @((Join-Path $OldRepo 'build\app'), (Join-Path $OldRepo 'external\upstream-10.0.0.169'))
@@ -56,7 +56,7 @@ if ($OfficeTree -eq '' -and $OldRepo -ne '') {
 if ($OfficeTree -and (Test-Path (Join-Path $OfficeTree 'converter\x2t.exe'))) {
   $kind = if ($OfficeTree -like '*\build\app') { 'branded overlay tree' } else { 'stock tree (not branded)' }
   Ok ('editor tree: ' + $OfficeTree + '  [' + $kind + ']')
-} elseif (-not $Overlay) { Todo 'no editor tree (bootstrap.ps1 -PrepareUpstream, or build.ps1 -Overlay, or -OfficeTree <folder>)' }
+} elseif (-not $Overlay) { Todo 'no editor tree (npm run bootstrap -- --prepare-upstream, or npm run build -- --overlay, or -OfficeTree <folder>)' }
 $iscc = if ($OldRepo) { Join-Path $OldRepo 'external\innosetup\ISCC.exe' } else { '' }
 if ($StageOnly -or ($iscc -and (Test-Path $iscc))) { Ok ('Inno Setup ' + $iscc) } else { Todo 'Inno Setup compiler missing (old repo external\innosetup\ISCC.exe)' }
 $pkg = Get-Content (Join-Path $root 'app\package.json') -Raw | ConvertFrom-Json
@@ -70,12 +70,12 @@ if ($problems.Count -gt 0) { Write-Host ''; Write-Host ('NOT READY: ' + $problem
 if ($CheckOnly) { Write-Host ''; Write-Host 'READY. Run distro.ps1 without -CheckOnly to build the installer.'; exit 0 }
 
 # ---- 2. optional overlay tree, checks ----
-$buildArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $root 'build.ps1'), '-OldRepo', $OldRepo)
-if ($Overlay) { $buildArgs += '-Overlay' }
-if ($SkipTests) { $buildArgs += '-SkipTests' }
-Step ('2. build.ps1 ' + $(if ($SkipTests) { '(syntax only)' } else { '(syntax + headless checks)' }) + $(if ($Overlay) { ' + overlay tree' } else { '' }))
-& powershell @buildArgs
-if ($LASTEXITCODE -ne 0) { throw 'build.ps1 failed: fix the checks before making an installer' }
+$buildArgs = @((Join-Path $root 'scripts\build.js'), '--old-repo', $OldRepo)
+if ($Overlay) { $buildArgs += '--overlay' }
+if ($SkipTests) { $buildArgs += '--skip-tests' }
+Step ('2. scripts\build.js ' + $(if ($SkipTests) { '(syntax only)' } else { '(syntax + headless checks)' }) + $(if ($Overlay) { ' + overlay tree' } else { '' }))
+& node @buildArgs
+if ($LASTEXITCODE -ne 0) { throw 'build failed: fix the checks before making an installer' }
 if ($OfficeTree -eq '') { $OfficeTree = Join-Path $OldRepo 'build\app' } # the overlay step just made it
 
 # ---- 3. layout + installer ----
