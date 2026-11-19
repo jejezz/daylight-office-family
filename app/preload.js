@@ -39,11 +39,11 @@ if (!IS_START && arg('proto-font')) {
 }
 // Look fix: the rounded ribbon panel reached below the blue header band (title + tabs row). The band is the background of
 // #toolbar; this strip extends it HEADER_EXTRA_PX further down (drawn over the first pixels of the gap above the ruler), so the
-// whole ribbon sits inside the blue header. Raise / lower the number to taste.
+// whole ribbon sits inside the header (the PDF editor defines --toolbar-header-pdf: red; the other editors only the blue one). Raise / lower the number to taste.
 const HEADER_EXTRA_PX = 4;
 if (!IS_START) {
   const css = '#toolbar{position:relative}#toolbar::after{content:"";position:absolute;left:0;right:0;top:100%;height:' + HEADER_EXTRA_PX +
-    'px;background:var(--toolbar-header-document,#446995);pointer-events:none;z-index:50}';
+    'px;background:var(--toolbar-header-pdf,var(--toolbar-header-document,#446995));pointer-events:none;z-index:50}';
   const put = () => {
     const root = document.documentElement;
     if (!root || root.querySelector('style[data-dl-header]')) return !!root;
