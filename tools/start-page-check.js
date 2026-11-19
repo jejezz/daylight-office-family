@@ -24,7 +24,18 @@ const usedKeys = all(/data-i18n(?:-label)?="([A-Za-z]+)"/g, html);
 expect('every data-i18n key of the HTML exists in both languages', usedKeys.every((k) => en.indexOf(k) >= 0 && ko.indexOf(k) >= 0), usedKeys.length + ' keys: ' + usedKeys.filter((k) => en.indexOf(k) < 0).join(','));
 const jsKeys = all(/\bS\.([A-Za-z]+)\b/g, js);
 expect('every S.<key> used by the script exists', jsKeys.every((k) => en.indexOf(k) >= 0), jsKeys.filter((k) => en.indexOf(k) < 0).join(','));
-expect('other languages fall back to English', lib.strings('de-DE').openFile === lib.STR.en.openFile && lib.strings('ko-KR').openFile === lib.STR.ko.openFile);
+const langs = Object.keys(lib.STR);
+expect('languages of the page: ko en ja zh de fr es ru', ['ko', 'en', 'ja', 'zh', 'de', 'fr', 'es', 'ru'].every((l) => langs.indexOf(l) >= 0), langs.join(' '));
+for (const l of langs) {
+  const d = lib.STR[l];
+  const miss = en.filter((k) => d[k] === undefined || !String(d[k]).trim()), extra = Object.keys(d).filter((k) => en.indexOf(k) < 0);
+  expect('texts "' + l + '": complete (no missing / empty / unknown key)', !miss.length && !extra.length, miss.concat(extra).join(','));
+}
+expect('every language of the settings list that has a translation uses it, the others fall back to English',
+  lib.strings('de-DE').openFile === lib.STR.de.openFile && lib.strings('ja-JP').openFile === lib.STR.ja.openFile && lib.strings('zh-CN').openFile === lib.STR.zh.openFile
+  && lib.strings('ko-KR').openFile === lib.STR.ko.openFile && lib.strings('pt-BR').openFile === lib.STR.en.openFile && lib.strings('').openFile === lib.STR.en.openFile
+  && lib.langOf('__proto__') === 'en' && lib.langOf('constructor') === 'en' && lib.langOf(undefined) === 'en');
+expect('every language offered in the settings has a start page translation (or is English)', Object.keys(startData.LANGS).every((c) => lib.langOf(c) !== 'en' || /^en/.test(c)), Object.keys(startData.LANGS).map((c) => c + '=' + lib.langOf(c)).join(' '));
 
 // ---- DOM wiring ----
 const ids = all(/id="([A-Za-z0-9_-]+)"/g, html);

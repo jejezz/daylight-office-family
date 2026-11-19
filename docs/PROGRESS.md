@@ -87,3 +87,6 @@
 
 ## 2026-11-19 - scripts for a new PC
 - `bootstrap.ps1` (Node/npm check, `npm ci`, old repo + editor tree check, `-PrepareUpstream` runs the old repo's bootstrap, copies the font cache of an installed editor app to `build\fonts-cache`; `-CheckOnly`), `build.ps1` (npm packages, `node --check`, all headless checks; `-Overlay` builds the branded tree via the old repo's build; `-SkipTests`), `run.ps1` (start screen with the overlay tree if present, `-Stock`, `-Docx`, `-Theme`, `-AutoQuit`, `-Upstream`; wraps `tools\run-proto.ps1`). bootstrap `-CheckOnly` and build.ps1 verified on this PC; run.ps1 only parse-checked (no window opened).
+
+## 2026-11-19 - start screen in 8 languages
+- `app/start-page.js`: ja, zh, de, fr, es, ru added to ko / en (same set as the About screen, 40 texts each; other languages show English). `start-page-check` checks every language for missing / empty / unknown keys and the language mapping. Translations are mine, not reviewed by a native speaker. Not tried in a window.
