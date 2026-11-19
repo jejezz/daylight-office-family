@@ -26,9 +26,9 @@ if (-not (Test-Path (Join-Path $root 'build\fonts-cache\AllFonts.js'))) { throw 
 # ---- which editor tree ----
 if ($Upstream -eq '') {
   $overlay = Join-Path $OldRepo 'build\app'
-  $stock = Join-Path $OldRepo 'external\upstream-10.0.0.169'
+  $stockTree = Join-Path $OldRepo 'external\upstream-10.0.0.169'
   if ((-not $Stock) -and (Test-Path (Join-Path $overlay 'editors\web-apps'))) { $Upstream = $overlay }
-  elseif (Test-Path (Join-Path $stock 'editors\web-apps')) { $Upstream = $stock }
+  elseif (Test-Path (Join-Path $stockTree 'editors\web-apps')) { $Upstream = $stockTree }
   else { throw "no editor tree found under $OldRepo (run bootstrap.ps1 -PrepareUpstream)" }
 }
 Write-Host ('editor tree: ' + $Upstream)
