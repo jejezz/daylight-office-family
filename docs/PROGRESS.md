@@ -129,3 +129,6 @@
 
 ## 2026-11-19 - Inno Setup packaging
 - `tools\package.ps1` + `tools\installer\daylight2.iss` + `tools\package-check.js`: `dist\DaylightOffice-Setup-0.0.1.exe` (287 MB; a copy is in the main checkout's dist). Installed layout = Electron + resources\app + resources\office; data in %APPDATA%\Daylight Office; the font list is generated on the first start (splash, ~15 s). Silent install / uninstall tested, shipped code run headless against the staged layout; the installed exe was NOT started (needs a window). EXPERIMENTS 62.
+
+## 2026-11-19 - distro.ps1
+- `distro.ps1` (repo root): one command for the installer = prerequisites check (`-CheckOnly` reports only) -> `build.ps1` (syntax + headless checks, `-SkipTests`, `-Overlay`) -> `tools\package.ps1` (`-Version`, `-StageOnly`, `-Zip`) -> prints installer path, size and SHA-256; deletes `dist\stage` unless `-KeepStage`. README table updated.

@@ -1,0 +1,102 @@
+# Makes the installer: checks the prerequisites, runs the headless checks, builds the installed layout and compiles the Inno Setup installer.
+# ASCII only (Windows PowerShell 5.1).
+#
+#   powershell -NoProfile -ExecutionPolicy Bypass -File distro.ps1                    # checks + installer  -> dist\DaylightOffice-Setup-<version>.exe
+#   powershell -NoProfile -ExecutionPolicy Bypass -File distro.ps1 -Version 0.2.0      # another version number (default: app\package.json)
+#   powershell -NoProfile -ExecutionPolicy Bypass -File distro.ps1 -CheckOnly          # only report what is missing (nothing is built)
+#   powershell -NoProfile -ExecutionPolicy Bypass -File distro.ps1 -SkipTests          # no headless checks (build.ps1 -SkipTests: syntax only)
+#   powershell -NoProfile -ExecutionPolicy Bypass -File distro.ps1 -StageOnly          # only dist\stage\DaylightOffice (no installer)
+#   powershell -NoProfile -ExecutionPolicy Bypass -File distro.ps1 -Zip                # also dist\DaylightOffice-<version>-portable.zip
+#   powershell -NoProfile -ExecutionPolicy Bypass -File distro.ps1 -Overlay            # rebuild the branded editor tree in the old repo first
+#   powershell -NoProfile -ExecutionPolicy Bypass -File distro.ps1 -KeepStage          # keep dist\stage after the build (1 GB, deleted by default)
+#
+# Needs (bootstrap.ps1 prepares them): Node, app\node_modules\electron, the old repo next to this one with the editor tree
+# (build\app = branded overlay, else external\upstream-10.0.0.169) and its Inno Setup (external\innosetup\ISCC.exe).
+# The work itself is done by tools\package.ps1 (layout, Inno Setup script tools\installer\daylight2.iss, tools\package-check.js).
+# No application window is opened. Takes about 5 to 10 minutes (copying 1 GB, compressing it).
+param(
+  [string]$Version = '',
+  [string]$OldRepo = '',
+  [string]$OfficeTree = '',   # editor tree to ship (default: decided by tools\package.ps1)
+  [switch]$CheckOnly,
+  [switch]$SkipTests,
+  [switch]$StageOnly,
+  [switch]$Zip,
+  [switch]$Overlay,
+  [switch]$KeepStage
+)
+$ErrorActionPreference = 'Stop'
+$root = $PSScriptRoot
+Set-Location $root
+function Step([string]$m) { Write-Host ''; Write-Host "== $m" }
+$problems = New-Object System.Collections.ArrayList
+function Ok([string]$m) { Write-Host ('  ok    ' + $m) }
+function Todo([string]$m) { Write-Host ('  TODO  ' + $m); [void]$problems.Add($m) }
+
+# the old repo sits next to this one; from a worktree (.claude\worktrees\<name>) walk up until it is found
+if ($OldRepo -eq '') {
+  $d = $root
+  while ($d -and -not $OldRepo) {
+    $c = Join-Path (Split-Path $d -Parent) 'daylight-office-family'
+    if (Test-Path (Join-Path $c 'tools')) { $OldRepo = $c }
+    $d = Split-Path $d -Parent
+  }
+}
+
+# ---- 1. prerequisites ----
+Step '1. prerequisites'
+if (Get-Command node -ErrorAction SilentlyContinue) { Ok ('node ' + (& node --version)) } else { Todo 'node not found (run bootstrap.ps1)' }
+$electron = Join-Path $root 'app\node_modules\electron\dist\electron.exe'
+if (Test-Path $electron) { Ok 'electron (app\node_modules)' } else { Todo 'Electron is not installed (run bootstrap.ps1 or build.ps1)' }
+if ($OldRepo -ne '' -and (Test-Path $OldRepo)) { Ok ('old repo ' + $OldRepo) } else { Todo 'old repo daylight-office-family not found next to this one (-OldRepo <folder>)' }
+if ($OfficeTree -eq '' -and $OldRepo -ne '') {
+  $cands = @((Join-Path $OldRepo 'build\app'), (Join-Path $OldRepo 'external\upstream-10.0.0.169'))
+  $OfficeTree = $cands | Where-Object { (Test-Path (Join-Path $_ 'editors\web-apps')) -and (Test-Path (Join-Path $_ 'converter\x2t.exe')) } | Select-Object -First 1
+}
+if ($OfficeTree -and (Test-Path (Join-Path $OfficeTree 'converter\x2t.exe'))) {
+  $kind = if ($OfficeTree -like '*\build\app') { 'branded overlay tree' } else { 'stock tree (not branded)' }
+  Ok ('editor tree: ' + $OfficeTree + '  [' + $kind + ']')
+} elseif (-not $Overlay) { Todo 'no editor tree (bootstrap.ps1 -PrepareUpstream, or build.ps1 -Overlay, or -OfficeTree <folder>)' }
+$iscc = if ($OldRepo) { Join-Path $OldRepo 'external\innosetup\ISCC.exe' } else { '' }
+if ($StageOnly -or ($iscc -and (Test-Path $iscc))) { Ok ('Inno Setup ' + $iscc) } else { Todo 'Inno Setup compiler missing (old repo external\innosetup\ISCC.exe)' }
+$pkg = Get-Content (Join-Path $root 'app\package.json') -Raw | ConvertFrom-Json
+if ($Version -eq '') { $Version = $pkg.version }
+Ok ('version ' + $Version)
+$brand = Get-Content (Join-Path $root 'app\brand.json') -Raw | ConvertFrom-Json
+Write-Host ('  note  About screen says "modified ' + $brand.modified + '" (app\brand.json): update it for a release')
+$free = [math]::Round((Get-PSDrive -Name ((Split-Path $root -Qualifier).TrimEnd(':'))).Free / 1GB, 1)
+if ($free -lt 3) { Todo ('free disk space ' + $free + ' GB; the stage needs about 1 GB and the installer 0.3 GB') } else { Ok ('free disk space ' + $free + ' GB') }
+if ($problems.Count -gt 0) { Write-Host ''; Write-Host ('NOT READY: ' + $problems.Count + ' item(s) missing (listed above).'); exit 1 }
+if ($CheckOnly) { Write-Host ''; Write-Host 'READY. Run distro.ps1 without -CheckOnly to build the installer.'; exit 0 }
+
+# ---- 2. optional overlay tree, checks ----
+$buildArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $root 'build.ps1'), '-OldRepo', $OldRepo)
+if ($Overlay) { $buildArgs += '-Overlay' }
+if ($SkipTests) { $buildArgs += '-SkipTests' }
+Step ('2. build.ps1 ' + $(if ($SkipTests) { '(syntax only)' } else { '(syntax + headless checks)' }) + $(if ($Overlay) { ' + overlay tree' } else { '' }))
+& powershell @buildArgs
+if ($LASTEXITCODE -ne 0) { throw 'build.ps1 failed: fix the checks before making an installer' }
+if ($OfficeTree -eq '') { $OfficeTree = Join-Path $OldRepo 'build\app' } # the overlay step just made it
+
+# ---- 3. layout + installer ----
+Step '3. tools\package.ps1'
+$pa = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $root 'tools\package.ps1'), '-Version', $Version, '-OldRepo', $OldRepo, '-OfficeTree', $OfficeTree)
+if ($StageOnly) { $pa += '-StageOnly' }
+if ($Zip) { $pa += '-Zip' }
+$t0 = Get-Date
+& powershell @pa
+if ($LASTEXITCODE -ne 0) { throw 'tools\package.ps1 failed' }
+
+# ---- 4. result ----
+$dist = Join-Path $root 'dist'
+$stage = Join-Path $dist 'stage'
+if (-not $StageOnly -and -not $KeepStage -and (Test-Path $stage)) { Remove-Item $stage -Recurse -Force; Write-Host '  (dist\stage deleted; -KeepStage keeps it)' }
+Step ('done in ' + [math]::Round(((Get-Date) - $t0).TotalMinutes, 1) + ' min')
+if ($StageOnly) { Write-Host ('staged folder: ' + (Join-Path $stage 'DaylightOffice')) }
+else {
+  $exe = Join-Path $dist ('DaylightOffice-Setup-' + $Version + '.exe')
+  if (-not (Test-Path $exe)) { throw "installer not found: $exe" }
+  Write-Host ('installer: ' + $exe + '  (' + [math]::Round((Get-Item $exe).Length / 1MB, 1) + ' MB)')
+  Write-Host ('sha256:    ' + (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower())
+  Write-Host 'Try it on a clean PC / VM first: install, start (first start makes the font list, about 15 s), open a document and a PDF.'
+}

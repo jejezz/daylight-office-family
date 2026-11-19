@@ -58,6 +58,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File run.ps1
 | `bootstrap.ps1` | 도구 확인, `npm ci`(Electron 39.8.10), 옛 저장소의 편집기 트리 준비(`-PrepareUpstream`), 글꼴 캐시 복사. `-CheckOnly` 는 확인만 합니다. |
 | `build.ps1` | 컴파일할 것은 없습니다. 패키지·문법·헤드리스 검사(창 없음)를 돌립니다. `-Overlay` 는 옛 저장소의 브랜드 트리를 다시 만듭니다. |
 | `run.ps1` | 시작 화면을 엽니다. 브랜드 트리가 있으면 그것을, 없으면 원본 트리를 씁니다. `-Stock`, `-Docx <파일>`, `-Theme`, `-AutoQuit`. |
+| `distro.ps1` | 설치 파일(`dist\DaylightOffice-Setup-<버전>.exe`)을 만듭니다: 준비물 점검 → `build.ps1` 검사 → `tools\package.ps1`(배치 폴더 + Inno Setup). `-CheckOnly`(점검만), `-Version`, `-SkipTests`, `-StageOnly`, `-Zip`, `-Overlay`, `-KeepStage`. 창은 열지 않고 5~10분 걸립니다. |
 
 글꼴 목록·미리보기(`build\fonts-own`)는 `bootstrap.ps1`/`run.ps1` 이 이 PC 의 글꼴로 직접 만듭니다(약 12초, 편집기 트리가 바뀌면 다시; `run.ps1 -NoFontGen` 으로 건너뜀). `AllFonts.js` 에 이 PC 의 글꼴 경로가 들어 있어 PC 마다 필요합니다. 예전 `build\fonts-cache` 는 `build\fonts-own` 이 없을 때만 씁니다. 실행 기록은 `build\bridge-log\` 에 남습니다.
 
