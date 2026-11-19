@@ -2,7 +2,7 @@
 // Prototype shell: one BrowserWindow per document (session = work dir with Editor.bin + changes/).
 // file:// page origin (old upstream install tree), AllFonts.js and font thumbnails served from build/fonts-cache.
 // Open: Ctrl+O / File menu (or command-line file args) -> x2t converts to Editor.bin -> new window.
-const { app, BrowserWindow, protocol, net, ipcMain, dialog, Menu } = require('electron');
+const { app, BrowserWindow, protocol, net, ipcMain, dialog, Menu, shell } = require('electron');
 const x2t = require('./x2t.js');
 const path = require('path');
 const fs = require('fs');
@@ -26,7 +26,7 @@ const LEGACY_DOCX = path.resolve(arg('docx', path.join(ROOT, '..', 'daylight-off
 fs.mkdirSync(LOGDIR, { recursive: true });
 const LOGFILE = path.join(LOGDIR, 'bridge-' + new Date().toISOString().replace(/[:.]/g, '-') + '.log');
 fs.writeFileSync(LOGFILE, 'main: upstream=' + UPSTREAM + '\nmain: fonts=' + FONTS + '\n');
-function mainLog(s) { fs.appendFileSync(LOGFILE, 'main: ' + s + '\n'); }
+function mainLog(s) { fs.appendFileSync(LOGFILE, 'main ' + new Date().toISOString().slice(11, 23) + ': ' + s + '\n'); }
 
 // ---- documents ----
 // canvas = x2t target format that makes Editor.bin; fmt = default save format (OfficeFileFormats.h).
@@ -73,7 +73,15 @@ function createDocWindow(s) {
   });
   const id = win.webContents.id;
   sessions.set(id, s);
-  win.on('closed', () => sessions.delete(id));
+  win.on('closed', () => {
+    sessions.delete(id);
+    // helper windows (hidden print window, PDF viewer) also count for 'window-all-closed': when the last document
+    // window is gone, close them and quit so no stale process stays behind.
+    if (sessions.size === 0) {
+      for (const w of BrowserWindow.getAllWindows()) { try { w.destroy(); } catch (e) { /* ignore */ } }
+      app.quit();
+    }
+  });
   // The editor sets a beforeunload guard while the document is modified. Electron silently cancels
   // the close in that case unless this event is handled -> the window "cannot be closed".
   // Ask the user; preventDefault() here means "ignore the guard and close".
@@ -93,6 +101,8 @@ function createDocWindow(s) {
   const q = new URLSearchParams({
     lang: 'ko', title: s.title, filetype: s.ext, doctype: s.kind.doctype, mode: 'edit', username: 'proto', userid: 'proto',
   });
+  mainLog('timing: window created, loading ' + s.title);
+  win.webContents.on('did-finish-load', () => mainLog('timing: did-finish-load (top frame) ' + s.title));
   win.loadURL(pathToFileURL(path.join(UPSTREAM, 'editors', 'web-apps', 'apps', 'api', 'documents', 'index.html')).toString() + '?' + q.toString());
   return win;
 }
@@ -196,6 +206,64 @@ ipcMain.handle('proto:save', async (e, o) => {
   } finally { s.saving = false; }
 });
 
+// Print: Editor.bin (+ flushed changes) -> PDF via x2t (format 513, jsonParams from sdkjs incl. isPrint) -> viewer window.
+ipcMain.handle('proto:print', async (e, o) => {
+  const s = sessions.get(e.sender.id);
+  if (!s) return { error: 2, msg: 'no session' };
+  const dir = path.join(s.work, 'print');
+  fs.mkdirSync(dir, { recursive: true });
+  const pdf = path.join(dir, 'print-' + Date.now() + '.pdf');
+  const tmp = path.join(s.work, 'tmp-print-' + Date.now());
+  const fromChanges = fs.existsSync(path.join(s.work, 'changes', 'changes0.json'));
+  mainLog('print: x2t start fromChanges=' + fromChanges + ' json=' + String(o.params).slice(0, 200));
+  const r = await x2t.runX2t({ from: s.bin, to: pdf, format: 513, tempDir: tmp, fromChanges, jsonParams: o.params, fontsDir: FONTS });
+  try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e2) { /* ignore */ }
+  const ok = r.code === 0 && fs.existsSync(pdf);
+  mainLog('print: x2t exit=' + r.code + ' ok=' + ok + (ok ? ' size=' + fs.statSync(pdf).size : ' ' + (r.stdout + r.stderr).slice(0, 300)));
+  if (!ok) { dialog.showErrorBox('Print failed', 'PDF conversion failed (x2t exit ' + r.code + ')'); return { error: 2, code: r.code }; }
+  // The editor's print panel already shows the page preview, so Print goes straight to the printer chosen there
+  // (native app does the same); "use system dialog" shows the OS dialog instead. The PDF is loaded in a hidden
+  // window with the Chromium PDF viewer and printed with webContents.print(). If that fails, show the viewer.
+  let nopt = {};
+  try { nopt = JSON.parse(o.params).nativeOptions || {}; } catch (e2) { /* none */ }
+  const useDialog = !!nopt.usesystemdialog;
+  const printOpts = { silent: !useDialog, printBackground: true, copies: Math.max(1, nopt.copies | 0 || 1), color: nopt.colorMode !== false };
+  if (!useDialog && nopt.printer) printOpts.deviceName = nopt.printer;
+  if (nopt.sides === 'both-long') printOpts.duplexMode = 'longEdge';
+  else if (nopt.sides === 'both-short') printOpts.duplexMode = 'shortEdge';
+  const showViewer = (why) => {
+    mainLog('print: showing PDF viewer instead (' + why + ')');
+    const pv = new BrowserWindow({ width: 1000, height: 900, title: s.title + ' - print preview', webPreferences: { plugins: true } });
+    pv.setMenuBarVisibility(false);
+    pv.webContents.on('did-fail-load', () => { shell.openPath(pdf); pv.close(); });
+    pv.loadURL(pathToFileURL(pdf).toString());
+  };
+  const pw = new BrowserWindow({ show: false, width: 900, height: 1100, webPreferences: { plugins: true } });
+  setTimeout(() => { if (!pw.isDestroyed()) { mainLog('print: hidden window still alive after 5 min, destroying'); pw.destroy(); } }, 5 * 60 * 1000);
+  pw.webContents.on('did-fail-load', (ev, code, desc) => { mainLog('print: PDF load failed ' + code + ' ' + desc); pw.destroy(); showViewer('load failed'); });
+  pw.webContents.once('did-finish-load', () => {
+    // the PDF viewer plugin fills the page a moment after the load event
+    setTimeout(() => {
+      mainLog('print: webContents.print ' + JSON.stringify(printOpts));
+      pw.webContents.print(printOpts, (success, reason) => {
+        mainLog('print: result success=' + success + (success ? '' : ' reason=' + reason));
+        pw.destroy();
+        if (!success && reason !== 'cancelled' && reason !== 'Print job canceled') showViewer(reason);
+      });
+    }, 2000);
+  });
+  pw.loadURL(pathToFileURL(pdf).toString());
+  return { error: 0, pdf, printer: useDialog ? '(system dialog)' : nopt.printer };
+});
+
+ipcMain.handle('proto:printers', async (e) => {
+  try {
+    const l = await e.sender.getPrintersAsync();
+    mainLog('printers: ' + l.map((p) => p.name + (p.isDefault ? '*' : '')).join(' | '));
+    return l.map((p) => ({ name: p.name, isDefault: !!p.isDefault }));
+  } catch (err) { mainLog('printers failed: ' + err.message); return []; }
+});
+
 ipcMain.on('proto:title', (e, name) => { const w = BrowserWindow.fromWebContents(e.sender); if (w && name) w.setTitle(name); });
 
 // OpenFilenameDialog(filter, multi, cb): filter keys used by web-apps/sdkjs ('images','word','cell','csv/txt',...)
@@ -246,6 +314,7 @@ function fontPathAllowed(p) {
 }
 
 app.whenReady().then(async () => {
+  mainLog('timing: app ready');
   loadFontAllowList();
   // ascdesktop://fonts/<absolute path>  (font files and wasm modules requested by sdkjs)
   protocol.handle('ascdesktop', (req) => {

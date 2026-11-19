@@ -31,3 +31,11 @@
 - 2026-11-19 image insert verified end to end in docx (inserted, saved, image1.png inside saved.docx). EXPERIMENTS 22. Uncommitted: LocalFileGetImageUrl.
 - 2026-11-19 committed 4078301 (image insert). Save As implemented (dialog, formats per editor, atomic write, source path/title update, cancel); all 10 x2t target formats checked headless; window test pending. EXPERIMENTS 23.
 - 2026-11-19 Save As verified in window (docx -> docx copy, in-place re-save, PDF export). EXPERIMENTS 24. Uncommitted.
+- 2026-11-19 committed 947e966 (Save As). Print implemented via x2t->PDF->viewer window (EXPERIMENTS 25), headless-checked, window test pending.
+- 2026-11-19 print panel had no printers -> printer:config delivery added (EXPERIMENTS 26). Needs window re-test of Print.
+- 2026-11-19 Print works (panel lists printers, Print -> x2t PDF -> viewer window). Unsaved-edit and range/xlsx/pptx cases untested. EXPERIMENTS 27.
+- 2026-11-19 print flow shortened: panel Print -> hidden PDF window -> webContents.print (silent to chosen printer / system dialog). Needs window test, use Microsoft Print to PDF. EXPERIMENTS 28.
+- 2026-11-19 print goes straight to chosen printer (works, silent print success). User reports docx load ~3x slower; timestamps added to logs to find the slow step (EXPERIMENTS 29).
+- 2026-11-19 load time measured: ~2.5 s start->document visible, not a regression (EXPERIMENTS 29).
+- 2026-11-19 stale instances: quit when last document window closes, run-proto.ps1 stops leftover prototype electron processes (EXPERIMENTS 30).
+- 2026-11-19 Print verified for docx incl. unsaved edits and cancel (EXPERIMENTS 31). Untested: xlsx/pptx print, page range, duplex/copies, system dialog link.

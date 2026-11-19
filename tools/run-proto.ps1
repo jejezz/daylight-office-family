@@ -11,6 +11,14 @@ $app = Join-Path $root "app"
 $electron = Join-Path $app "node_modules\electron\dist\electron.exe"
 if (-not (Test-Path $electron)) { throw "electron not installed: run 'npm install' in $app" }
 
+# Leftover prototype instances (window closed but process alive) slow everything down: stop them first.
+# Only processes started from THIS electron.exe are touched.
+$stale = @(Get-CimInstance Win32_Process -Filter "Name='electron.exe'" | Where-Object { $_.ExecutablePath -eq $electron })
+if ($stale.Count -gt 0) {
+  Write-Host ("stopping " + $stale.Count + " leftover prototype process(es)")
+  foreach ($p in $stale) { Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue }
+}
+
 if ($Docx -ne "") { & (Join-Path $here "x2t-docx-to-bin.ps1") -Docx $Docx }
 else { & (Join-Path $here "x2t-docx-to-bin.ps1") }
 $bin = Join-Path $root "build\x2t-out\Editor.bin"

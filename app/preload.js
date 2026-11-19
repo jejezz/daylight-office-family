@@ -37,7 +37,7 @@ function callerLine() {
 }
 let seq = 0;
 function log(s) {
-  try { fs.appendFileSync(LOGFILE, (++seq) + ' [' + FRAME + '] ' + s + '\n'); } catch (e) { /* ignore */ }
+  try { fs.appendFileSync(LOGFILE, (++seq) + ' ' + new Date().toISOString().slice(11, 23) + ' [' + FRAME + '] ' + s + '\n'); } catch (e) { /* ignore */ }
 }
 
 
@@ -112,6 +112,20 @@ function localImageUrl(src) {
   return name;
 }
 
+// Print panel: the Print button stays disabled until a printer is selected, and the printers come from the native
+// side as  on_native_message('printer:config', {printers:[{name, paper_supported?, duplex_supported, color_supported}],
+// current_printer})  (web-apps Desktop.js -> Print controller setPrintersInfo). paper_supported omitted = default list.
+function sendPrinters() {
+  ipcRenderer.invoke('proto:printers').then((list) => {
+    const printers = list.map((p) => ({ name: p.name, duplex_supported: true, color_supported: true }));
+    const cur = list.find((p) => p.isDefault) || list[0];
+    const msg = JSON.stringify({ printers, current_printer: cur ? cur.name : null });
+    log('NATIVE->JS on_native_message(printer:config) ' + printers.length + ' printers, current=' + (cur ? cur.name : 'none'));
+    if (typeof window.on_native_message === 'function') window.on_native_message('printer:config', msg);
+    else log('printer:config not delivered: window.on_native_message missing');
+  }, (e) => log('proto:printers failed: ' + e));
+}
+
 const OPENED = 'binary_content://proto-1';
 const impl = {
   // ---- needed to reach open ----
@@ -165,7 +179,7 @@ const impl = {
   onDocumentModifiedChanged() {},
   onDocumentContentReady() {},
   SetFullscreen() {},
-  execCommand() {},
+  execCommand(cmd) { if (cmd === 'doc:onready') sendPrinters(); },
   // ---- changes / save (contract: desktop-sdk client_renderer_wrapper.cpp ~2251-2330) ----
   LocalFileGetOpenChangesCount() { return state.openChanges; },
   LocalFileSetOpenChangesCount(n) { state.openChanges = n | 0; },
@@ -194,6 +208,31 @@ const impl = {
       log('save failed: ' + e);
       window.DesktopOfflineAppDocumentEndSave(2, '', undefined);
     });
+  },
+  // Print(json[, password, changes...]): native streams page drawing commands to a printer renderer (core, not
+  // available here). Replacement: flush unsaved edits (like autosave, no user save), let x2t render the document to
+  // PDF with the same print options sdkjs sends, then main shows the PDF in a viewer window (its toolbar prints).
+  Print(json) {
+    let o = {};
+    try { o = JSON.parse(json || '{}') || {}; } catch (e) { log('Print: bad json ' + e.message); }
+    const ed = window.editor || (window.Asc && window.Asc.editor);
+    try { if (ed && ed.asc_Save) ed.asc_Save(true); } catch (e) { log('Print: change flush failed: ' + e.message); }
+    let base = {};
+    try { if (ed && ed['getAdditionalSaveParams']) base = ed['getAdditionalSaveParams']() || {}; } catch (e) { /* ignore */ }
+    const params = Object.assign({}, base, o, { isPrint: true });
+    params.documentLayout = Object.assign({}, base.documentLayout, o.documentLayout);
+    // page range (same keys the Save-as-PDF path of sdkjs sets for print options)
+    if (params.nativeOptions && typeof params.nativeOptions === 'object') {
+      try { if (ed && ed.getCurrentPage) params.nativeOptions.currentPage = ed.getCurrentPage() + 1; } catch (e) { /* ignore */ }
+      if (params.nativeOptions.pages && params.nativeOptions.pages !== 'all') params.printPages = params.nativeOptions.pages;
+    }
+    // x2t exits with 80 when these are present but empty (found headless); sdkjs normally omits them or fills them
+    for (const k of ['nativeOptions', 'presentationPrintOptions', 'printOptions']) {
+      if (params[k] && typeof params[k] === 'object' && !Object.keys(params[k]).length) delete params[k];
+      else if (params[k] === null || params[k] === undefined) delete params[k];
+    }
+    ipcRenderer.invoke('proto:print', { params: JSON.stringify(params) }).then(
+      (r) => log('print: ' + JSON.stringify(r)), (e) => log('print failed: ' + e));
   },
   LocalFileSetSaved(v) { state.saved = !!v; },
   LocalFileGetSaved() { return state.saved; },
