@@ -1,9 +1,12 @@
 <!doctype html><meta charset="utf-8"><title>font thumbnails</title>
 <script>
-// Runs inside tools\gen-thumbs.js (Electron, nodeIntegration): draws every family name in its own font and writes the sheets.
+// Runs inside app/font-thumbs.js (hidden window, nodeIntegration): draws every family name in its own font and writes the sheets.
+// Arguments come in the query: dir (folder with AllFonts.js), token (names the reply channel).
 const fs = require('fs'), path = require('path'), vm = require('vm'), { ipcRenderer } = require('electron');
-const enc = require(ipcRenderer.sendSync('thumbs:arg', 'enc'));
-const dir = ipcRenderer.sendSync('thumbs:arg', 'dir');
+const Q = new URLSearchParams(location.search);
+const enc = require('./font-thumbs-enc.js');
+const dir = Q.get('dir');
+const TOKEN = Q.get('token');
 const BASE_W = 300, BASE_H = 28, SCALES = ['', '@1.25x', '@1.5x', '@1.75x', '@2x'];
 const win = {};
 vm.runInNewContext(fs.readFileSync(path.join(dir, 'AllFonts.js'), 'utf8').replace(/^﻿/, ''), { window: win });
@@ -48,7 +51,7 @@ async function main() {
     }
   }
   report.ms = Math.round(performance.now() - t0);
-  ipcRenderer.send('thumbs:done', report);
+  ipcRenderer.send('thumbs:done:' + TOKEN, report);
 }
-main().catch((e) => ipcRenderer.send('thumbs:done', { error: String((e && e.stack) || e) }));
+main().catch((e) => ipcRenderer.send('thumbs:done:' + TOKEN, { error: String((e && e.stack) || e) }));
 </script>

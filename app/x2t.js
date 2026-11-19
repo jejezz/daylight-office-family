@@ -6,12 +6,20 @@ const fs = require('fs');
 const { spawn } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
-const UPSTREAM_DEFAULT = path.join(ROOT, '..', 'daylight-office-family', 'external', 'upstream-10.0.0.169');
+// Installed layout (tools/package.ps1): <install>/resources/office = the editor tree (editors, converter, dictionaries, fonts),
+// <install>/resources/app = this folder. Everything the app writes then goes to the user's data folder (DAYLIGHT_DATA, set by main.js),
+// never into the install folder. From a checkout the tree is the old repo's one and data goes to <repo>/build.
+const OFFICE = process.resourcesPath ? path.join(process.resourcesPath, 'office') : '';
+const PACKAGED = !!OFFICE && fs.existsSync(path.join(OFFICE, 'editors', 'web-apps'));
+const UPSTREAM_DEFAULT = PACKAGED ? OFFICE : path.join(ROOT, '..', 'daylight-office-family', 'external', 'upstream-10.0.0.169');
+const dataDir = () => process.env.DAYLIGHT_DATA || path.join(ROOT, 'build');
 
 // Fonts folder (AllFonts.js + preview sheets): our own generated one when present, else the copy of an installed editor's cache.
+// Installed: always the own folder (main.js generates it on the first start).
 function fontsDefault() {
-  const own = path.join(ROOT, 'build', 'fonts-own');
-  return fs.existsSync(path.join(own, 'AllFonts.js')) ? own : path.join(ROOT, 'build', 'fonts-cache');
+  const own = path.join(dataDir(), 'fonts-own');
+  if (PACKAGED) return own;
+  return fs.existsSync(path.join(own, 'AllFonts.js')) ? own : path.join(dataDir(), 'fonts-cache');
 }
 
 function esc(s) {
@@ -58,4 +66,4 @@ function runX2t(o) {
   });
 }
 
-module.exports = { buildParams, runX2t, fontsDefault, UPSTREAM_DEFAULT, ROOT };
+module.exports = { buildParams, runX2t, fontsDefault, dataDir, PACKAGED, UPSTREAM_DEFAULT, ROOT };

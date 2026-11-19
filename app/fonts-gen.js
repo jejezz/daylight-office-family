@@ -290,4 +290,27 @@ function writeAllFonts(outDir, opts) {
   return r;
 }
 
-module.exports = { generate, writeAllFonts, readFile, systemFontDirs, scanDir };
+// The fonts of this PC plus the fonts folder of an editor tree (bundled fonts such as Seoul Namsan) -> outDir. The preview sheets
+// (font-thumbs.js) and the marker file fonts-source.txt are the caller's job: the marker goes last, so an interrupted run is redone.
+function buildInto(outDir, upstream, extraDirs) {
+  const dirs = systemFontDirs().concat([{ dir: path.join(upstream, 'fonts'), recursive: true }], extraDirs || []);
+  return writeAllFonts(outDir, { dirs });
+}
+const SOURCE_FILE = 'fonts-source.txt';
+// true when outDir holds a complete, current font list for this editor tree
+function isCurrent(outDir, upstream) {
+  try {
+    const need = ['AllFonts.js', 'font_selection.bin', 'fonts_thumbnail.png.bin', 'fonts_thumbnail_ea@2x.png.bin'];
+    if (!need.every((f) => fs.existsSync(path.join(outDir, f)))) return false;
+    return fs.readFileSync(path.join(outDir, SOURCE_FILE), 'utf8').trim() === upstream;
+  } catch (e) { return false; }
+}
+// cheap "did the installed fonts change?" test: name, entry count and modification time of each top-level font folder
+function fingerprint() {
+  return systemFontDirs().map((d) => {
+    try { const st = fs.statSync(d.dir); return d.dir + '|' + fs.readdirSync(d.dir).length + '|' + Math.round(st.mtimeMs); } catch (e) { return d.dir + '|-'; }
+  }).join('\n');
+}
+const markCurrent = (outDir, upstream) => fs.writeFileSync(path.join(outDir, SOURCE_FILE), upstream + '\n');
+
+module.exports = { generate, writeAllFonts, buildInto, isCurrent, markCurrent, fingerprint, readFile, systemFontDirs, scanDir };

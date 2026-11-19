@@ -11,7 +11,14 @@ const about = require('./about.js');
 const TITLE_SUFFIX = ' - ' + about.brand.product;      // window title: "<document> - Daylight Office"
 const APP_ICON = path.join(__dirname, 'assets', 'app.ico');
 const startMod = require('./start.js');
-const START = process.argv.includes('--start'); // open the start screen instead of a document
+// Installed layout (see x2t.js): data goes to the user's data folder. Set before anything below uses x2t.dataDir().
+if (x2t.PACKAGED) {
+  app.setPath('userData', path.join(app.getPath('appData'), 'Daylight Office')); // the package name of app/package.json is not a folder name for users
+  process.env.DAYLIGHT_DATA = path.join(app.getPath('userData'), 'data');
+}
+// command line without the program (and, when started as `electron app`, without the app folder)
+const ARGS = process.argv.slice(process.defaultApp ? 2 : 1);
+const START = process.argv.includes('--start') || (x2t.PACKAGED && !ARGS.some((a) => !a.startsWith('--'))); // start screen instead of a document (installed: whenever no file is given)
 // own start page (app/start.html) unless --start-page=tree asks for the one inside the editor tree (the old repo's overlay design)
 const START_PAGE = arg('start-page', 'own');
 let startSvc = null; // recents / settings / templates (created when the app is ready)
@@ -23,10 +30,9 @@ function arg(name, dflt) {
   const a = process.argv.find((x) => x.startsWith(p));
   return a ? a.slice(p.length) : dflt;
 }
-const UPSTREAM = path.resolve(arg('upstream',
-  path.join(ROOT, '..', 'daylight-office-family', 'external', 'upstream-10.0.0.169')));
+const UPSTREAM = path.resolve(arg('upstream', x2t.UPSTREAM_DEFAULT));
 const FONTS = path.resolve(arg('fonts', require('./x2t.js').fontsDefault()));
-const LOGDIR = path.resolve(arg('logdir', path.join(ROOT, 'build', 'bridge-log')));
+const LOGDIR = path.resolve(arg('logdir', path.join(x2t.dataDir(), 'bridge-log')));
 // legacy mode (tools\run-proto.ps1): Editor.bin already made by x2t-docx-to-bin.ps1
 const LEGACY_BIN = arg('bin', '');
 const LEGACY_TITLE = arg('title', 'hello.docx');
@@ -59,7 +65,7 @@ async function convertToBin(file) {
   const ext = path.extname(file).slice(1).toLowerCase();
   const kind = KINDS[ext];
   if (!kind) return { ok: false, msg: 'unsupported extension .' + ext };
-  const work = path.join(ROOT, 'build', 'docs', Date.now() + '-' + (++docSeq));
+  const work = path.join(x2t.dataDir(), 'docs', Date.now() + '-' + (++docSeq));
   fs.mkdirSync(work, { recursive: true });
   const bin = path.join(work, 'Editor.bin');
   // x2t of the SAME tree as the editor pages: it applies changes with the sdkjs next to it (DoctRenderer.config), so a
@@ -734,8 +740,44 @@ function fontPathAllowed(p) {
 let spellSvc = null;
 ipcMain.handle('proto:spell', (e, req) => (spellSvc ? spellSvc.handle(req) : null));
 
+// Installed app: the font list (AllFonts.js, font_selection.bin, preview sheets) is made for THIS PC on the first start, and again
+// when the editor tree changed (an update) or fonts were installed / removed (fingerprint of the system font folders).
+// Checkouts use run.ps1 / tools/gen-allfonts.js instead. A small window says what is going on (about 15 s).
+async function ensureFonts() {
+  if (!x2t.PACKAGED || arg('fonts', '')) return;
+  const fg = require('./fonts-gen.js');
+  const fpFile = path.join(FONTS, 'fonts-fingerprint.txt');
+  let fpOld = ''; try { fpOld = fs.readFileSync(fpFile, 'utf8'); } catch (e) { /* first start */ }
+  const fp = fg.fingerprint();
+  if (fg.isCurrent(FONTS, UPSTREAM) && fpOld === fp) return;
+  const splash = new BrowserWindow({ width: 380, height: 120, frame: false, resizable: false, alwaysOnTop: true, show: true, icon: APP_ICON, backgroundColor: '#1b2330' });
+  splash.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent('<body style="margin:0;display:flex;align-items:center;justify-content:center;height:100vh;background:#1b2330;color:#e8edf5;font:15px system-ui,Malgun Gothic,sans-serif;text-align:center"><div>글꼴 목록을 준비하는 중입니다…<br><small style="opacity:.7">처음 실행할 때 한 번만 걸립니다 (약 15초)</small></div></body>'));
+  try {
+    const t0 = Date.now();
+    fs.mkdirSync(FONTS, { recursive: true });
+    const r = fg.buildInto(FONTS, UPSTREAM);
+    mainLog('fonts: ' + r.files.length + ' files, ' + r.infos.length + ' families in ' + (Date.now() - t0) + ' ms; ' + r.bad.length + ' unreadable');
+    const t = await require('./font-thumbs.js').renderThumbs(FONTS);
+    mainLog('fonts: ' + t.sheets.length + ' preview sheets, ' + t.failed + ' fonts refused by Chromium, ' + (Date.now() - t0) + ' ms in all');
+    fg.markCurrent(FONTS, UPSTREAM);
+    fs.writeFileSync(fpFile, fp);
+  } catch (e) { mainLog('fonts: generation failed: ' + (e && e.stack || e)); } finally { try { splash.destroy(); } catch (e) { /* closed */ } }
+}
+// work folders of earlier sessions (Editor.bin, media, changes) are only needed while their window is open
+function pruneWorkDirs() {
+  try {
+    const base = path.join(x2t.dataDir(), 'docs');
+    for (const n of fs.readdirSync(base)) {
+      const p = path.join(base, n);
+      if (Date.now() - fs.statSync(p).mtimeMs > 3 * 24 * 3600 * 1000) { try { fs.rmSync(p, { recursive: true, force: true }); } catch (e) { /* in use */ } }
+    }
+  } catch (e) { /* no folder yet */ }
+}
+
 app.whenReady().then(async () => {
   mainLog('timing: app ready');
+  pruneWorkDirs();
+  await ensureFonts();
   nativeTheme.on('updated', () => {
     const msg = JSON.stringify({ theme: { system: systemTheme() } });
     toStart('start:message', 'renderervars:changed', msg);
@@ -792,7 +834,7 @@ app.whenReady().then(async () => {
   if (START) {
     win = createStartWindow();
     // files given on the command line open next to the start screen
-    for (const f of process.argv.slice(2).filter((a) => !a.startsWith('--') && fs.existsSync(a) && KINDS[path.extname(a).slice(1).toLowerCase()])) await openFile(path.resolve(f));
+    for (const f of ARGS.filter((a) => !a.startsWith('--') && fs.existsSync(a) && KINDS[path.extname(a).slice(1).toLowerCase()])) await openFile(path.resolve(f));
   } else if (LEGACY_BIN) {
     // legacy: bin prepared by tools\run-proto.ps1
     const ext = path.extname(LEGACY_DOCX).slice(1).toLowerCase() || 'docx';
@@ -801,8 +843,9 @@ app.whenReady().then(async () => {
     win = createDocWindow({ work, bin: LEGACY_BIN, kind: KINDS[ext] || KINDS.docx, ext, source: LEGACY_DOCX, title: LEGACY_TITLE, saving: false });
   } else {
     // files given on the command line (anything that is not a --switch), else the default test document
-    const files = process.argv.slice(2).filter((a) => !a.startsWith('--') && fs.existsSync(a) && KINDS[path.extname(a).slice(1).toLowerCase()]);
-    for (const f of (files.length ? files : [LEGACY_DOCX])) win = (await openFile(path.resolve(f))) || win;
+    const files = ARGS.filter((a) => !a.startsWith('--') && fs.existsSync(a) && KINDS[path.extname(a).slice(1).toLowerCase()]);
+    if (!files.length && x2t.PACKAGED) win = createStartWindow(); // installed: nothing usable given -> start screen, never the test document
+    else for (const f of (files.length ? files : [LEGACY_DOCX])) win = (await openFile(path.resolve(f))) || win;
   }
   if (!win) { app.quit(); return; }
 

@@ -126,3 +126,6 @@
 ## 2026-11-19 - PDF open confirmed (one file)
 - A PDF opens and shows in the PDF editor (raw bytes as Editor.bin). Untested: multi-page / forms / password / annotations / print / save. EXPERIMENTS 61.
 - Header strip colour: the editor stylesheets define ALL `--toolbar-header-*` variables, so choosing a variable by name gave the same colour everywhere (blue strip on the red PDF header; spreadsheet / presentation looked the same). The strip now takes the computed background of the tabs row (`--dl-header-bg`, synced on theme / class changes and for 20 s after load). Window check pending.
+
+## 2026-11-19 - Inno Setup packaging
+- `tools\package.ps1` + `tools\installer\daylight2.iss` + `tools\package-check.js`: `dist\DaylightOffice-Setup-0.0.1.exe` (287 MB; a copy is in the main checkout's dist). Installed layout = Electron + resources\app + resources\office; data in %APPDATA%\Daylight Office; the font list is generated on the first start (splash, ~15 s). Silent install / uninstall tested, shipped code run headless against the staged layout; the installed exe was NOT started (needs a window). EXPERIMENTS 62.
