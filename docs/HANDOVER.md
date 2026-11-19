@@ -37,3 +37,6 @@ Drop zone opening documents; interface font on the start page / About / editors;
 - Save safety rule: plain Save writes `<work>/saved.<ext>` (original untouched) until Save As was used, or `--save-in-place` is passed.
 - Pitfall when editing from a shell: heredocs and `node -e` lose backslashes in regexes; use the Write / Edit tools. `.ps1` files must be ASCII.
 - Known gaps and risks: COMPARISON.md section 5.
+
+## Tomorrow (2026-11-20): AllFonts.js generator
+Plan is in `docs/EXPERIMENTS.md` section 54 (A: AllFonts.js in Node with an own sfnt reader, diffed against `build\fonts-cache`; B: font_selection.bin; C: thumbnails via Electron canvas). x2t needs none of these files. Also open: PDF open experiment, then packaging with Inno Setup (needs the font cache solved first).

@@ -388,3 +388,13 @@ Measured with a PowerShell dump of `[Windows.Media.Fonts]::SystemFontFamilies` (
 **For generating AllFonts.js / any font list later:** keep both the English and the localized (ko-KR, ...) family names per font (name table IDs 1/16 with the language ids, or `FamilyNames` on Windows), keep style/weight variants as faces of ONE family instead of separate entries, and add bundled fonts (Seoul Namsan) explicitly. A font box for the page must be built from the families the system has, not from engine entries.
 
 Change: the settings font box now lists the system families (PowerShell dump cached in `userData/system-fonts.json`, refreshed at start; the Korean name is shown when the UI is Korean, the English family name is stored) plus "서울남산체 (Daylight 기본)" (files from `<tree>/fonts`, else the old repo's `assets/fonts/seoul-namsan`; `@font-face` injected into the start page, About and every editor frame; CSP `font-src file:`). "Default" = the OS system font (`system-ui` first). `start-page-check` covers the list building, Namsan CSS, CSP and default. Not tried in a window.
+
+## 54. AllFonts.js generator: what x2t does, what the cache holds (2026-11-19)
+
+Question: can x2t make the font files itself? Run (`app/x2t.js`, docx -> Editor.bin, `fontsDir` = EMPTY folder): exit 0 in 0.35 s, Editor.bin written, **nothing** created in the fonts folder. So x2t neither needs `font_selection.bin` / `AllFonts.js` to convert nor generates them; it loads the system fonts itself. A generator therefore has to be our own (no allfontsgen in the tree; core source would be a C++ build).
+
+What the stock cache holds (this PC, 591 font files, 370 families before filtering):
+- `AllFonts.js`: `__all_fonts_js_version__ = 2`; `__fonts_files` (absolute paths); `__fonts_infos` = `[name, regularFile, regularFace, italicFile, italicFace, boldFile, boldFace, boldItalicFile, boldItalicFace]` (-1 = none; indices into `__fonts_files`); `__fonts_ranges` (unicode range triples: first, last, flags); `g_fonts_selection_bin` = base64 of `font_selection.bin` (font names, paths, style flags, panose, ...).
+- `font_selection.bin` (120 KB), `fonts.log` (version line + scanned paths), `fonts_thumbnail[_ea][@scale].png` + `.png.bin` (name sprites, 5 scales x 2).
+
+Plan (ground truth = this PC's stock cache, so each step can be diffed): A. `AllFonts.js` in Node (own sfnt reader: name table with all languages, OS/2 weight / panose / unicode ranges, head macStyle, cmap) incl. Seoul Namsan and the localized names (EXPERIMENTS 53); B. `font_selection.bin` (reverse engineered from the cache); C. thumbnails rendered in Electron (canvas) + the `.bin` sprite variant. Editors only need A and C; B is for the core renderer (x2t ran without it).
