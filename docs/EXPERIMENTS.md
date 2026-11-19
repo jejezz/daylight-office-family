@@ -145,3 +145,42 @@ Launch count total: 7, all by the user (my own launches were blocked by the perm
 ### What to try (needs the user)
 `powershell -NoProfile -ExecutionPolicy Bypass -File tools\run-proto.ps1` (without -AutoQuit): click in the page, type text, Ctrl+S (or the save button), close the window. Then read the newest `build\bridge-log\*.log` (`call LocalFileSaveChanges`, `call LocalFileSave`, `main: save: x2t exit=`, `NATIVE->JS DesktopOfflineAppDocumentEndSave`) and run the check command with the typed text.
 Open questions: is the save button / Ctrl+S enabled with our `execCommand` stub (`title:button` states); do `docinfo`/`hash` matter; which `fileType` values arrive for Save As; behaviour of a second save.
+
+## 13. Real edit save verified; multi-document open - 2026-11-19
+
+- Log `bridge-2026-11-19T04-55-08` (user run): typed text -> `LocalFileSaveChanges` (90 changes) -> `LocalFileSave` -> x2t exit 0 -> `EndSave(0)`, modified flag cleared (`onDocumentModifiedChanged(false)`, `execCommand title:button disabled save`). `build/x2t-out/saved.docx` text = original + typed `asdfasdfsdfased` and an inserted `qtm` mid-word -> **save path with non-empty changes works**. Not seen: Korean IME / hanja typing in that run (only ASCII was typed); `removeChanges` (undo past saved) and second save.
+- Editor-side `OpenFilenameDialog` is only used for images, cell (insert from file), word (insert text from file). Opening a *document* is native start-screen work, so here it is main-process: `File > Open` / Ctrl+O or command-line args -> `convertToBin` (x2t) -> new window.
+- x2t canvas targets verified headless: 8193 DOCY, 8194 XLSY, 8195 PPTY (8196 and wrong-type combos give exit 88). csv/txt input needs extra params (exit 89), not supported yet.
+- Code: `app/main.js` now keeps one session per window (`webContents.id` -> {work dir, Editor.bin, ext, kind}); work dirs `build/docs/<ts>-<n>/`; save goes to `<work>/saved.<ext>`. `proto:open-dialog` IPC + `OpenFilenameDialog` in preload. Legacy `--bin=` mode (run-proto.ps1) still works.
+- NOT run in a window (CLAUDE.md: no app windows unless asked). To try: `powershell -NoProfile -ExecutionPolicy Bypass -File tools\run-proto.ps1`, then Ctrl+O and pick a docx/xlsx/pptx (e.g. `..\daylight-office-family\build\shots\tour.xlsx`, `tour.pptx`). Expect new sync calls for xlsx/pptx; read the new log.
+
+## 14. First pptx open (user run, newest log 04-59-50) - 2026-11-19
+- Ctrl+O -> x2t convert of a Korean-named pptx OK (exit 0), slide text rendered; warning dialog came from `TypeError: AscDesktopEditor.SpellCheck is not a function` (slide editor calls it right after open; docx only probed it).
+- Contract (client_renderer_wrapper.cpp ~1659, 6889): `SpellCheck(jsonString)` async; answer = `window.asc_nativeOnSpellCheck(<request object + "usrCorrect":[bool per usrWords]>)`; `"clear"` = restart (no answer); `{"type":"add"}` = user dictionary. Stub in preload answers all-correct (no dictionaries yet). Not re-run.
+- Still-unknown reads seen for all editors (harmless so far): GetFontThumbnailHeight, getFontsSprite, isSupportBinaryFontsSprite, getViewportSettings; 404 for help/Contents.json.
+
+## 15. xlsx first open (user run, same log 04-59-50) - 2026-11-19
+- xlsx (Korean file name, 12 sheets, formatting, Korean text, won format) opens and renders with **no window errors**; only new reads: `onFileLockedClose` (feature probe). Cell editor polls `LocalFileGetSaved` / `LocalFileGetOpenChangesCount` ~1/s (840 log lines) -> now excluded from the log (QUIET set in preload).
+- pptx in the same run also hit `endReporter` (presenter window teardown, right after open) -> no-op stub added. Presenter mode itself is not implemented.
+- Not exercised: editing/saving xlsx and pptx, images, formulas recalculation after edit.
+
+## 16. pptx re-run (log 05-02-02) - 2026-11-19
+No window errors, no error-level console lines, no 404 apart from the known help/undefined ones. Slide with Korean text and an embedded screenshot renders; thumbnail panel works (so `<documentUrl>/media/` image loading works for pptx). Remaining unknown reads are the same harmless ones (getFontsSprite, getViewportSettings, GetFontThumbnailHeight, isSupportBinaryFontsSprite).
+
+## 17. xlsx / pptx save with real edits (user run, log 05-03-50) - 2026-11-19
+- xlsx (`2. 신규 Wall-pad RFP Q&A표(협력사명).xlsx`): edit -> LocalFileSave (format 257) -> x2t exit 0 -> EndSave(0). saved.xlsx texts = original 17 + new `내가 고쳐봤다`, nothing lost. The user also re-opened `saved.xlsx` in the app (Ctrl+O) without errors.
+- pptx (`크롬_알림_끄는_방법.pptx`): edit -> LocalFileSave (format 129) -> x2t exit 0 -> EndSave(0). saved.pptx (4.99 MB, image kept) texts = original 28 + new `고쳐볼게`.
+- Save path is therefore verified for docx, xlsx, pptx. Checked text only (not layout/formatting fidelity of the saved file).
+- Note: the xlsx edit went through the `jsonOptions` = "" case (empty) and still worked.
+
+## 18. Window could not be closed after editing - 2026-11-19
+Symptom: after typing, closing the prototype window did nothing; electron.exe processes stayed (killed by hand). Cause (not yet confirmed in a window): the editor's `beforeunload` guard while the doc is modified; Electron cancels the close silently unless `webContents` 'will-prevent-unload' is handled. Fix in main.js: confirm dialog (close without saving / cancel), `e.preventDefault()` = proceed. Also added temporary key/IME diagnostics in preload (`KEY` / `IME` log lines) for the Hanja-key problem: Han/Eng key works, Hanja key blocked (user report); log analysis pending.
+
+## 19. Korean IME / Hanja key diagnostics (log 05-12-45) - 2026-11-19
+- **Korean composition works**: typed "대한민국" -> compositionstart/update/end sequence per syllable, keyCode 229 "Process" keydowns, in the editor's hidden `TEXTAREA#area_id`. No bridge call needed. Han/Eng key arrives as keyup `HangulMode` keyCode 21 and toggles fine.
+- **Hanja key reaches the page** as keydown/keyup `key=HanjaMode code=ControlRight keyCode=25`, `prevented=false` (sdkjs does not swallow it). In that run it was pressed with text *selected* (Shift+Home after composition ended), not during a composition: the hidden textarea does not hold the document text, so the OS IME has nothing to convert. So the run did not test the normal case (Hanja while a syllable is still being composed).
+- Window close: no `will-prevent-unload` event appeared in this run (window closed without the guard dialog); the earlier "cannot close" cause is still unconfirmed.
+- Pending: Hanja pressed right after typing a syllable, before the next one (composition still active); if still no candidate window, compare with the old Qt/CEF app (is it the same there?).
+
+## 20. Hanja conversion confirmed - 2026-11-19
+User test: Hanja key while a syllable is still being composed -> candidate window appears and converts. So Korean IME (Han/Eng, composition, Hanja) works in the Electron shell with no bridge code (hidden textarea + standard composition events). The temporary key/IME log block was removed from preload.js afterwards (it wrote typed text into the log).

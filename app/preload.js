@@ -142,12 +142,31 @@ const impl = {
   LocalFileGetSaved() { return state.saved; },
   LocalFileSetSourcePath(p) { state.source = String(p); },
   OnSave() {},
+  // OpenFilenameDialog(filter, multi, cb): cb(array of paths) or nothing when canceled (sdkjs does Array.isArray(r)&&(r=r[0]))
+  OpenFilenameDialog(filter, multi, cb) {
+    ipcRenderer.invoke('proto:open-dialog', { filter, multi }).then((r) => {
+      if (r && r.length) { log('NATIVE->JS OpenFilenameDialog cb(' + short(r) + ')'); cb(multi ? r : r[0]); }
+    });
+  },
+  // SpellCheck(json): async; native answers via window.asc_nativeOnSpellCheck(<request + usrCorrect[]>).
+  // Stub: no dictionaries yet -> every word is "correct". "clear" = restart; {"type":"add"} = user dictionary.
+  SpellCheck(s) {
+    let req;
+    try { req = JSON.parse(s); } catch (e) { return; } // "clear": nothing queued, no answer needed
+    if (!req || req.type === 'add') return;
+    const n = Array.isArray(req.usrWords) ? req.usrWords.length : 0;
+    req.usrCorrect = new Array(n).fill(true);
+    setTimeout(() => { if (window.asc_nativeOnSpellCheck) window.asc_nativeOnSpellCheck(req); }, 0);
+  },
+  endReporter() {}, // presenter-view window teardown (slide editor, fired right after open); presenter mode not implemented
   LocalFileRecents() {}, // real app answers asynchronously with the recent-files list; no-op for now
   attachEvent() {},
   SetLocalRestrictions() {},
   features: {},
 };
 
+// autosave timer polls these ~every second per editor; keep them out of the log
+const QUIET = new Set(['LocalFileGetSaved', 'LocalFileGetOpenChangesCount']);
 const proxy = new Proxy(impl, {
   get(t, k) {
     if (typeof k === 'symbol') return t[k];
@@ -156,6 +175,7 @@ const proxy = new Proxy(impl, {
       return function () {
         const args = Array.prototype.slice.call(arguments).map(short).join(', ');
         const r = v.apply(t, arguments);
+        if (QUIET.has(String(k))) return r;
         log('call ' + String(k) + '(' + args + ') -> ' + short(r) + '  <- ' + callerLine());
         return r;
       };
@@ -181,3 +201,4 @@ window.addEventListener('error', (e) => log('window error: ' + e.message + ' @' 
   (e.error && e.error.stack ? '\n' + String(e.error.stack).split('\n').slice(0, 6).join('\n') : '')));
 window.addEventListener('unhandledrejection', (e) => log('unhandled rejection: ' +
   (e.reason && e.reason.stack ? String(e.reason.stack).split('\n').slice(0, 6).join('\n') : String(e.reason))));
+
