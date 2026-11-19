@@ -29,3 +29,5 @@
 - 2026-11-19 Korean IME + Hanja conversion verified working (EXPERIMENTS 19-20). Key diagnostics removed. Risk 'Hangul IME / Hanja' from CLAUDE.md is cleared for the editing surface.
 - 2026-11-19 committed 43cbb9d. Image insert: LocalFileGetImageUrl implemented (png/jpg/gif/svg, data:/file: URLs), headless-tested; window test pending. bmp/tif/webp/emf conversion TODO. EXPERIMENTS 21.
 - 2026-11-19 image insert verified end to end in docx (inserted, saved, image1.png inside saved.docx). EXPERIMENTS 22. Uncommitted: LocalFileGetImageUrl.
+- 2026-11-19 committed 4078301 (image insert). Save As implemented (dialog, formats per editor, atomic write, source path/title update, cancel); all 10 x2t target formats checked headless; window test pending. EXPERIMENTS 23.
+- 2026-11-19 Save As verified in window (docx -> docx copy, in-place re-save, PDF export). EXPERIMENTS 24. Uncommitted.

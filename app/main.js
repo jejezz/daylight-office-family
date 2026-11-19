@@ -112,29 +112,91 @@ async function openFile(file) {
 
 // ---- save: Editor.bin (+ changes/changes0.json written by the preload) -> x2t ----
 // Safe target for now: <work>/saved.<ext> (the user's original file is never overwritten).
+// Save formats offered per editor type (codes: sdkjs common/commonDefines.js c_oAscFileType).
+// txt/csv are left out: x2t needs extra encoding/delimiter params for them.
+const SAVE_FORMATS = {
+  word: [{ ext: 'docx', code: 65, name: 'Word (*.docx)' }, { ext: 'odt', code: 67, name: 'OpenDocument Text (*.odt)' },
+    { ext: 'rtf', code: 68, name: 'Rich Text (*.rtf)' }, { ext: 'pdf', code: 513, name: 'PDF (*.pdf)' }],
+  cell: [{ ext: 'xlsx', code: 257, name: 'Excel (*.xlsx)' }, { ext: 'ods', code: 259, name: 'OpenDocument Spreadsheet (*.ods)' },
+    { ext: 'pdf', code: 513, name: 'PDF (*.pdf)' }],
+  slide: [{ ext: 'pptx', code: 129, name: 'PowerPoint (*.pptx)' }, { ext: 'odp', code: 131, name: 'OpenDocument Presentation (*.odp)' },
+    { ext: 'pdf', code: 513, name: 'PDF (*.pdf)' }],
+};
+const CANCEL_SAVE = 0x5678; // ASC_CONSTANT_CANCEL_SAVE: sdkjs just resets its saved index, no error shown
+const SAVE_IN_PLACE = process.argv.includes('--save-in-place');
+
+// Save / Save As. Native logic (cefview.cpp onlocaldocument_onsavestart): show the dialog when Save As was asked
+// (param "saveas=true;"), when a format is forced (fileType != 0) or when the opened format cannot be saved.
+// Plain Save writes to the source path ONLY after Save As (or with --save-in-place); until then it writes the
+// safe copy <work>/saved.<ext>, so the user's original file is never touched by a test run.
 ipcMain.handle('proto:save', async (e, o) => {
   const s = sessions.get(e.sender.id);
   if (!s) return { error: 2, msg: 'no session' };
   if (s.saving) return { error: 1, msg: 'save already running' };
   s.saving = true;
   try {
-    const fmt = (o && o.fileType) ? o.fileType : s.kind.fmt; // 0 = keep current format
+    const list = SAVE_FORMATS[s.kind.doctype] || [];
+    const forced = (o && o.fileType) ? o.fileType : 0;
+    const isSaveAs = /saveas=true/.test(String((o && o.param) || ''));
+    const canSaveCurrent = list.some((f) => f.ext === s.ext && f.ext !== 'pdf');
+    let fmt = forced || s.saveFmt || s.kind.fmt;
+    let target;
+    if (isSaveAs || forced || !canSaveCurrent) {
+      const offered = forced ? list.filter((f) => f.code === forced) : list;
+      const base = path.basename(s.source, path.extname(s.source));
+      const startExt = (offered.find((f) => f.ext === s.ext) || offered[0] || { ext: s.ext }).ext;
+      const r = await dialog.showSaveDialog(BrowserWindow.fromWebContents(e.sender), {
+        defaultPath: path.join(path.dirname(s.source), base + '.' + startExt),
+        filters: (offered.length ? offered : list).map((f) => ({ name: f.name, extensions: [f.ext] })),
+      });
+      mainLog('save-dialog -> ' + (r.canceled ? 'canceled' : r.filePath));
+      if (r.canceled || !r.filePath) return { error: CANCEL_SAVE, canceled: true };
+      target = r.filePath;
+      const ext = path.extname(target).slice(1).toLowerCase();
+      const pick = list.find((f) => f.ext === ext) || offered[0] || list[0];
+      if (!pick) return { error: 2, msg: 'no save format' };
+      if (pick.ext !== ext) target += '.' + pick.ext;
+      fmt = pick.code;
+    } else if (s.inPlace || SAVE_IN_PLACE) {
+      target = s.source;
+    } else {
+      target = path.join(s.work, 'saved.' + s.ext);
+    }
     const chFile = path.join(s.work, 'changes', 'changes0.json');
     const fromChanges = fs.existsSync(chFile);
     const tmp = path.join(s.work, 'tmp-save-' + Date.now());
-    const target = path.join(s.work, 'saved.' + s.ext);
-    if (fs.existsSync(target)) fs.unlinkSync(target);
-    mainLog('save: x2t start format=' + fmt + ' fromChanges=' + fromChanges + ' json=' + String((o && o.jsonOptions) || '').slice(0, 200));
+    // write next to the target under a temp name, then rename: a failed run never damages an existing file
+    const part = target + '.part-' + process.pid;
+    mainLog('save: x2t start format=' + fmt + ' -> ' + target + ' fromChanges=' + fromChanges + ' json=' + String((o && o.jsonOptions) || '').slice(0, 120));
     const r = await x2t.runX2t({
-      from: s.bin, to: target, format: fmt, tempDir: tmp, fromChanges,
+      from: s.bin, to: part, format: fmt, tempDir: tmp, fromChanges,
       jsonParams: (o && o.jsonOptions) || '{}', savePassword: (o && o.password) || '', fontsDir: FONTS,
     });
     try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e2) { /* ignore */ }
-    const ok = r.code === 0 && fs.existsSync(target);
-    mainLog('save: x2t exit=' + r.code + ' target exists=' + fs.existsSync(target) + ' ' + (ok ? '' : (r.stdout + r.stderr).slice(0, 300)));
-    return { error: ok ? 0 : 2, target, code: r.code };
+    let ok = r.code === 0 && fs.existsSync(part);
+    if (ok) {
+      try { fs.renameSync(part, target); } catch (e3) {
+        try { fs.copyFileSync(part, target); fs.unlinkSync(part); } catch (e4) { ok = false; mainLog('save: cannot write target: ' + e4.message); }
+      }
+    }
+    if (!ok) { try { fs.unlinkSync(part); } catch (e5) { /* ignore */ } }
+    mainLog('save: x2t exit=' + r.code + ' ok=' + ok + ' ' + (ok ? '' : (r.stdout + r.stderr).slice(0, 300)));
+    let setSource = null;
+    if (ok && (isSaveAs || forced || !canSaveCurrent)) {
+      // the saved file becomes the document (a PDF is only an export: the editable document stays as it was)
+      if (fmt !== 513) {
+        s.source = target; s.ext = path.extname(target).slice(1).toLowerCase(); s.saveFmt = fmt; s.inPlace = true;
+        s.title = path.basename(target);
+        const w = BrowserWindow.fromWebContents(e.sender);
+        if (w) w.setTitle(s.title);
+        setSource = target;
+      }
+    }
+    return { error: ok ? 0 : 2, target, code: r.code, setSource };
   } finally { s.saving = false; }
 });
+
+ipcMain.on('proto:title', (e, name) => { const w = BrowserWindow.fromWebContents(e.sender); if (w && name) w.setTitle(name); });
 
 // OpenFilenameDialog(filter, multi, cb): filter keys used by web-apps/sdkjs ('images','word','cell','csv/txt',...)
 const FILTERS = {

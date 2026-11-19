@@ -161,7 +161,7 @@ const impl = {
     return JSON.stringify([{ url: '', pluginsData: [] }, { url: '', pluginsData: [] }]);
   },
   // ---- no-op notifications ----
-  SetDocumentName() {},
+  SetDocumentName(n) { ipcRenderer.send('proto:title', String(n)); },
   onDocumentModifiedChanged() {},
   onDocumentContentReady() {},
   SetFullscreen() {},
@@ -185,8 +185,10 @@ const impl = {
   // LocalFileSave(param, password, docinfo, fileType, jsonOptions, oldPassword); result via EndSave
   LocalFileSave(param, password, docinfo, fileType, jsonOptions /*, oldPassword */) {
     ipcRenderer.invoke('proto:save', { param, password, docinfo, fileType, jsonOptions }).then((r) => {
-      log('NATIVE->JS DesktopOfflineAppDocumentEndSave(' + r.error + ') -> ' + r.target);
+      log('NATIVE->JS DesktopOfflineAppDocumentEndSave(' + r.error + ') -> ' + (r.canceled ? 'canceled' : r.target));
       if (r.error === 0) state.saved = true;
+      // native sets the new source path BEFORE EndSave (sdkjs reads it there to update the document name)
+      if (r.error === 0 && r.setSource) state.source = r.setSource;
       window.DesktopOfflineAppDocumentEndSave(r.error, '', undefined);
     }, (e) => {
       log('save failed: ' + e);
