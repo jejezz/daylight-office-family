@@ -14,7 +14,7 @@ function expect(name, cond, extra) { console.log((cond ? 'PASS ' : 'FAIL ') + na
 
 const electronDir = path.dirname(require('../app/node_modules/electron'));
 const trees = process.argv[2] ? [process.argv[2]] : [UPSTREAM_DEFAULT, path.join(UPSTREAM_DEFAULT, '..', '..', 'build', 'app')];
-const ctx0 = { appVersion: '0.0.1', versions: { electron: '39.8.10', chrome: '142', node: '22' }, electronDir, lang: 'ko-KR', themeType: 'dark' };
+const ctx0 = { logDir: __dirname, appVersion: '0.0.1', versions: { electron: '39.8.10', chrome: '142', node: '22' }, electronDir, lang: 'ko-KR', themeType: 'dark' };
 
 // ---- static content ----
 const b = about.brand;
@@ -72,7 +72,7 @@ for (const up of trees) {
   const info = about.getInfo(ctx);
   expect('interface font: none chosen = default (empty), chosen = quoted stack, unsafe name = default', info.uiFont === '' && about.getInfo(Object.assign({}, ctx, { uiFont: '맑은 고딕' })).uiFont.indexOf('"맑은 고딕", ') === 0 && about.getInfo(Object.assign({}, ctx, { uiFont: 'x";}' })).uiFont === '');
   expect('theme type follows the application (dark / light)', info.themeType === 'dark' && about.getInfo(Object.assign({}, ctx, { themeType: 'light' })).themeType === 'light' && about.getInfo(Object.assign({}, ctx, { themeType: 'x' })).themeType === 'dark');
-  for (const k of ['license', 'thirdparty', 'notice', 'electron', 'chromium']) {
+  for (const k of ['license', 'thirdparty', 'notice', 'electron', 'chromium', 'logs']) {
     const r = about.resolveTarget(k, ctx);
     expect('target ' + k + ' resolves to an existing file', !!r && r.type === 'file' && fs.existsSync(r.path), r && r.path ? path.basename(r.path) : String(r));
   }

@@ -96,3 +96,6 @@
 
 ## 2026-11-19 - window size and position remembered
 - Start window and document windows keep their last size, position and maximized state (`userData/window-state.json`, one entry per kind; written when a window closes). `start.fitBounds` checks every number, drops the position when it is not on any display any more (monitor removed), clamps the size; a second document window steps 32 px down / right when another one sits at the same spot. 7 headless checks in `start-check`. Not tried in a window.
+
+## 2026-11-19 - About: open the log folder
+- New About button "Open the log folder" (8 languages, `b_logs`, target `logs` = `build\bridge-log`, opened with `shell.openPath`; only the fixed id is accepted from the window). `about-check` covers the target. It sits in the source / links group. Not tried in a window.

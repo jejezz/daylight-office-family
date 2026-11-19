@@ -29,6 +29,7 @@ const EN = {
   b_upstream: 'ONLYOFFICE source code',
   b_agpl: 'AGPLv3 full text (web)',
   b_patches: 'Source of the changes (patches)',
+  b_logs: 'Open the log folder',
 };
 
 const TEXTS = {
@@ -59,6 +60,7 @@ const TEXTS = {
     b_upstream: 'ONLYOFFICE 원본 소스',
     b_agpl: 'AGPLv3 전문 (웹)',
     b_patches: '수정 내용(패치) 소스',
+    b_logs: '로그 폴더 열기',
   },
   ja: {
     aboutTitle: 'バージョン情報',
@@ -86,6 +88,7 @@ const TEXTS = {
     b_upstream: 'ONLYOFFICE のソースコード',
     b_agpl: 'AGPLv3 全文（Web）',
     b_patches: '変更内容（パッチ）のソース',
+    b_logs: 'ログフォルダーを開く',
   },
   zh: {
     aboutTitle: '关于',
@@ -113,6 +116,7 @@ const TEXTS = {
     b_upstream: 'ONLYOFFICE 源代码',
     b_agpl: 'AGPLv3 全文（网页）',
     b_patches: '修改内容（补丁）源代码',
+    b_logs: '打开日志文件夹',
   },
   de: {
     aboutTitle: 'Info',
@@ -140,6 +144,7 @@ const TEXTS = {
     b_upstream: 'ONLYOFFICE-Quellcode',
     b_agpl: 'AGPLv3-Volltext (Web)',
     b_patches: 'Quellcode der Änderungen (Patches)',
+    b_logs: 'Protokollordner öffnen',
   },
   fr: {
     aboutTitle: 'À propos',
@@ -167,6 +172,7 @@ const TEXTS = {
     b_upstream: 'Code source d’ONLYOFFICE',
     b_agpl: 'Texte complet de l’AGPLv3 (web)',
     b_patches: 'Source des modifications (correctifs)',
+    b_logs: 'Ouvrir le dossier des journaux',
   },
   es: {
     aboutTitle: 'Acerca de',
@@ -194,6 +200,7 @@ const TEXTS = {
     b_upstream: 'Código fuente de ONLYOFFICE',
     b_agpl: 'Texto completo de la AGPLv3 (web)',
     b_patches: 'Código fuente de los cambios (parches)',
+    b_logs: 'Abrir la carpeta de registros',
   },
   ru: {
     aboutTitle: 'О программе',
@@ -221,6 +228,7 @@ const TEXTS = {
     b_upstream: 'Исходный код ONLYOFFICE',
     b_agpl: 'Полный текст AGPLv3 (веб)',
     b_patches: 'Исходный код изменений (патчи)',
+    b_logs: 'Открыть папку журналов',
   },
 };
 

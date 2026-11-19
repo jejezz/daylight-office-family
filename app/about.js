@@ -10,7 +10,7 @@ const T = require('./about-text.js');
 
 const brand = JSON.parse(fs.readFileSync(path.join(__dirname, 'brand.json'), 'utf8'));
 
-// ctx: {upstream, appVersion, versions:{electron, chrome, node}, electronDir, lang, themeType}
+// ctx: {upstream, appVersion, versions:{electron, chrome, node}, electronDir, lang, themeType, logDir}
 function targets(ctx) {
   const t = {
     license: { file: path.join(ctx.upstream, 'LICENSE.txt') },
@@ -21,6 +21,7 @@ function targets(ctx) {
     upstream: { url: brand.urls.upstream },
     agpl: { url: brand.urls.agpl },
     patches: { url: brand.urls.patches },
+    logs: { file: ctx.logDir || '' }, // a folder: shell.openPath shows it in the file manager (support: send the newest log)
   };
   for (const k of Object.keys(t)) {
     if (t[k].file) t[k].exists = fs.existsSync(t[k].file);

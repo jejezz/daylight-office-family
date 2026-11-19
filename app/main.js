@@ -597,7 +597,7 @@ function aboutCtx() {
   return {
     upstream: UPSTREAM, appVersion: app.getVersion(),
     versions: { electron: process.versions.electron, chrome: process.versions.chrome, node: process.versions.node },
-    electronDir: path.dirname(process.execPath), // LICENSE and LICENSES.chromium.html sit next to electron.exe
+    logDir: LOGDIR, electronDir: path.dirname(process.execPath), // LICENSE and LICENSES.chromium.html sit next to electron.exe
     uiFont: startSvc ? startSvc.settings.uiFont : '', fontCss: namsanCss(),
     lang: startSvc ? startSvc.settings.lang : 'ko-KR',   // the UI language of the settings: the About texts follow it
     themeType: startMod.themeType(editorTheme()),         // dark / light like the rest of the application
