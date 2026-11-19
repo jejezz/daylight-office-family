@@ -1,11 +1,13 @@
 'use strict';
-// Helpers to call x2t.exe as a child process (shared by main.js and tools/x2t-save-check.js).
+// Helpers to call x2t (x2t.exe on Windows) as a child process (shared by main.js and tools/x2t-save-check.js).
 // Params XML layout copied from the native app (desktop-sdk fileconverter.h, save path ~line 1000-1160).
 const path = require('path');
 const fs = require('fs');
 const { spawn } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
+const X2T_NAME = process.platform === 'win32' ? 'x2t.exe' : 'x2t'; // macOS: Mach-O binary without extension
+
 // Installed layout (tools/package.ps1): <install>/resources/office = the editor tree (editors, converter, dictionaries, fonts),
 // <install>/resources/app = this folder. Everything the app writes then goes to the user's data folder (DAYLIGHT_DATA, set by main.js),
 // never into the install folder. From a checkout the tree is the old repo's one and data goes to <repo>/build.
@@ -52,7 +54,7 @@ function buildParams(o) {
 // Runs x2t; resolves {code, stdout, stderr}. Writes params.xml into tempDir.
 function runX2t(o) {
   const up = o.upstream || UPSTREAM_DEFAULT;
-  const exe = path.join(up, 'converter', 'x2t.exe');
+  const exe = path.join(up, 'converter', X2T_NAME);
   fs.mkdirSync(o.tempDir, { recursive: true });
   const xmlPath = path.join(o.tempDir, 'params.xml');
   fs.writeFileSync(xmlPath, buildParams(o), 'utf8');
@@ -66,4 +68,4 @@ function runX2t(o) {
   });
 }
 
-module.exports = { buildParams, runX2t, fontsDefault, dataDir, PACKAGED, UPSTREAM_DEFAULT, ROOT };
+module.exports = { X2T_NAME, buildParams, runX2t, fontsDefault, dataDir, PACKAGED, UPSTREAM_DEFAULT, ROOT };

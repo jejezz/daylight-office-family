@@ -135,3 +135,8 @@
 
 ## 2026-11-19 - installed app confirmed
 - Installer tried by the user: font list generated on the first start, new documents, drag and drop and File > Open all work. Clean-PC / VM test, file association, upgrade over an install still open. EXPERIMENTS 63.
+
+## 2026-11-20 - Node scripts (Windows + macOS)
+- Added `scripts/bootstrap.js`, `build.js`, `run.js`, `prepare-upstream.js` (+ `scripts/lib/common.js`), `tools/x2t-docx-to-bin.js`, `upstream-macos-arm64.txt`. Same commands on both OS; the `.ps1` files stay for Windows (distro/package unchanged).
+- `app/x2t.js` exports `X2T_NAME` (x2t.exe / x2t); `tools/gen-allfonts.js` finds Electron through the npm package (macOS binary is inside Electron.app); `tools/frozen-check.js` uses `X2T_NAME`.
+- Tested on macOS arm64 (Node 22): bootstrap --check-only, build (headless checks that need no editor tree: ALL PASS; spell-check/frozen-check skipped without a tree), run without tree fails cleanly, prepare-upstream extraction/SHA failure/idempotence with a synthetic dmg, gen-allfonts font scan (378 files). NOT tested: the real dmg (not downloaded yet), x2t execution, any window, and everything on Windows (no Windows machine here; paths use the same code as before, `.ps1` untouched).

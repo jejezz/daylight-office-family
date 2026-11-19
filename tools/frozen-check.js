@@ -59,7 +59,7 @@ function panes(file) {
   fs.writeFileSync(path.join(work, 'changes', 'changes0.json'), ''); // empty change set: x2t still runs the sdkjs engine
   const res = {};
   for (const [label, up] of TREES) {
-    if (!fs.existsSync(path.join(up, 'converter', 'x2t.exe'))) { console.log('SKIP ' + label + ': no x2t.exe'); continue; }
+    if (!fs.existsSync(path.join(up, 'converter', require('../app/x2t.js').X2T_NAME))) { console.log('SKIP ' + label + ': no x2t'); continue; }
     const out = path.join(work, 'out-' + label.split(' ')[0] + '.xlsx');
     const r = await x2t.runX2t({ from: bin, to: out, format: 257, tempDir: path.join(work, 't-' + label.split(' ')[0]), fromChanges: true, upstream: up });
     const ok = r.code === 0 && fs.existsSync(out);

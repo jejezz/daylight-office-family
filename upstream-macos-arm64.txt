@@ -1,0 +1,11 @@
+# macOS (Apple Silicon) 편집기 트리 고정 정보. 옛 저장소 upstream.txt(windows-x64)와 같은 빌드(10.0.0.169)를 쓴다.
+# 바꾸면 docs/PROGRESS.md 에 이유를 적는다. scripts/prepare-upstream.js 가 읽는다.
+product=ONLYOFFICE Desktop Editors (Community, AGPLv3)
+version=10.0.0.169
+platform=macos-arm64
+dmg_file=ONLYOFFICE-arm.dmg
+dmg_size=340135365
+dmg_sha256=9095cc8c46f1206237d690c7e146fada0d72dbf7f40c035cd5fd218b680c2deb
+dmg_url=https://github.com/ONLYOFFICE/DesktopEditors/releases/download/v10.0.0/ONLYOFFICE-arm.dmg
+# dmg 안에서 가져올 것: ONLYOFFICE.app/Contents/Resources/<이 목록>
+resources=converter editors dictionaries

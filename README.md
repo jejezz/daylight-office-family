@@ -53,6 +53,23 @@ powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File run.ps1
 ```
 
+Windows 와 macOS(Apple Silicon) 모두 **같은 Node 스크립트**로 합니다(Node.js 20+ 만 있으면 됩니다. macOS 는 `brew install node@22`).
+
+```bash
+node scripts/bootstrap.js --prepare-upstream   # 도구 확인, npm ci, 편집기 트리(공식 설치본 내려받기), 글꼴 목록
+node scripts/build.js                          # 문법·헤드리스 검사(창 없음)
+node scripts/run.js                            # 시작 화면
+```
+
+| 명령 | 하는 일 |
+| --- | --- |
+| `node scripts/bootstrap.js` | `--check-only`(확인만), `--prepare-upstream`(편집기 트리 준비). Windows 는 옛 저장소 `tools\bootstrap.ps1`, macOS 는 `upstream-macos-arm64.txt` 의 dmg(크기·SHA-256 확인 → `hdiutil` → `ditto`)로 만듭니다. |
+| `node scripts/prepare-upstream.js` | 편집기 트리만 준비. 내려받기는 `--download` 를 줘야 하고, 받아 둔 파일은 `--dmg <파일>`. |
+| `node scripts/build.js` | 패키지·문법·헤드리스 검사. `--skip-tests`, `--overlay`(Windows 전용). 편집기 트리가 없으면 트리가 필요한 검사는 건너뜁니다. |
+| `node scripts/run.js` | 시작 화면. `--stock`, `--docx <파일>`, `--theme`, `--autoquit <초>`, `--no-font-gen`. |
+
+아래 `.ps1` 스크립트는 Windows 에서 그대로 쓸 수 있습니다(설치 파일은 `distro.ps1`). macOS 의 .app/.dmg 패키징은 아직 없습니다.
+
 | 스크립트 | 하는 일 |
 | --- | --- |
 | `bootstrap.ps1` | 도구 확인, `npm ci`(Electron 39.8.10), 옛 저장소의 편집기 트리 준비(`-PrepareUpstream`), 글꼴 캐시 복사. `-CheckOnly` 는 확인만 합니다. |

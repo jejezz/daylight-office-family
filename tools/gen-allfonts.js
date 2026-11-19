@@ -17,7 +17,8 @@ const t0 = Date.now();
 const r = gen.buildInto(out, up, extra);
 console.log('AllFonts.js: ' + r.files.length + ' files, ' + r.infos.length + ' families, ' + r.ranges.length / 3 + ' ranges, ' + (Date.now() - t0) + ' ms -> ' + out);
 if (a.includes('--thumbs')) { // preview sheets, drawn by Electron (hidden window)
-  const exe = process.env.ELECTRON_EXE || path.join(x2t.ROOT, 'app', 'node_modules', 'electron', 'dist', process.platform === 'win32' ? 'electron.exe' : 'electron');
+  // the npm package knows its binary (Windows: electron.exe, macOS: Electron.app/Contents/MacOS/Electron); resolve it from app/
+  const exe = process.env.ELECTRON_EXE || require(require.resolve('electron', { paths: [path.join(x2t.ROOT, 'app')] }));
   const p = require('child_process').spawnSync(exe, [path.join(__dirname, 'gen-thumbs.js'), out], { encoding: 'utf8' });
   process.stdout.write(p.stdout || ''); process.stderr.write(p.stderr || '');
   if (p.status !== 0) process.exit(p.status || 1);
