@@ -1,7 +1,8 @@
 'use strict';
 // Minimal prototype: one window, custom protocol app://upstream/ -> old upstream install tree,
 // AllFonts.js and font thumbnails served from build/fonts-cache.
-const { app, BrowserWindow, protocol, net } = require('electron');
+const { app, BrowserWindow, protocol, net, ipcMain } = require('electron');
+const x2t = require('./x2t.js');
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
@@ -23,7 +24,36 @@ const DOCX = path.resolve(arg('docx', path.join(ROOT, '..', 'daylight-office-fam
 fs.mkdirSync(LOGDIR, { recursive: true });
 const LOGFILE = path.join(LOGDIR, 'bridge-' + new Date().toISOString().replace(/[:.]/g, '-') + '.log');
 fs.writeFileSync(LOGFILE, 'main: upstream=' + UPSTREAM + '\nmain: fonts=' + FONTS + '\nmain: bin=' + BIN + '\n');
+const WORK = path.dirname(BIN);
+try { fs.rmSync(path.join(WORK, 'changes'), { recursive: true, force: true }); } catch (e) { /* ignore */ }
 function mainLog(s) { fs.appendFileSync(LOGFILE, 'main: ' + s + '\n'); }
+
+
+// ---- save: Editor.bin (+ changes/changes0.json written by the preload) -> docx via x2t ----
+// Safe target for now: build/x2t-out/saved.docx (the original test docx is never touched).
+const SAVE_TARGET = path.join(WORK, 'saved.docx');
+let saving = false;
+ipcMain.handle('proto:save', async (e, o) => {
+  if (saving) return { error: 1, msg: 'save already running' };
+  saving = true;
+  try {
+    const fmt = (o && o.fileType) ? o.fileType : 65; // 0 = keep current format; the test doc is docx (65)
+    const chFile = path.join(WORK, 'changes', 'changes0.json');
+    const fromChanges = fs.existsSync(chFile);
+    const tmp = path.join(WORK, 'tmp-save-' + Date.now());
+    if (fs.existsSync(SAVE_TARGET)) fs.unlinkSync(SAVE_TARGET);
+    mainLog('save: x2t start format=' + fmt + ' fromChanges=' + fromChanges + ' json=' + String((o && o.jsonOptions) || '').slice(0, 200));
+    const r = await x2t.runX2t({
+      from: BIN, to: SAVE_TARGET, format: fmt, tempDir: tmp, fromChanges,
+      jsonParams: (o && o.jsonOptions) || '{}', savePassword: (o && o.password) || '',
+      fontsDir: FONTS,
+    });
+    try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e2) { /* ignore */ }
+    const ok = r.code === 0 && fs.existsSync(SAVE_TARGET);
+    mainLog('save: x2t exit=' + r.code + ' target exists=' + fs.existsSync(SAVE_TARGET) + ' ' + (ok ? '' : (r.stdout + r.stderr).slice(0, 300)));
+    return { error: ok ? 0 : 2, target: SAVE_TARGET, code: r.code };
+  } finally { saving = false; }
+});
 
 protocol.registerSchemesAsPrivileged([{
   scheme: 'ascdesktop', // same scheme name the native app uses for fonts / wasm / plugin content

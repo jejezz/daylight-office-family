@@ -3,6 +3,7 @@
 // Unknown names are logged and return undefined (NOT a fake function), so that sdkjs feature checks
 // like  AscDesktopEditor["X"] && ...  keep their meaning; a following call will throw visibly.
 const fs = require('fs');
+const { ipcRenderer } = require('electron');
 const path = require('path');
 const argv = process.argv;
 function arg(n) {
@@ -39,6 +40,23 @@ function log(s) {
   try { fs.appendFileSync(LOGFILE, (++seq) + ' [' + FRAME + '] ' + s + '\n'); } catch (e) { /* ignore */ }
 }
 
+
+const CHANGES = path.join(path.dirname(BIN), 'changes', 'changes0.json');
+const state = { openChanges: 0, curChanges: 0, saved: true, source: DOCX };
+// drop every change from index deleteIndex on: truncate the file at the (2*(open+idx))-th quote
+function removeChanges(deleteIndex) {
+  let b;
+  try { b = fs.readFileSync(CHANGES); } catch (e) { return; }
+  const target = (state.openChanges + deleteIndex) * 2;
+  let n = 0;
+  for (let i = 0; i < b.length; i++) {
+    if (b[i] === 0x22) {
+      if (n === target) { fs.writeFileSync(CHANGES, b.slice(0, i)); return; }
+      n++;
+    }
+  }
+}
+
 const OPENED = 'binary_content://proto-1';
 const impl = {
   // ---- needed to reach open ----
@@ -59,7 +77,7 @@ const impl = {
     return u8.buffer;
   },
   CreateEditorApi() {},
-  LocalFileGetSourcePath() { return DOCX; },
+  LocalFileGetSourcePath() { return state.source; },
   CheckUserId() { return 'proto-user-0001'; },
   IsLocalFile() { return true; },
   LoadFontBase64(id) {
@@ -93,8 +111,37 @@ const impl = {
   onDocumentContentReady() {},
   SetFullscreen() {},
   execCommand() {},
-  LocalFileGetOpenChangesCount() { return 0; }, // changes restored from a recovery file; none here
-  LocalFileGetSaved() { return true; },          // doc has a path on disk (assumption, not verified)
+  // ---- changes / save (contract: desktop-sdk client_renderer_wrapper.cpp ~2251-2330) ----
+  LocalFileGetOpenChangesCount() { return state.openChanges; },
+  LocalFileSetOpenChangesCount(n) { state.openChanges = n | 0; },
+  LocalFileGetCurrentChangesIndex() { return state.curChanges; },
+  // changes file = ["c1","c2",...,] i.e. each change wrapped in quotes followed by a comma, no brackets
+  LocalFileSaveChanges(param, deleteIndex, count) {
+    deleteIndex |= 0; count |= 0;
+    if (deleteIndex < state.curChanges) removeChanges(deleteIndex);
+    state.curChanges = deleteIndex + count;
+    if (count === 0) return;
+    fs.mkdirSync(path.dirname(CHANGES), { recursive: true });
+    let s = '';
+    if (Array.isArray(param)) { for (let i = 0; i < count; i++) s += '"' + param[i] + '",'; }
+    else s = '"' + param + '",'; // sdkjs already joined several changes with `","`
+    fs.appendFileSync(CHANGES, s);
+  },
+  // LocalFileSave(param, password, docinfo, fileType, jsonOptions, oldPassword); result via EndSave
+  LocalFileSave(param, password, docinfo, fileType, jsonOptions /*, oldPassword */) {
+    ipcRenderer.invoke('proto:save', { param, password, docinfo, fileType, jsonOptions }).then((r) => {
+      log('NATIVE->JS DesktopOfflineAppDocumentEndSave(' + r.error + ') -> ' + r.target);
+      if (r.error === 0) state.saved = true;
+      window.DesktopOfflineAppDocumentEndSave(r.error, '', undefined);
+    }, (e) => {
+      log('save failed: ' + e);
+      window.DesktopOfflineAppDocumentEndSave(2, '', undefined);
+    });
+  },
+  LocalFileSetSaved(v) { state.saved = !!v; },
+  LocalFileGetSaved() { return state.saved; },
+  LocalFileSetSourcePath(p) { state.source = String(p); },
+  OnSave() {},
   LocalFileRecents() {}, // real app answers asynchronously with the recent-files list; no-op for now
   attachEvent() {},
   SetLocalRestrictions() {},

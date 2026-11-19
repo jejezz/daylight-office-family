@@ -20,3 +20,4 @@
 - 2026-11-19 fifth run: hello.docx content (incl. Korean) renders in Electron. Remaining: LocalFileGetOpenChangesCount (fixed, stub), a 'theme' TypeError (stack logging added). EXPERIMENTS section 9.
 - 2026-11-19 sixth run: warning dialog traced to missing window.RendererProcessVariable (theme); added. EXPERIMENTS section 10.
 - 2026-11-19 seventh run: clean. hello.docx renders with no errors; open chain uses ~17 bridge functions. Step 2 (minimal prototype) DONE. Next: typing/IME check, save via x2t, open dialog/tabs, xlsx/pptx, images. See EXPERIMENTS section 11.
+- 2026-11-19 save: LocalFileSaveChanges/LocalFileSave -> x2t (Editor.bin + changes -> build/x2t-out/saved.docx) implemented; change-file format recorded; headless tools/x2t-save-check.js passes for no/empty changes; real-edit run still needed (EXPERIMENTS section 12).
