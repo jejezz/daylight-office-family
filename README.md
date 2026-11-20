@@ -59,9 +59,9 @@ npm run execute
 | `npm run bootstrap` | 도구 확인, `npm ci`(Electron 39.8.10), 편집기 트리 준비, 글꼴 목록 생성. `--check-only`(확인만), `--prepare-upstream`(편집기 트리 내려받기: 결과는 `external/upstream-10.0.0.169`(git 무시). Windows 는 공식 설치본을 `upstream-windows-x64.txt` 대로 크기·SHA-256·서명 확인 후 무인 설치해 복사하고 매니페스트로 검증, macOS 는 `upstream-macos-arm64.txt` 의 dmg 를 크기·SHA-256 확인 후 `hdiutil`+`ditto` 로). |
 | `npm run build` | 컴파일할 것은 없습니다. 패키지·문법·헤드리스 검사(창 없음). `--skip-tests`, `--overlay`(Windows 전용, 옛 저장소 필요: 브랜드 트리 다시 만들기). 편집기 트리가 없으면 트리가 필요한 검사는 건너뜁니다. |
 | `npm run execute` | 시작 화면을 엽니다(앱 창이 뜹니다). 옛 저장소의 브랜드 트리가 있으면 그것을, 없으면 `external/` 의 원본 트리를 씁니다. `--stock`, `--docx <파일>`, `--theme`, `--autoquit <초>`, `--no-font-gen`. |
-| `npm run distro` | 설치 파일을 만듭니다(창은 열지 않음). Windows: `dist\DaylightOffice-Setup-<버전>.exe`(`distro.ps1` → `tools\package.ps1` → Inno Setup(`external/innosetup`, 없으면 내려받음), 5~10분). macOS: `dist/DaylightOffice-<버전>-mac-arm64.dmg`(ad hoc 서명, 공증 없음). `--check-only`, `--version`, `--skip-tests`, `--stage-only`, `--keep-stage`, `--office-tree`, Windows 만 `--zip` `--overlay`. |
+| `npm run distro` | 설치 파일을 만듭니다(창은 열지 않음). Windows: `dist\DaylightOffice-Setup-<버전>.exe`(`tools/distro.ps1` → `tools\package.ps1` → Inno Setup(`external/innosetup`, 없으면 내려받음), 5~10분). macOS: `dist/DaylightOffice-<버전>-mac-arm64.dmg`(ad hoc 서명, 공증 없음). `--check-only`, `--version`, `--skip-tests`, `--stage-only`, `--keep-stage`, `--office-tree`, Windows 만 `--zip` `--overlay`. |
 
-글꼴 목록·미리보기(`build/fonts-own`)는 `bootstrap`/`execute` 가 이 PC 의 글꼴로 직접 만듭니다(약 12초, 편집기 트리가 바뀌면 다시; `--no-font-gen` 으로 건너뜀). `AllFonts.js` 에 이 PC 의 글꼴 경로가 들어 있어 PC 마다 필요합니다. 예전 `build/fonts-cache` 는 `build/fonts-own` 이 없을 때만 씁니다. 실행 기록은 `build/bridge-log/` 에 남습니다. 남아 있는 `distro.ps1`·`tools/package.ps1` 은 `npm run distro` 가 Windows 에서 부르는 내부 도구입니다.
+글꼴 목록·미리보기(`build/fonts-own`)는 `bootstrap`/`execute` 가 이 PC 의 글꼴로 직접 만듭니다(약 12초, 편집기 트리가 바뀌면 다시; `--no-font-gen` 으로 건너뜀). `AllFonts.js` 에 이 PC 의 글꼴 경로가 들어 있어 PC 마다 필요합니다. 예전 `build/fonts-cache` 는 `build/fonts-own` 이 없을 때만 씁니다. 실행 기록은 `build/bridge-log/` 에 남습니다. 남아 있는 `tools/distro.ps1`·`tools/package.ps1` 은 `npm run distro` 가 Windows 에서 부르는 내부 도구입니다.
 
 ## 폴더
 

@@ -1,14 +1,14 @@
 # Makes the installer: checks the prerequisites, runs the headless checks, builds the installed layout and compiles the Inno Setup installer.
 # ASCII only (Windows PowerShell 5.1).
 #
-#   powershell -NoProfile -ExecutionPolicy Bypass -File distro.ps1                    # checks + installer  -> dist\DaylightOffice-Setup-<version>.exe
-#   powershell -NoProfile -ExecutionPolicy Bypass -File distro.ps1 -Version 0.2.0      # another version number (default: app\package.json)
-#   powershell -NoProfile -ExecutionPolicy Bypass -File distro.ps1 -CheckOnly          # only report what is missing (nothing is built)
-#   powershell -NoProfile -ExecutionPolicy Bypass -File distro.ps1 -SkipTests          # no headless checks (build.js --skip-tests: syntax only)
-#   powershell -NoProfile -ExecutionPolicy Bypass -File distro.ps1 -StageOnly          # only dist\stage\DaylightOffice (no installer)
-#   powershell -NoProfile -ExecutionPolicy Bypass -File distro.ps1 -Zip                # also dist\DaylightOffice-<version>-portable.zip
-#   powershell -NoProfile -ExecutionPolicy Bypass -File distro.ps1 -Overlay            # rebuild the branded editor tree in the old repo first
-#   powershell -NoProfile -ExecutionPolicy Bypass -File distro.ps1 -KeepStage          # keep dist\stage after the build (1 GB, deleted by default)
+#   powershell -NoProfile -ExecutionPolicy Bypass -File tools/distro.ps1                   # checks + installer  -> dist\DaylightOffice-Setup-<version>.exe
+#   powershell -NoProfile -ExecutionPolicy Bypass -File tools/distro.ps1-Version 0.2.0      # another version number (default: app\package.json)
+#   powershell -NoProfile -ExecutionPolicy Bypass -File tools/distro.ps1-CheckOnly          # only report what is missing (nothing is built)
+#   powershell -NoProfile -ExecutionPolicy Bypass -File tools/distro.ps1-SkipTests          # no headless checks (build.js --skip-tests: syntax only)
+#   powershell -NoProfile -ExecutionPolicy Bypass -File tools/distro.ps1-StageOnly          # only dist\stage\DaylightOffice (no installer)
+#   powershell -NoProfile -ExecutionPolicy Bypass -File tools/distro.ps1-Zip                # also dist\DaylightOffice-<version>-portable.zip
+#   powershell -NoProfile -ExecutionPolicy Bypass -File tools/distro.ps1-Overlay            # rebuild the branded editor tree in the old repo first
+#   powershell -NoProfile -ExecutionPolicy Bypass -File tools/distro.ps1-KeepStage          # keep dist\stage after the build (1 GB, deleted by default)
 #
 # Needs (npm run bootstrap prepares them): Node, app\node_modules\electron, the old repo next to this one with the editor tree
 # (build\app = branded overlay, else external\upstream-10.0.0.169) and its Inno Setup (external\innosetup\ISCC.exe).
@@ -26,7 +26,7 @@ param(
   [switch]$KeepStage
 )
 $ErrorActionPreference = 'Stop'
-$root = $PSScriptRoot
+$root = Split-Path $PSScriptRoot -Parent   # repo root (this file lives in tools/)
 Set-Location $root
 function Step([string]$m) { Write-Host ''; Write-Host "== $m" }
 $problems = New-Object System.Collections.ArrayList
@@ -69,7 +69,7 @@ Write-Host ('  note  About screen says "modified ' + $brand.modified + '" (app\b
 $free = [math]::Round((Get-PSDrive -Name ((Split-Path $root -Qualifier).TrimEnd(':'))).Free / 1GB, 1)
 if ($free -lt 3) { Todo ('free disk space ' + $free + ' GB; the stage needs about 1 GB and the installer 0.3 GB') } else { Ok ('free disk space ' + $free + ' GB') }
 if ($problems.Count -gt 0) { Write-Host ''; Write-Host ('NOT READY: ' + $problems.Count + ' item(s) missing (listed above).'); exit 1 }
-if ($CheckOnly) { Write-Host ''; Write-Host 'READY. Run distro.ps1 without -CheckOnly to build the installer.'; exit 0 }
+if ($CheckOnly) { Write-Host ''; Write-Host 'READY. Run tools/distro.ps1 without -CheckOnly to build the installer.'; exit 0 }
 
 # ---- 2. optional overlay tree, checks ----
 $buildArgs = @((Join-Path $root 'scripts\build.js'))

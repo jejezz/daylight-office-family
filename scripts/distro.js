@@ -1,6 +1,6 @@
 'use strict';
 // Make the installable package.
-//   Windows : dist/DaylightOffice-Setup-<version>.exe   (distro.ps1 -> tools/package.ps1 -> Inno Setup of the old repo)
+//   Windows : dist/DaylightOffice-Setup-<version>.exe   (tools/distro.ps1 -> tools/package.ps1 -> Inno Setup of the old repo)
 //   macOS   : dist/DaylightOffice-<version>-mac-arm64.dmg with "Daylight Office.app" (ad-hoc signed; no notarization yet)
 // Usage: npm run distro -- [--version 0.2.0] [--check-only] [--skip-tests] [--stage-only] [--keep-stage] [--office-tree <dir>] [--old-repo <dir>]
 //        Windows only: --zip (portable zip), --overlay (rebuild the branded editor tree first)
@@ -24,7 +24,7 @@ if (C.WIN) {
     if (C.run(process.execPath, [path.join(__dirname, 'prepare-upstream.js'), '--inno', '--download']) !== 0) fail('Inno Setup could not be installed');
   }
   const cap = (s) => s.split('-').map((p) => p[0].toUpperCase() + p.slice(1)).join('');
-  const args = ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(C.ROOT, 'distro.ps1')];
+  const args = ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(C.ROOT, 'tools', 'distro.ps1')];
   for (const f of a.flags) args.push('-' + cap(f));
   for (const [k, v] of Object.entries(a.opts)) args.push('-' + cap(k), v);
   process.exit(C.run('powershell.exe', args));

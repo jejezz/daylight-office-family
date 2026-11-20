@@ -5,7 +5,7 @@
 옛 저장소는 건드리지 않고 읽기 전용 참고로만 쓴다(브랜드 자원, 패치). **이 저장소만 클론해도 빌드·실행·설치 파일 생성이 된다**(편집기 트리는 `external/`, 글꼴·시험 문서는 `assets/`·`tests/`로 가져옴). 옛 저장소가 필요한 것은 Windows 의 브랜드 트리(`build\app`, 선택)뿐이다.
 
 ## 명령 (Windows·macOS 공통)
-`npm run bootstrap`(클론 후 준비), `npm run build`, `npm run execute`(창이 뜸), `npm run distro`. 옵션은 `--` 뒤에. 구현은 `scripts/*.js`(Node), Windows 설치 파일만 `distro.ps1`/`tools/package.ps1` 이 한다.
+`npm run bootstrap`(클론 후 준비), `npm run build`, `npm run execute`(창이 뜸), `npm run distro`. 옵션은 `--` 뒤에. 구현은 `scripts/*.js`(Node), Windows 설치 파일만 `tools/distro.ps1`/`tools/package.ps1` 이 한다.
 
 ## 이유
 오버레이 방식은 전역 수정·설정 추가에서 한계가 분명하다(바이너리 문자열 치환 등). 껍데기를 웹 기술로 바꾸면 창·탭·시작 화면·설정을 자유롭게 고칠 수 있다.
