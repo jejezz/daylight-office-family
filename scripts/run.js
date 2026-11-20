@@ -18,7 +18,7 @@ if (!up) {
   const stock = C.stockTree(), branded = C.brandedTree();
   if (!a.flags.has('stock') && C.hasTree(branded)) up = branded;
   else if (fs.existsSync(path.join(stock, 'editors', 'web-apps'))) up = stock;
-  else fail('no editor tree found (run: npm run bootstrap -- --prepare-upstream)');
+  else fail('no editor tree found (run: npm run bootstrap)');
 }
 if (!fs.existsSync(path.join(up, 'editors', 'web-apps'))) fail('not an upstream-shaped tree: ' + up);
 console.log('editor tree: ' + up);

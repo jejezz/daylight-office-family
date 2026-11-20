@@ -1,14 +1,17 @@
 'use strict';
 // Prepare a fresh clone so that scripts/build.js and scripts/run.js work. Safe to run again: every step checks first.
-// Usage: npm run bootstrap -- [--check-only] [--prepare-upstream]
+// Usage: npm run bootstrap -- [--check-only] [--skip-upstream]
 //   --check-only        only report, change nothing
-//   --prepare-upstream  also make the editor tree (downloads the pinned official installer/dmg, about 300 MB)
+//   --skip-upstream     do not make the editor tree (by default it is made: downloads the pinned official installer/dmg, about 300 MB)
+//   --prepare-upstream  accepted for old habits; it is the default now. (In Windows PowerShell npm may swallow the "--" and the
+//                       flag never arrives, which is why no flag is needed any more.)
 const path = require('path');
 const fs = require('fs');
 const C = require('./lib/common.js');
 
 const a = C.parseArgs(process.argv.slice(2), []);
-const check = a.flags.has('check-only');
+const check = a.flags.has('check-only') || process.env.npm_config_check_only === 'true';
+const skipUpstream = a.flags.has('skip-upstream') || process.env.npm_config_skip_upstream === 'true';
 const problems = [];
 const todo = (m) => { console.log('  missing: ' + m); problems.push(m); };
 
@@ -72,10 +75,10 @@ else {
 C.step('3. editor tree (external/upstream-*, made in this repo)');
 const tree = C.stockTree();
 if (C.hasTree(tree)) C.ok('editor tree: ' + tree);
-else if (a.flags.has('prepare-upstream') && !check) {
+else if (!skipUpstream && !check) {
   const code = C.run(process.execPath, [path.join(__dirname, 'prepare-upstream.js'), '--download']);
   if (code === 0 && C.hasTree(C.stockTree())) C.ok('stock tree: ' + C.stockTree()); else todo('stock tree still missing: ' + C.stockTree());
-} else todo('stock tree ' + C.stockTree() + ' (run: npm run bootstrap -- --prepare-upstream)');
+} else todo('stock tree ' + C.stockTree() + ' (run: npm run bootstrap, without --check-only / --skip-upstream)');
 
 C.step('4. fonts (build/fonts-own: AllFonts.js + preview sheets of THIS computer)');
 const own = path.join(C.ROOT, 'build', 'fonts-own');

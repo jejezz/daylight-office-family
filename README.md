@@ -67,7 +67,7 @@ brew install node git python
 ```bash
 git clone https://github.com/jejezz/daylight-office-family2
 cd daylight-office-family2
-npm run bootstrap -- --prepare-upstream
+npm run bootstrap
 npm run build
 npm run execute
 ```
@@ -76,7 +76,7 @@ npm run execute
 
 | 명령 | 하는 일 |
 | --- | --- |
-| `npm run bootstrap` | 도구 확인(Node, git, Python), `npm ci`(Electron 39.8.10), Python 패키지 설치, 편집기 트리 준비, 이 PC 의 글꼴 목록 생성. 옵션: `--check-only`(확인만), `--prepare-upstream`(편집기 트리를 `external/` 에 내려받음, 약 300 MB) |
+| `npm run bootstrap` | 도구 확인(Node, git, Python), `npm ci`(Electron 39.8.10), Python 패키지 설치, 편집기 트리 준비, 이 PC 의 글꼴 목록 생성. 편집기 트리는 `external/` 에 자동으로 내려받음(약 300 MB). 옵션: `--check-only`(확인만), `--skip-upstream`(편집기 트리 건너뜀) |
 | `npm run build` | 패키지 설치, 문법 검사, 헤드리스 검사(창 없음), 그리고 **브랜드 편집기 트리 `build/app` 만들기**(원본 트리 + 패치·테마·아이콘·한글 용어·엔진; 입력이 같으면 건너뜀, 첫 실행은 sdkjs 소스를 받아 빌드해 수십 분). 옵션: `--skip-tests`, `--skip-brand`, `--force-brand` |
 | `npm run execute` | 시작 화면을 엽니다(**앱 창이 뜹니다**). `build/app` 이 있으면 그것을 씁니다. 옵션: `--docx <파일>`, `--theme <id>`, `--autoquit <초>`, `--stock`(원본 트리로 실행), `--upstream <트리>`, `--no-font-gen`. `npm start` 도 같습니다. |
 | `npm run distro` | 설치 파일을 만듭니다(창은 열지 않음, 5~10분). 옵션: `--check-only`, `--version`, `--skip-tests`, `--stage-only`, `--keep-stage`, `--office-tree`, Windows 만 `--zip` |

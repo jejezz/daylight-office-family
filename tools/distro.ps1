@@ -39,7 +39,7 @@ $rcedit = Join-Path $root 'app\node_modules\rcedit\bin\rcedit-x64.exe'
 if (Test-Path $rcedit) { Ok 'rcedit (app\node_modules; brands DaylightOffice.exe)' } else { Todo 'rcedit is not installed (run npm run bootstrap)' }
 $checkTree = if ($OfficeTree -ne '') { $OfficeTree } else { Join-Path $root 'external\upstream-10.0.0.169' }
 if (Test-Path (Join-Path $checkTree 'converter\x2t.exe')) { Ok ('editor tree: ' + $checkTree + $(if ($OfficeTree -eq '') { ' (the installer ships build\app, the branded tree made in step 2)' } else { '' })) }
-else { Todo ('no editor tree at ' + $checkTree + ' (npm run bootstrap -- --prepare-upstream, or -OfficeTree <folder>)') }
+else { Todo ('no editor tree at ' + $checkTree + ' (npm run bootstrap, or -OfficeTree <folder>)') }
 $iscc = Join-Path $root 'external\innosetup\ISCC.exe'
 if ($StageOnly -or (Test-Path $iscc)) { Ok ('Inno Setup ' + $iscc) } else { Todo 'Inno Setup compiler missing (npm run distro downloads it into external\innosetup)' }
 $pkg = Get-Content (Join-Path $root 'app\package.json') -Raw | ConvertFrom-Json

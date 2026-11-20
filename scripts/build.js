@@ -36,7 +36,7 @@ if (!a.flags.has('skip-tests')) {
   const failed = [];
   for (const c of checks) {
     process.stdout.write('  ' + c);
-    if (needTree.has(c) && !C.hasTree(tree)) { console.log('  SKIPPED (no editor tree; run npm run bootstrap -- --prepare-upstream)'); continue; }
+    if (needTree.has(c) && !C.hasTree(tree)) { console.log('  SKIPPED (no editor tree; run npm run bootstrap)'); continue; }
     if (c === 'frozen-check.js' && !py) { console.log('  SKIPPED (Python not found; only this check needs it)'); continue; }
     const r = C.capture(process.execPath, [path.join(C.ROOT, 'tools', c)], { maxBuffer: 64 << 20 });
     const lines = r.out.split(/\r?\n/).filter(Boolean);
@@ -51,7 +51,7 @@ if (!a.flags.has('skip-tests')) {
 
 if (!a.flags.has('skip-brand')) {
   C.step('4. branded editor tree (patches, theme, icons, engine -> build/app)');
-  if (!C.hasTree(tree)) fail('no editor tree to brand (run: npm run bootstrap -- --prepare-upstream)');
+  if (!C.hasTree(tree)) fail('no editor tree to brand (run: npm run bootstrap)');
   const margs = [path.join(__dirname, 'make-branded.js')];
   if (!a.flags.has('force-brand')) margs.push('--if-stale');
   if (C.run(process.execPath, margs) !== 0) fail('branded tree failed');

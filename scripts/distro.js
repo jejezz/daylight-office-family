@@ -41,7 +41,7 @@ const electron = C.electronPath();
 const electronApp = electron ? electron.replace(/\/Contents\/MacOS\/[^/]+$/, '') : '';
 if (electron && electronApp.endsWith('.app')) C.ok('electron ' + electronApp); else todo('Electron is not installed (npm run bootstrap)');
 let tree = a.opts['office-tree'] ? path.resolve(a.opts['office-tree']) : C.stockTree();
-if (C.hasTree(tree)) C.ok('editor tree: ' + tree + (a.opts['office-tree'] ? '' : ' (the package ships build/app, the branded tree, made by the build step)')); else todo('no editor tree at ' + tree + ' (npm run bootstrap -- --prepare-upstream)');
+if (C.hasTree(tree)) C.ok('editor tree: ' + tree + (a.opts['office-tree'] ? '' : ' (the package ships build/app, the branded tree, made by the build step)')); else todo('no editor tree at ' + tree + ' (npm run bootstrap)');
 C.ok('version ' + version);
 const brand = JSON.parse(fs.readFileSync(path.join(C.APP, 'brand.json'), 'utf8'));
 C.say('note  About screen says "modified ' + brand.modified + '" (app/brand.json): update it for a release');

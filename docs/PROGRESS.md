@@ -346,3 +346,5 @@
 - `docs/images/` 에 `start.png`(시작 화면), `editor.png`(문서 편집), `settings.png`(설정), `about.png`(정보)를 넣고 README 의 자리표시 SVG 4개를 지웠다.
 - 방법: 앱을 `--remote-debugging-port` 로 띄워 CDP `Page.captureScreenshot` 으로 찍었다(시작 화면에서 설정·정보 단추를 눌러 대화상자까지). 개인 경로·사용자 이름이 나오지 않게 `--user-data-dir` 로 빈 프로필을 쓰고(최근 문서는 시험 문서 3개, 사용자 이름 "Daylight"), 테마는 밝게(Daylight). 편집 화면은 `tests/data/hello.docx`.
 - 주의: Electron 은 `APPDATA` 환경 변수를 바꿔도 사용자 폴더를 바꾸지 않는다. `--user-data-dir` 를 써야 한다.
+
+- bootstrap now makes the editor tree by default (`--skip-upstream` to skip). Reason: in Windows PowerShell npm can swallow the `--`, so `--prepare-upstream` never reached the script and the tree was reported missing on a fresh clone. The old flag is still accepted. Checked: `--check-only` and syntax only; the full download was not re-run on a clean clone.
