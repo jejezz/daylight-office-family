@@ -10,11 +10,11 @@
 
 | 시작 화면 | 문서 편집 |
 | --- | --- |
-| ![시작 화면 (스크린샷 자리)](docs/images/placeholder-start.svg) | ![문서 편집 (스크린샷 자리)](docs/images/placeholder-editor.svg) |
+| ![시작 화면](docs/images/start.png) | ![문서 편집](docs/images/editor.png) |
 
 | 설정 (언어·테마·인터페이스 글꼴) | 정보 화면 |
 | --- | --- |
-| ![설정 (스크린샷 자리)](docs/images/placeholder-settings.svg) | ![정보 화면 (스크린샷 자리)](docs/images/placeholder-about.svg) |
+| ![설정](docs/images/settings.png) | ![정보 화면](docs/images/about.png) |
 
 ## 기능
 

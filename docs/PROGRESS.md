@@ -340,3 +340,9 @@
 - Fresh clone: `npm run bootstrap -- --prepare-upstream` -> `npm run build` -> `npm run distro`. Not run from a truly empty clone in this session (this PC already had everything); only `bootstrap --check-only` here.
 - bootstrap: when Node, Python or Git is missing it now says how to install it (winget commands on Windows, brew on macOS, plus the vendor site; "open a new terminal afterwards"). It still does not install system programs itself. Checked by running it with a PATH that has no Python/Git.
 - Node cannot be checked by bootstrap when it is missing (npm itself would not start): README "시작하기" now lists the winget / brew install commands to run BEFORE the clone; bootstrap's Node message only matters for an old Node (below 20).
+
+## 2026-11-20 — README 스크린샷
+
+- `docs/images/` 에 `start.png`(시작 화면), `editor.png`(문서 편집), `settings.png`(설정), `about.png`(정보)를 넣고 README 의 자리표시 SVG 4개를 지웠다.
+- 방법: 앱을 `--remote-debugging-port` 로 띄워 CDP `Page.captureScreenshot` 으로 찍었다(시작 화면에서 설정·정보 단추를 눌러 대화상자까지). 개인 경로·사용자 이름이 나오지 않게 `--user-data-dir` 로 빈 프로필을 쓰고(최근 문서는 시험 문서 3개, 사용자 이름 "Daylight"), 테마는 밝게(Daylight). 편집 화면은 `tests/data/hello.docx`.
+- 주의: Electron 은 `APPDATA` 환경 변수를 바꿔도 사용자 폴더를 바꾸지 않는다. `--user-data-dir` 를 써야 한다.
