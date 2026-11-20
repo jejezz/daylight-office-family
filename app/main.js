@@ -11,6 +11,8 @@ const about = require('./about.js');
 const TITLE_SUFFIX = ' - ' + about.brand.product;      // window title: "<document> - Daylight Office"
 const APP_ICON = path.join(__dirname, 'assets', 'app.ico');
 const startMod = require('./start.js');
+const backup = require('./backup.js');
+const BACKUP_KEEP = 50; // copies of overwritten files kept in <data>/backup
 const dialogText = require('./dialog-text.js');
 const dialogWin = require('./dialog-window.js'); // themed (Tabler) dialogs; the system open / save dialogs stay native
 // Installed layout (see x2t.js): data goes to the user's data folder. Set before anything below uses x2t.dataDir().
@@ -194,16 +196,12 @@ async function openFile(file, opts) {
   const isNew = !!(opts && opts.isNew);
   const w = createDocWindow({
     work: c.work, bin: c.bin, kind: c.kind, ext: c.ext, source: file, title: path.basename(file), saving: false, isNew,
-    // a PDF is saved onto its own file (incremental update of the original bytes, written via a .part file); the other editors
-    // keep the safe-copy rule until Save As (their save re-creates the whole file from Editor.bin)
-    inPlace: c.kind.doctype === 'pdf',
   });
   if (!isNew) recentAdd(file); // a new document joins the list when it is saved for the first time
   return w;
 }
 
 // ---- save: Editor.bin (+ changes/changes0.json written by the preload) -> x2t ----
-// Safe target for now: <work>/saved.<ext> (the user's original file is never overwritten).
 // Save formats offered per editor type (codes: sdkjs common/commonDefines.js c_oAscFileType).
 // txt/csv are left out: x2t needs extra encoding/delimiter params for them.
 const SAVE_FORMATS = {
@@ -217,12 +215,10 @@ const SAVE_FORMATS = {
   pdf: [{ ext: 'pdf', code: 513, name: 'PDF (*.pdf)' }],
 };
 const CANCEL_SAVE = 0x5678; // ASC_CONSTANT_CANCEL_SAVE: sdkjs just resets its saved index, no error shown
-const SAVE_IN_PLACE = process.argv.includes('--save-in-place');
 
 // Save / Save As. Native logic (cefview.cpp onlocaldocument_onsavestart): show the dialog when Save As was asked
 // (param "saveas=true;"), when a format is forced (fileType != 0) or when the opened format cannot be saved.
-// Plain Save writes to the source path ONLY after Save As (or with --save-in-place); until then it writes the
-// safe copy <work>/saved.<ext>, so the user's original file is never touched by a test run.
+// Plain Save writes onto the source file (the same format as it was opened in; a PDF only gets an incremental update appended).
 // Themed dialog in the colours of the chosen theme: themedDialog(parentWindow, {title, message, detail, buttons:[{label, kind}], defaultId, cancelId})
 function themedDialog(parent, o) {
   return dialogWin.show(parent, Object.assign({
@@ -259,18 +255,17 @@ async function askCloseUnsaved(win, s) {
   } // 'canceled' (Save As dialog closed): just stay in the document
 }
 // Asks the editor to save and waits for the answer of proto:save: 'saved' | 'canceled' | 'failed'.
-// A document that has no file of its own to write to (new, or a format the safe-copy rule applies to) goes through Save As.
+// A new document, or a format that cannot be saved as it is (doc, xls, ppt ...), gets the Save As dialog from proto:save itself.
 function saveForClose(win, s) {
   return new Promise((resolve) => {
     const w = { started: false, done: (r) => { clearTimeout(timer); s.saveWaiter = null; resolve(r && r.error === 0 ? 'saved' : (r && r.canceled ? 'canceled' : 'failed')); } };
     s.saveWaiter = w;
     // the editor did not start a save (nothing to save, or it is busy): do not wait for ever
     const timer = setTimeout(() => { if (s.saveWaiter === w && !w.started) w.done({ error: 2 }); }, 6000);
-    const asDialog = !(s.inPlace || SAVE_IN_PLACE);
     (async () => {
       for (const fr of win.webContents.mainFrame.framesInSubtree) {
         try {
-          const ok = await fr.executeJavaScript('(function(){var e=window.Asc&&Asc.editor;if(!e||!e.asc_Save)return false;e.asc_Save(false,' + asDialog + ');return true;})()');
+          const ok = await fr.executeJavaScript('(function(){var e=window.Asc&&Asc.editor;if(!e||!e.asc_Save)return false;e.asc_Save(false,false);return true;})()');
           if (ok) return;
         } catch (err) { /* not the editor frame */ }
       }
@@ -289,7 +284,9 @@ async function protoSave(e, o) {
     const forced = (o && o.fileType) ? o.fileType : 0;
     const isSaveAs = /saveas=true/.test(String((o && o.param) || ''));
     const canSaveCurrent = list.some((f) => f.ext === s.ext && (f.ext !== 'pdf' || s.kind.doctype === 'pdf'));
-    let fmt = forced || s.saveFmt || s.kind.fmt;
+    // the format of the file as it is (an .odt must be written as odt, not as the docx the open-kind table lists for it)
+    const same = list.find((f) => f.ext === s.ext);
+    let fmt = forced || s.saveFmt || (same ? same.code : s.kind.fmt);
     let target;
     if (isSaveAs || forced || !canSaveCurrent || s.isNew) {
       const offered = forced ? list.filter((f) => f.code === forced) : list;
@@ -307,10 +304,8 @@ async function protoSave(e, o) {
       if (!pick) return { error: 2, msg: 'no save format' };
       if (pick.ext !== ext) target += '.' + pick.ext;
       fmt = pick.code;
-    } else if (s.inPlace || SAVE_IN_PLACE) {
-      target = s.source;
     } else {
-      target = path.join(s.work, 'saved.' + s.ext);
+      target = s.source;
     }
     const chFile = path.join(s.work, 'changes', 'changes0.json');
     const fromChanges = fs.existsSync(chFile);
@@ -324,6 +319,15 @@ async function protoSave(e, o) {
     });
     try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e2) { /* ignore */ }
     let ok = r.code === 0 && fs.existsSync(part);
+    // Before an existing file is replaced: keep a copy of it once per session and file (in the data folder, see backup.js).
+    // A PDF saved onto itself gets an incremental update (its original bytes stay as the start of the file), so it needs none.
+    // If the copy cannot be made the file is not replaced.
+    const tkey = path.resolve(target).toLowerCase();
+    s.backedUp = s.backedUp || new Set();
+    if (ok && fs.existsSync(target) && !s.backedUp.has(tkey) && !(s.kind.doctype === 'pdf' && path.resolve(target) === path.resolve(s.source))) {
+      try { mainLog('save: backup of ' + path.basename(target) + ' -> ' + backup.backupFile(target, path.join(x2t.dataDir(), 'backup'), BACKUP_KEEP)); s.backedUp.add(tkey); }
+      catch (eb) { ok = false; mainLog('save: backup failed, the file was not replaced: ' + eb.message); }
+    }
     if (ok) {
       try { fs.renameSync(part, target); } catch (e3) {
         try { fs.copyFileSync(part, target); fs.unlinkSync(part); } catch (e4) { ok = false; mainLog('save: cannot write target: ' + e4.message); }
@@ -337,7 +341,7 @@ async function protoSave(e, o) {
       if (fmt !== 513 || s.kind.doctype === 'pdf') {
         s.isNew = false;
         recentAdd(target);
-        s.source = target; s.ext = path.extname(target).slice(1).toLowerCase(); s.saveFmt = fmt; s.inPlace = true;
+        s.source = target; s.ext = path.extname(target).slice(1).toLowerCase(); s.saveFmt = fmt;
         s.title = path.basename(target);
         const w = BrowserWindow.fromWebContents(e.sender);
         if (w) w.setTitle(s.title + TITLE_SUFFIX);
