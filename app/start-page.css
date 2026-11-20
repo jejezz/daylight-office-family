@@ -92,6 +92,12 @@ body.armed .recents, body.armed .new-cards { opacity: .45; }
 .newcard { display: flex; align-items: center; gap: 12px; padding: 14px 16px; text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: 18px; transition: border-color .12s, background .12s; }
 .newcard:hover { background: var(--card-hover); border-color: var(--accent); }
 .tile { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; background: var(--accent-soft); color: var(--accent); flex: none; }
+/* tile colour = the editor's own title bar colour (--toolbar-header-*), icon in white */
+.newcard[data-kind] .tile { color: #fff; }
+.newcard[data-kind="word"] .tile { background: #446995; }
+.newcard[data-kind="cell"] .tile { background: #3a8056; }
+.newcard[data-kind="slide"] .tile { background: #b75b44; }
+.newcard[data-kind="form"] .tile { background: #aa5252; }
 .txt { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .txt strong { font-size: 15px; }
 .txt small { color: var(--muted); font-size: 12px; }
