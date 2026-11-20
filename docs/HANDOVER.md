@@ -24,7 +24,12 @@ The shell is feature-complete for the prototype scope: open / new / save / Save 
 ## Waiting for a window check by the user
 Drop zone opening documents; interface font on the start page / About / editors; font list refresh after installing a font; start page in the 6 new languages (long German / French texts); About shortcut Ctrl+Shift+F1; no menu bar and no "ONLYOFFICE" in the title bar.
 
-## Next (candidates; updated 2026-11-20, the user decided to keep them in this list for now)
+## Next (order decided by the user on 2026-11-20; the first implementation round ends with version 0.1.0, commit a3b3462)
+1. **Try the Windows build on ANOTHER Windows PC, from an empty clone**: install Node 20+, Git, Python 3 first (README "start": winget commands; bootstrap only checks them), then `npm run bootstrap -- --prepare-upstream` -> `npm run build` -> `npm run distro`. Never run from an empty clone so far (bootstrap was only checked with `--check-only` on the development PC). Then install the installer and look at what is still unchecked: wizard pages (file type tick boxes, explanation pages), registry entries, "Open with" / Default apps showing "Daylight Office" with the icon (exe branding by rcedit, `tools/brand-exe.js`), the Settings page opened by `registeredAppUser=Daylight%20Office`, the font splash with its progress bar. Fix whatever breaks; record it in PROGRESS.
+2. **macOS support**: `upstream-macos-arm64.txt` and the dmg route of `prepare-upstream.js` exist; missing are the macOS packaging (the counterpart of `tools/distro.ps1` / `package.ps1`: app bundle, signing / notarization, file types, name and icon of the app instead of Electron.app), and a check of the bridge on macOS (paths, fonts, print, clipboard, IME). Windows-only parts to keep out of the macOS path: Inno Setup, rcedit, `defaultAppsUrl()` (Settings page), PowerShell calls.
+3. **Second round: only when a support request comes in** (the user expects requests; nothing is planned). The candidate list below stays as the pool to pick from.
+
+### Candidate pool (updated 2026-11-20)
 Done since the old list (see PROGRESS): PDF open / save / form fields / password-protected files, own (Tabler) dialogs incl. close confirmation, saving onto the original file with a backup, recovery of unsaved work (startup dialog stays by decision + start screen button and dock), start screen with 5 recent documents and a dock, text rendering default, line spacing 1.0 for new Word documents.
 
 Candidates:
@@ -52,4 +57,4 @@ Step A (AllFonts.js) is done, see `docs/EXPERIMENTS.md` section 55. Next: C thum
 Update: step C (thumbnails) is done, see `docs/EXPERIMENTS.md` section 56. Remaining for the font cache: use `buildonts-own` in main.js (`--fonts`), x2t.js, scripts/run.js, scripts/bootstrap.js; window test of the font drop-down.
 
 ## Packaging (2026-11-19)
-`npm run distro` (Windows: tools/distro.ps1 -> tools/package.ps1) -> `dist/DaylightOffice-Setup-<version>.exe`; it needs the editor tree in `external/upstream-10.0.0.169`, Electron in `app/node_modules` and Inno Setup in `external/innosetup` (bootstrap and distro prepare them). Details and gaps: `docs/EXPERIMENTS.md` section 62. Next: install it on a clean PC / VM and start it (first-start font generation, start screen, double-click open), then signing, exe icon and version info, single instance, update path.
+`npm run distro` (Windows: tools/distro.ps1 -> tools/package.ps1) -> `dist/DaylightOffice-Setup-<version>.exe`; it needs the editor tree in `external/upstream-10.0.0.169`, Electron in `app/node_modules` and Inno Setup in `external/innosetup` (bootstrap and distro prepare them). Details and gaps: `docs/EXPERIMENTS.md` section 62. Next: see "Next" above (another Windows PC from an empty clone, then macOS). Exe icon and version info are done (tools/brand-exe.js); still open: code signing, single instance, update path.
