@@ -392,11 +392,23 @@ ipcMain.handle('proto:print', async (e, o) => {
   const tmp = path.join(s.work, 'tmp-print-' + Date.now());
   const fromChanges = fs.existsSync(path.join(s.work, 'changes', 'changes0.json'));
   mainLog('print: x2t start fromChanges=' + fromChanges + ' json=' + String(o.params).slice(0, 200));
-  const r = await x2t.runX2t({ from: s.bin, to: pdf, format: 513, tempDir: tmp, fromChanges, jsonParams: o.params, fontsDir: FONTS, upstream: UPSTREAM });
+  // A password-protected PDF: the print copy must be readable by the (hidden) PDF viewer that prints it, which cannot ask for a
+  // password. x2t with the password ONLY writes an unprotected copy (measured; with the save password too, or with no / a wrong
+  // password, the copy stays encrypted). That copy is deleted as soon as the printing is over.
+  const protectedPdf = s.kind.doctype === 'pdf' && recovery.isEncryptedPdf(s.work, { doctype: 'pdf' });
+  const password = s.kind.doctype === 'pdf' ? String((o && o.password) || '') : '';
+  if (protectedPdf && !password) {
+    mainLog('print: the PDF is password protected and the password is not known to the shell');
+    await noticeDialog(BrowserWindow.fromWebContents(e.sender), dialogTexts().printFailedMessage, dialogTexts().printNeedPassword);
+    return { error: 2, msg: 'password missing' };
+  }
+  const dropCopy = () => { if (protectedPdf) { try { fs.unlinkSync(pdf); } catch (e3) { /* already gone */ } } };
+  const r = await x2t.runX2t({ from: s.bin, to: pdf, format: 513, tempDir: tmp, fromChanges, jsonParams: o.params, password: protectedPdf ? password : '', fontsDir: FONTS, upstream: UPSTREAM });
   try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e2) { /* ignore */ }
   const ok = r.code === 0 && fs.existsSync(pdf);
   mainLog('print: x2t exit=' + r.code + ' ok=' + ok + (ok ? ' size=' + fs.statSync(pdf).size : ' ' + (r.stdout + r.stderr).slice(0, 300)));
   if (!ok) {
+    dropCopy();
     const tx = dialogTexts();
     await noticeDialog(BrowserWindow.fromWebContents(e.sender), tx.printFailedMessage, dialogText.fill(tx.printFailedDetail, { code: r.code }));
     return { error: 2, code: r.code };
@@ -415,11 +427,12 @@ ipcMain.handle('proto:print', async (e, o) => {
     mainLog('print: showing PDF viewer instead (' + why + ')');
     const pv = new BrowserWindow({ width: 1000, height: 900, title: s.title + ' - print preview', webPreferences: { plugins: true } });
     pv.setMenuBarVisibility(false);
-    pv.webContents.on('did-fail-load', () => { shell.openPath(pdf); pv.close(); });
+    pv.webContents.on('did-fail-load', () => { shell.openPath(pdf); pv.close(); }); // an external program has it now: this copy is not deleted here
+    pv.on('closed', dropCopy);
     pv.loadURL(pathToFileURL(pdf).toString());
   };
   const pw = new BrowserWindow({ show: false, width: 900, height: 1100, webPreferences: { plugins: true } });
-  setTimeout(() => { if (!pw.isDestroyed()) { mainLog('print: hidden window still alive after 5 min, destroying'); pw.destroy(); } }, 5 * 60 * 1000);
+  setTimeout(() => { if (!pw.isDestroyed()) { mainLog('print: hidden window still alive after 5 min, destroying'); pw.destroy(); dropCopy(); } }, 5 * 60 * 1000);
   pw.webContents.on('did-fail-load', (ev, code, desc) => { mainLog('print: PDF load failed ' + code + ' ' + desc); pw.destroy(); showViewer('load failed'); });
   pw.webContents.once('did-finish-load', () => {
     // the PDF viewer plugin fills the page a moment after the load event
@@ -428,7 +441,8 @@ ipcMain.handle('proto:print', async (e, o) => {
       pw.webContents.print(printOpts, (success, reason) => {
         mainLog('print: result success=' + success + (success ? '' : ' reason=' + reason));
         pw.destroy();
-        if (!success && reason !== 'cancelled' && reason !== 'Print job canceled') showViewer(reason);
+        if (!success && reason !== 'cancelled' && reason !== 'Print job canceled') showViewer(reason); // the viewer window deletes the copy when it is closed
+        else dropCopy();
       });
     }, 2000);
   });

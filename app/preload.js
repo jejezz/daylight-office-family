@@ -370,7 +370,8 @@ const impl = {
   // Print(json[, password, changes...]): native streams page drawing commands to a printer renderer (core, not
   // available here). Replacement: flush unsaved edits (like autosave, no user save), let x2t render the document to
   // PDF with the same print options sdkjs sends, then main shows the PDF in a viewer window (its toolbar prints).
-  Print(json) {
+  // 2nd argument = the password the PDF was opened with ('' when none); the PDF editor sends (json, password, changes, documentUrl)
+  Print(json, password) {
     let o = {};
     try { o = JSON.parse(json || '{}') || {}; } catch (e) { log('Print: bad json ' + e.message); }
     const ed = window.editor || (window.Asc && window.Asc.editor);
@@ -389,7 +390,7 @@ const impl = {
       if (params[k] && typeof params[k] === 'object' && !Object.keys(params[k]).length) delete params[k];
       else if (params[k] === null || params[k] === undefined) delete params[k];
     }
-    ipcRenderer.invoke('proto:print', { params: JSON.stringify(params) }).then(
+    ipcRenderer.invoke('proto:print', { params: JSON.stringify(params), password: typeof password === 'string' ? password : '' }).then(
       (r) => log('print: ' + JSON.stringify(r)), (e) => log('print failed: ' + e));
   },
   LocalFileSetSaved(v) { state.saved = !!v; },

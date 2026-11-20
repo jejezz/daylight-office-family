@@ -5,3 +5,5 @@
 .input-field-btn:has(> input[type="password"]) > .select-button .btn-group > .btn-toolbar,
 .input-field-btn:has(> input[type="password"]) > .select-button > .btn-toolbar { position: static; clip: auto; width: 28px; height: 28px; margin: 0; padding: 0; display: flex; align-items: center; justify-content: center; }
 .input-field-btn:has(> input[type="password"]) > .select-button .icon { position: static; margin: 0; }
+/* print settings: the label cells ("Pages:", "Copies:") next to a full-width input shrank to one syllable and wrapped letter by letter */
+#panel-print table table td:first-child { white-space: nowrap; word-break: keep-all; }
