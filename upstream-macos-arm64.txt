@@ -1,4 +1,4 @@
-# macOS (Apple Silicon) 편집기 트리 고정 정보. 옛 저장소 upstream.txt(windows-x64)와 같은 빌드(10.0.0.169)를 쓴다.
+# macOS (Apple Silicon) 편집기 트리 고정 정보. Windows 와 같은 편집기 빌드(10.0.0.169)를 쓴다.
 # 바꾸면 docs/PROGRESS.md 에 이유를 적는다. scripts/prepare-upstream.js 가 읽는다.
 product=ONLYOFFICE Desktop Editors (Community, AGPLv3)
 version=10.0.0.169

@@ -13,8 +13,8 @@ const X2T_NAME = process.platform === 'win32' ? 'x2t.exe' : 'x2t'; // macOS: Mac
 // never into the install folder. From a checkout the tree is external/upstream-* and data goes to <repo>/build.
 const OFFICE = process.resourcesPath ? path.join(process.resourcesPath, 'office') : '';
 const PACKAGED = !!OFFICE && fs.existsSync(path.join(OFFICE, 'editors', 'web-apps'));
-// checkout: this repo's external/ tree (npm run bootstrap), else one made earlier by the old repo next to this one
-const TREE_CANDIDATES = [path.join(ROOT, 'external', 'upstream-10.0.0.169'), path.join(ROOT, '..', 'daylight-office-family', 'external', 'upstream-10.0.0.169')];
+// checkout: this repo's external/ tree (npm run bootstrap)
+const TREE_CANDIDATES = [path.join(ROOT, 'external', 'upstream-10.0.0.169')];
 const UPSTREAM_DEFAULT = PACKAGED ? OFFICE : (TREE_CANDIDATES.find((d) => fs.existsSync(path.join(d, 'editors', 'web-apps'))) || TREE_CANDIDATES[0]);
 const dataDir = () => process.env.DAYLIGHT_DATA || path.join(ROOT, 'build');
 

@@ -7,13 +7,13 @@ The shell is feature-complete for the prototype scope: open / new / save / Save 
 `test/` is the user's scratch folder (git-ignored). Commit and push only when the user asks ("commit and push" = both).
 
 ## New PC (see README.md)
-`bootstrap.ps1` (-CheckOnly, -PrepareUpstream) -> `build.ps1` (-Overlay, -SkipTests) -> `run.ps1` (-Stock, -Docx, -Theme, -AutoQuit, -Upstream). The old repo must sit next to this one (`..\daylight-office-family`); the font cache `build\fonts-cache` is copied from an installed editor app on every PC (AllFonts.js holds absolute font paths).
+`npm run bootstrap` (--check-only, --prepare-upstream) -> `npm run build` (--skip-tests) -> `npm run execute` (--docx, --theme, --autoquit, --upstream, --no-font-gen); same on Windows and macOS (scripts/*.js). No other repository is needed: the editor tree is made in external/ by `npm run bootstrap -- --prepare-upstream`. The font list (build/fonts-own) is generated on every PC (AllFonts.js holds absolute font paths).
 
 ## Run (the user runs it; agent launches of app windows are not allowed by CLAUDE.md)
-`powershell -NoProfile -ExecutionPolicy Bypass -File run.ps1`  (older form: `tools\run-proto.ps1 [-Start] [-Upstream <tree>] [-Theme theme-night] [-AutoQuit n]`). Start-up stops leftover electron.exe processes of this app. Log: `build\bridge-log\bridge-*.log` (bridge calls with time stamps; `main` lines come from the main process; `start page:` lines from the start window).
+`npm run execute` (start screen; options after `--`). Start-up stops leftover electron processes of this app. Log: `build/bridge-log/bridge-*.log` (bridge calls with time stamps; `main` lines come from the main process; `start page:` lines from the start window).
 
-## Headless checks (no window; `build.ps1` runs them all; each must print ALL PASS)
-`node tools\start-check.js`, `start-page-check.js`, `about-check.js`, `spell-check.js`, `frozen-check.js`, `gen-start-icons.js --check`; `overlay-check.js` and `x2t-save-check.js` need arguments (see their headers); `tools\x2t-docx-to-bin.ps1` converts one docx by hand.
+## Headless checks (no window; `npm run build` runs them all; each must print ALL PASS)
+`node tools/start-check.js`, `start-page-check.js`, `about-check.js`, `spell-check.js`, `frozen-check.js`, `fonts-gen-check.js`, `gen-start-icons.js --check`; `x2t-save-check.js` needs arguments (see its header); `tools/x2t-docx-to-bin.js` converts one docx by hand.
 
 ## Layout
 - `app/main.js` windows, sessions (one work dir per document under `build/docs`), x2t save / print, dialogs, menus (hidden bar, shortcuts: Ctrl+O, Ctrl+R, Ctrl+Shift+I, About = Ctrl+Shift+F1), protocol handlers (`file://` redirects, `ascdesktop://fonts/`), IPC, system font list (PowerShell dump cached in userData, refreshed when the settings dialog opens).
@@ -28,11 +28,11 @@ Drop zone opening documents; interface font on the start page / About / editors;
 1. PDF: the editor tree has `pdfeditor` and `sdkjs/pdf`, x2t handles PDF; missing is the open / save path (PDF is not in `KINDS`) and the bridge calls of the PDF editor. First a small open-only experiment. The "New PDF" card is still "coming soon".
 2. Own dialogs instead of `dialog.showMessageBox` (close confirmation with a Save button, errors, missing recent file), same look as the start screen. Do all of them at once.
 3. Document tabs (`WebContentsView`) and the "tabs / windows" setting (stored only, no effect yet).
-4. Performance tests ported from the old repo (input latency, long documents, Korean typing) and compared with the old numbers.
+4. Performance tests (input latency, long documents, Korean typing).
 5. Print for xlsx / pptx, page range, paper; font-list generation (AllFonts.js generator, see EXPERIMENTS 53); packaging; recovery list; remember window size and position.
 
 ## Notes
-- Old repo `..\daylight-office-family` is read-only reference (its `external\` and `build\app` are used as editor trees, x2t comes from the tree). Its own build scripts write only into its git-ignored folders.
+- No other repository is read: the editor tree (x2t, web-apps, sdkjs, dictionaries) is made in this repo's git-ignored external/ by scripts/prepare-upstream.js.
 - Electron is pinned to 39.8.10 because Node 20 cannot install 40+.
 - Save safety rule: plain Save writes `<work>/saved.<ext>` (original untouched) until Save As was used, or `--save-in-place` is passed.
 - Pitfall when editing from a shell: heredocs and `node -e` lose backslashes in regexes; use the Write / Edit tools. `.ps1` files must be ASCII.
@@ -44,7 +44,7 @@ Plan is in `docs/EXPERIMENTS.md` section 54 (A: AllFonts.js in Node with an own 
 ## Font cache next steps (after 2026-11-19)
 Step A (AllFonts.js) is done, see `docs/EXPERIMENTS.md` section 55. Next: C thumbnails via Electron canvas (+ `.png.bin`), then switch main.js / bootstrap to `buildonts-own` and test in a window; B (`font_selection.bin`) only if the core renderer needs it.
 
-Update: step C (thumbnails) is done, see `docs/EXPERIMENTS.md` section 56. Remaining for the font cache: use `buildonts-own` in main.js (`--fonts`), x2t.js, run.ps1, bootstrap.ps1; window test of the font drop-down.
+Update: step C (thumbnails) is done, see `docs/EXPERIMENTS.md` section 56. Remaining for the font cache: use `buildonts-own` in main.js (`--fonts`), x2t.js, scripts/run.js, scripts/bootstrap.js; window test of the font drop-down.
 
 ## Packaging (2026-11-19)
-`powershell -NoProfile -ExecutionPolicy Bypass -File tools\package.ps1` -> `dist\DaylightOffice-Setup-<version>.exe` (needs the old repo's overlay tree `build\app`, Electron in `app\node_modules`, Inno Setup in the old repo's `external\innosetup`). Details and gaps: `docs/EXPERIMENTS.md` section 62. Next: install it on a clean PC / VM and start it (first-start font generation, start screen, double-click open), then signing, exe icon and version info, single instance, update path.
+`npm run distro` (Windows: tools/distro.ps1 -> tools/package.ps1) -> `dist/DaylightOffice-Setup-<version>.exe`; it needs the editor tree in `external/upstream-10.0.0.169`, Electron in `app/node_modules` and Inno Setup in `external/innosetup` (bootstrap and distro prepare them). Details and gaps: `docs/EXPERIMENTS.md` section 62. Next: install it on a clean PC / VM and start it (first-start font generation, start screen, double-click open), then signing, exe icon and version info, single instance, update path.

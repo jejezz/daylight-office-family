@@ -1,5 +1,7 @@
 # EXPERIMENTS (2026-11-19) - prerequisites from BRIDGE-INVENTORY section 6
 
+> Record of what was done on 2026-11-19. It mentions the first-generation repository (a sibling folder) that was read at the time. This repo no longer depends on it: see docs/PROGRESS.md 2026-11-20 "no old repo".
+
 No app window was started. DesktopEditors.exe was not run. Only x2t.exe was run as a child process.
 
 ## 1. Font cache (read-only search, copy)

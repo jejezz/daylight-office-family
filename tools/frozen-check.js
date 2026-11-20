@@ -1,7 +1,7 @@
 'use strict';
-// Headless reproduction of the frozen-pane save bug (engine patch sdkjs/0004 of the old repo): x2t applies the changes
-// with the sdkjs that sits next to it (converter/DoctRenderer.config: <sdkjs>../editors/sdkjs</sdkjs>), so the tree whose
-// x2t is used decides whether the patched engine writes the file. Usage: node tools\frozen-check.js
+// Headless reproduction of the frozen-pane save bug of the stock engine: x2t applies the changes
+// with the sdkjs that sits next to it (converter/DoctRenderer.config: <sdkjs>../editors/sdkjs</sdkjs>), so a stock tree is
+// expected to write a negative split; this check also shows when an upstream update fixes the bug. Usage: node tools\frozen-check.js
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
@@ -9,12 +9,9 @@ const { spawnSync } = require('child_process');
 const x2t = require('../app/x2t.js');
 
 const ROOT = x2t.ROOT;
-// the overlay tree (patched engine) only exists when the old repo built it; sits next to this one
-const OLD = path.join(ROOT, '..', 'daylight-office-family');
 const PY = process.platform === 'win32' ? 'python' : 'python3';
 const TREES = [
   ['stock tree (unpatched engine)', x2t.UPSTREAM_DEFAULT],
-  ['overlay tree (patched engine)', path.join(OLD, 'build', 'app')],
 ];
 const work = path.join(ROOT, 'build', 'frozen-check');
 fs.rmSync(work, { recursive: true, force: true });
@@ -63,9 +60,8 @@ function panes(file) {
     expect(label + ': save through x2t of that tree', ok, 'exit ' + r.code);
     if (ok) { res[label] = panes(out); console.log('   ' + res[label].join(' | ')); }
   }
-  const stock = res[TREES[0][0]], over = res[TREES[1][0]];
+  const stock = res[TREES[0][0]];
   if (stock) expect('stock tree: reproduces the bug (negative split)', stock.some((p) => /Split="-/.test(p)));
-  if (over) expect('overlay tree: no negative split, split kept (2 x 3)', over.every((p) => !/Split="-/.test(p)) && over.some((p) => /xSplit="2" ySplit="3"/.test(p)));
   console.log(fail ? 'FAILED: ' + fail : 'ALL PASS');
   process.exit(fail ? 1 : 0);
 })();

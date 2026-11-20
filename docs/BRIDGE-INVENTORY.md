@@ -6,7 +6,7 @@
 
 | 항목 | 내용 |
 |---|---|
-| 소스 | 옛 저장소 `..\daylight-office-family\external` 의 기존 복제본을 **읽기 전용**으로 사용(`web-apps`, `sdkjs`, `desktop-sdk`, `desktop-apps`). 이 폴더에 새로 복제하지 않았다(중복 용량 방지). |
+| 소스 | 업스트림 소스(`web-apps`, `sdkjs`, `desktop-sdk`, `desktop-apps`, 태그 v10.0.0.169)를 **읽기 전용**으로 조사했다. 이 저장소에는 복제해 두지 않는다(용량). |
 | 태그 불일치 | web-apps = v10.0.0.166, sdkjs = v10.0.0.167, desktop-sdk = v10.0.0.156, desktop-apps = v10.0.0.169. 정확히 169 가 아니다. 함수 이름·시그니처는 minor 차이만 있을 것으로 보지만 **확인하지 못했다**. 설치본(`upstream-10.0.0.169\editors`)은 minified 라 문자열 대조만 가능. |
 | 네이티브 쪽 | `desktop-sdk/.../cefwrapper/client_renderer_wrapper.cpp` 의 V8 핸들러(`Execute`)에서 등록 이름 202개를 추출. "동기"는 핸들러 블록에 `retval` 쓰기가 있는지로 판정한 **휴리스틱**이다(실제로는 `undefined` 반환일 수 있음). |
 | 호출 추출 | `AscDesktopEditor["X"]` / `.X` 패턴 정규식. 별칭 변수(`var n = AscDesktopEditor`)·동적 호출은 놓칠 수 있다. web-apps 는 `window.desktop`(= AscDesktopEditor 별칭, `desktopinit.js`) 경유 호출을 따로 확인했다. |
@@ -201,11 +201,11 @@
 ## 7. 다음에 할 일 제안
 
 - 2단계 착수: (1) `docs\`에 x2t 수동 변환 시험 스크립트(ps1, ASCII), (2) Electron 최소 껍데기 + preload 에 §2.1·2.2·2.6 의 A 항목만 구현, (3) 나머지는 스텁.
-- 필요하면 옛 저장소 `external\upstream-10.0.0.169` 의 `converter\x2t.exe` 와 같은 버전 `fonts\` 를 그대로 사용(복사 금지, 경로 참조).
+- 필요하면 `external/upstream-10.0.0.169` 의 `converter/x2t` 와 같은 버전 `fonts/` 를 그대로 사용(복사 금지, 경로 참조).
 
 ## 8. 1단계 예측 vs 프로토타입 결과 (2026-11-19 추가)
 
-위 1~7절은 **앱을 실행하기 전**의 소스 조사다. 그 뒤 프로토타입(`app/`)을 만들고 사용자가 창에서 시험한 결과로 예측을 점검한다. 자세한 기록은 `docs/EXPERIMENTS.md`(절 번호), 옛 앱과의 비교는 `docs/COMPARISON.md`.
+위 1~7절은 **앱을 실행하기 전**의 소스 조사다. 그 뒤 프로토타입(`app/`)을 만들고 사용자가 창에서 시험한 결과로 예측을 점검한다. 자세한 기록은 `docs/EXPERIMENTS.md`(절 번호), 이전 방식과의 비교는 `docs/COMPARISON.md`.
 
 ### 8.1 5대 위험 점검
 

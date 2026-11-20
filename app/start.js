@@ -115,8 +115,8 @@ function fitBounds(saved, areas, dflt) {
   out.maximized = saved.maximized === true;
   return out;
 }
-// Themes offered in the settings: id, label (ko / en), type. 'theme-night' / 'theme-white' are the two the old repo's palette
-// overwrites (its signature dark / light look); the rest are the editors' own themes.
+// Themes offered in the settings: id, label (ko / en), type. 'theme-night' / 'theme-white' are the two of the Daylight palette
+// (a branded tree overwrites them; the signature dark / light look); the rest are the editors' own themes.
 const THEMES = [
   { id: 'theme-system', ko: '시스템 설정 따르기', en: 'Follow the system', type: 'system' },
   { id: 'theme-night', ko: '어둡게 (Daylight)', en: 'Dark (Daylight)', type: 'dark' },

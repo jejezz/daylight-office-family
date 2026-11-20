@@ -19,7 +19,7 @@ if (x2t.PACKAGED) {
 // command line without the program (and, when started as `electron app`, without the app folder)
 const ARGS = process.argv.slice(process.defaultApp ? 2 : 1);
 const START = process.argv.includes('--start') || (x2t.PACKAGED && !ARGS.some((a) => !a.startsWith('--'))); // start screen instead of a document (installed: whenever no file is given)
-// own start page (app/start.html) unless --start-page=tree asks for the one inside the editor tree (the old repo's overlay design)
+// own start page (app/start.html) unless --start-page=tree asks for the one inside the editor tree (a design a branded tree may ship)
 const START_PAGE = arg('start-page', 'own');
 let startSvc = null; // recents / settings / templates (created when the app is ready)
 let startWin = null;
@@ -350,14 +350,14 @@ ipcMain.on('proto:open-files', async (e, files) => {
   }
 });
 
-// ---- Start screen: the page is index.html of the editor tree (the old repo's overlay tree has its own design) ----
+// ---- Start screen: the page is index.html of the editor tree (a branded tree may ship its own design) ----
 // Page <-> shell contract: see app/start.js. Messages to the page go through the preload ('start:*' events).
 function editorTheme() {
   // order: the theme the user chose in the settings > the --theme given at start (a default) > follow the system
   const t = startSvc ? startSvc.settings.theme : '';
   if (t && t !== 'theme-system') return t;
   if (!t) { const forced = arg('theme', ''); if (forced) return forced; }
-  // "follow the system": the overlay tree overwrites theme-night / theme-white, the stock tree has theme-dark / classic light
+  // "follow the system": a branded tree overwrites theme-night / theme-white, the stock tree has theme-dark / classic light
   const overlay = fs.existsSync(path.join(UPSTREAM, 'BUILD-INFO.txt'));
   const dark = nativeTheme.shouldUseDarkColors;
   return overlay ? (dark ? 'theme-night' : 'theme-white') : (dark ? 'theme-dark' : 'theme-classic-light');
@@ -488,7 +488,7 @@ function refreshSystemFonts() {
   });
   return sysFontsJob;
 }
-// folders that may hold the Seoul Namsan files: the editor tree (overlay tree ships them), then this repo's assets/fonts/seoul-namsan
+// folders that may hold the Seoul Namsan files: the editor tree (a branded tree ships them), then this repo's assets/fonts/seoul-namsan
 const NAMSAN_DIRS = [path.join(UPSTREAM, 'fonts'), path.join(ROOT, 'assets', 'fonts', 'seoul-namsan')];
 const namsanCss = () => startMod.namsanCss(NAMSAN_DIRS);
 let editorFontNames = null;

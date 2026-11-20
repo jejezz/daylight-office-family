@@ -1,4 +1,4 @@
-# Windows x64 편집기 트리 고정 정보 (옛 저장소 upstream.txt 에서 가져옴). 모든 PC가 같은 버전을 쓴다. 바꾸면 docs/PROGRESS.md 에 이유를 적는다.
+# Windows x64 편집기 트리 고정 정보. 모든 PC가 같은 버전을 쓴다. 바꾸면 docs/PROGRESS.md 에 이유를 적는다.
 # scripts/prepare-upstream.js 가 읽는다. manifest 는 설치 폴더 전체(4,185 파일)의 SHA-256 목록.
 product=ONLYOFFICE Desktop Editors (Community, AGPLv3)
 version=10.0.0.169

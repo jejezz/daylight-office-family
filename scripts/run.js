@@ -1,14 +1,12 @@
 'use strict';
 // Run the Electron shell (start screen by default).
-// Usage: npm run execute -- [--docx <file>] [--theme theme-night] [--autoquit <sec>] [--stock] [--upstream <tree>] [--no-font-gen] [--old-repo <dir>]
-//   --stock   use the stock editor tree even when the branded overlay tree exists (macOS has no overlay tree yet: always stock)
+// Usage: npm run execute -- [--docx <file>] [--theme theme-night] [--autoquit <sec>] [--upstream <tree>] [--no-font-gen]
 // The bridge log of every run is written to build/bridge-log/bridge-<time>.log. Opens an application window: run it only when you want one.
 const path = require('path');
 const fs = require('fs');
 const C = require('./lib/common.js');
 
-const a = C.parseArgs(process.argv.slice(2), ['docx', 'theme', 'autoquit', 'upstream', 'old-repo']);
-const old = C.oldRepo(a.opts['old-repo']);
+const a = C.parseArgs(process.argv.slice(2), ['docx', 'theme', 'autoquit', 'upstream']);
 const fail = (m) => { console.error('FAIL: ' + m); process.exit(1); };
 
 const electron = C.electronPath();
@@ -16,9 +14,8 @@ if (!electron) fail('Electron is not installed: run npm run bootstrap');
 
 let up = a.opts.upstream ? path.resolve(a.opts.upstream) : '';
 if (!up) {
-  const overlay = C.overlayTree(old), stock = C.findStockTree(old);
-  if (!a.flags.has('stock') && fs.existsSync(path.join(overlay, 'editors', 'web-apps'))) up = overlay;
-  else if (fs.existsSync(path.join(stock, 'editors', 'web-apps'))) up = stock;
+  const stock = C.stockTree();
+  if (fs.existsSync(path.join(stock, 'editors', 'web-apps'))) up = stock;
   else fail('no editor tree found (run: npm run bootstrap -- --prepare-upstream)');
 }
 if (!fs.existsSync(path.join(up, 'editors', 'web-apps'))) fail('not an upstream-shaped tree: ' + up);
@@ -31,7 +28,7 @@ const need = !['AllFonts.js', 'fonts_thumbnail.png.bin', 'font_selection.bin'].e
   !fs.existsSync(srcFile) || fs.readFileSync(srcFile, 'utf8').trim() !== up;
 if (need && !a.flags.has('no-font-gen')) {
   console.log('fonts: generating build/fonts-own ...');
-  if (C.run(process.execPath, [path.join(C.ROOT, 'tools', 'gen-allfonts.js'), '--out', own, '--upstream', up, '--thumbs']) !== 0) console.log('  font generation failed; the old build/fonts-cache is used if present');
+  if (C.run(process.execPath, [path.join(C.ROOT, 'tools', 'gen-allfonts.js'), '--out', own, '--upstream', up, '--thumbs']) !== 0) console.log('  font generation failed; build/fonts-cache is used if present');
 }
 if (!fs.existsSync(path.join(own, 'AllFonts.js')) && !fs.existsSync(path.join(C.ROOT, 'build', 'fonts-cache', 'AllFonts.js'))) fail('no font list: node tools/gen-allfonts.js --thumbs failed and build/fonts-cache is missing');
 

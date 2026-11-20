@@ -1,14 +1,12 @@
 'use strict';
 // "Build" of the Electron shell: nothing to compile, so this makes the checkout ready to run and proves it works.
-// Usage: npm run build -- [--overlay] [--skip-tests] [--old-repo <dir>]
+// Usage: npm run build -- [--skip-tests]
 // Steps: 1 npm ci when needed  2 node --check of every app/*.js  3 headless checks (tools/*-check.js, no window)
-//        4 --overlay (Windows only): old repo tools/build.ps1 writes the branded editor tree into its git-ignored build/
 const path = require('path');
 const fs = require('fs');
 const C = require('./lib/common.js');
 
-const a = C.parseArgs(process.argv.slice(2), ['old-repo']);
-const old = C.oldRepo(a.opts['old-repo']);
+const a = C.parseArgs(process.argv.slice(2), []);
 const fail = (m) => { console.error('FAIL: ' + m); process.exit(1); };
 
 C.step('1. npm packages');
@@ -29,7 +27,7 @@ for (const f of fs.readdirSync(__dirname).filter((n) => n.endsWith('.js'))) {
 if (bad) fail(bad + ' file(s) with syntax errors');
 C.say('ok');
 
-const tree = C.findStockTree(old);
+const tree = C.stockTree();
 if (!a.flags.has('skip-tests')) {
   C.step('3. headless checks (no window)');
   const needTree = new Set(['spell-check.js', 'frozen-check.js']); // these load x2t / the spell engine of an editor tree
@@ -38,7 +36,7 @@ if (!a.flags.has('skip-tests')) {
   const failed = [];
   for (const c of checks) {
     process.stdout.write('  ' + c);
-    if (needTree.has(c) && !C.hasTree(tree) && !C.hasTree(C.overlayTree(old))) { console.log('  SKIPPED (no editor tree; run npm run bootstrap -- --prepare-upstream)'); continue; }
+    if (needTree.has(c) && !C.hasTree(tree)) { console.log('  SKIPPED (no editor tree; run npm run bootstrap -- --prepare-upstream)'); continue; }
     if (c === 'frozen-check.js' && !py) { console.log('  SKIPPED (Python not found; only this check needs it)'); continue; }
     const r = C.capture(process.execPath, [path.join(C.ROOT, 'tools', c)], { maxBuffer: 64 << 20 });
     const lines = r.out.split(/\r?\n/).filter(Boolean);
@@ -51,22 +49,11 @@ if (!a.flags.has('skip-tests')) {
   if (failed.length) fail('checks failed: ' + failed.join(', '));
 }
 
-if (a.flags.has('overlay')) {
-  C.step('4. branded editor tree (old repo tools/build.ps1)');
-  if (!C.WIN) fail('the overlay tree is built by Windows-only tools of the old repo');
-  const ob = path.join(old, 'tools', 'build.ps1');
-  if (!fs.existsSync(ob)) fail('old repo build script not found: ' + ob);
-  if (C.run('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ob]) !== 0) fail('old repo build failed');
-}
-
 C.step('environment');
 const pkg = JSON.parse(fs.readFileSync(path.join(C.APP, 'package.json'), 'utf8'));
 let commit = C.capture('git', ['-C', C.ROOT, 'rev-parse', '--short', 'HEAD']).out.trim();
 if (C.capture('git', ['-C', C.ROOT, 'status', '--porcelain', '--untracked-files=no']).out.trim()) commit += ' (with uncommitted changes)';
-let treeInfo = C.hasTree(tree) ? 'stock tree' : 'no editor tree yet';
-const info = path.join(C.overlayTree(old), 'BUILD-INFO.txt');
-if (fs.existsSync(info)) treeInfo = 'overlay tree (' + fs.readFileSync(info, 'utf8').split(/\r?\n/).filter((l) => /^(upstream_version|built_at|repo_commit)=/.test(l)).join(' ') + ')';
 console.log('  shell:  daylight-office-family2 ' + commit);
 console.log('  node:   ' + process.version + '   electron: ' + pkg.devDependencies.electron + '   os: ' + process.platform + '/' + process.arch);
-console.log('  editor: ' + treeInfo);
+console.log('  editor: ' + (C.hasTree(tree) ? 'tree ready' : 'no editor tree yet'));
 console.log('\nBUILD OK. Next: npm run execute');

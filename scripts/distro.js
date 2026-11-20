@@ -1,25 +1,24 @@
 'use strict';
 // Make the installable package.
-//   Windows : dist/DaylightOffice-Setup-<version>.exe   (tools/distro.ps1 -> tools/package.ps1 -> Inno Setup of the old repo)
+//   Windows : dist/DaylightOffice-Setup-<version>.exe   (tools/distro.ps1 -> tools/package.ps1 -> Inno Setup)
 //   macOS   : dist/DaylightOffice-<version>-mac-arm64.dmg with "Daylight Office.app" (ad-hoc signed; no notarization yet)
-// Usage: npm run distro -- [--version 0.2.0] [--check-only] [--skip-tests] [--stage-only] [--keep-stage] [--office-tree <dir>] [--old-repo <dir>]
-//        Windows only: --zip (portable zip), --overlay (rebuild the branded editor tree first)
+// Usage: npm run distro -- [--version 0.2.0] [--check-only] [--skip-tests] [--stage-only] [--keep-stage] [--office-tree <dir>]
+//        Windows only: --zip (portable zip)
 // No application window is opened. Takes minutes (copies the 1 GB editor tree).
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
 const C = require('./lib/common.js');
 
-const a = C.parseArgs(process.argv.slice(2), ['version', 'office-tree', 'old-repo']);
+const a = C.parseArgs(process.argv.slice(2), ['version', 'office-tree']);
 const fail = (m) => { console.error('FAIL: ' + m); process.exit(1); };
-const old = C.oldRepo(a.opts['old-repo']);
 const pkg = JSON.parse(fs.readFileSync(path.join(C.APP, 'package.json'), 'utf8'));
 const version = a.opts.version || pkg.version;
 
 if (C.WIN) {
-  // Windows keeps its PowerShell installer pipeline; this only maps the options (--check-only -> -CheckOnly, --old-repo -> -OldRepo ...)
-  const iscc = [path.join(C.ROOT, 'external', 'innosetup', 'ISCC.exe'), path.join(old, 'external', 'innosetup', 'ISCC.exe')];
-  if (!a.flags.has('check-only') && !a.flags.has('stage-only') && !iscc.some((f) => fs.existsSync(f))) {
+  // Windows keeps its PowerShell installer pipeline; this only maps the options (--check-only -> -CheckOnly, --office-tree -> -OfficeTree ...)
+  const iscc = path.join(C.ROOT, 'external', 'innosetup', 'ISCC.exe');
+  if (!a.flags.has('check-only') && !a.flags.has('stage-only') && !fs.existsSync(iscc)) {
     console.log('Inno Setup is missing: downloading it (10.6 MB, SHA-256 and signature are checked) into external/innosetup');
     if (C.run(process.execPath, [path.join(__dirname, 'prepare-upstream.js'), '--inno', '--download']) !== 0) fail('Inno Setup could not be installed');
   }
@@ -31,7 +30,7 @@ if (C.WIN) {
 }
 if (!C.MAC) fail('unsupported OS: ' + process.platform);
 if (process.arch !== 'arm64') fail('only Apple Silicon (arm64) is packaged so far');
-if (a.flags.has('overlay') || a.flags.has('zip')) fail('--overlay and --zip are Windows only');
+if (a.flags.has('zip')) fail('--zip is Windows only');
 
 // ---- 1. prerequisites ----
 C.step('1. prerequisites');
@@ -41,7 +40,7 @@ C.ok('node ' + process.version);
 const electron = C.electronPath();
 const electronApp = electron ? electron.replace(/\/Contents\/MacOS\/[^/]+$/, '') : '';
 if (electron && electronApp.endsWith('.app')) C.ok('electron ' + electronApp); else todo('Electron is not installed (npm run bootstrap)');
-const tree = a.opts['office-tree'] ? path.resolve(a.opts['office-tree']) : C.findStockTree(old);
+const tree = a.opts['office-tree'] ? path.resolve(a.opts['office-tree']) : C.stockTree();
 if (C.hasTree(tree)) C.ok('editor tree: ' + tree); else todo('no editor tree at ' + tree + ' (npm run bootstrap -- --prepare-upstream)');
 C.ok('version ' + version);
 const brand = JSON.parse(fs.readFileSync(path.join(C.APP, 'brand.json'), 'utf8'));
@@ -54,7 +53,7 @@ if (a.flags.has('check-only')) { console.log('\nREADY. Run npm run distro to bui
 
 // ---- 2. checks ----
 C.step('2. build (syntax + headless checks)');
-const bargs = [path.join(__dirname, 'build.js'), '--old-repo', old];
+const bargs = [path.join(__dirname, 'build.js')];
 if (a.flags.has('skip-tests')) bargs.push('--skip-tests');
 if (C.run(process.execPath, bargs) !== 0) fail('build failed: fix the checks before making a package');
 

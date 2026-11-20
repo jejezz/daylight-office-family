@@ -16,7 +16,7 @@ const LOGFILE = arg('proto-log');
 const TITLE = arg('proto-title');
 const IS_START = arg('proto-start') === '1'; // this frame is the start screen, not an editor
 // Interface font of the editors: web-apps draws its UI with font-family: var(--font-family-base-custom, var(--font-family-base)),
-// the old overlay tree fills that variable from --dl-font. An inline !important value on the root element beats both.
+// a branded tree may fill that variable from --dl-font. An inline !important value on the root element beats both.
 const FONT_OK = /^[\p{L}\p{N} ._()+\-]{1,80}$/u;
 function applyUiFont(name) {
   try {
@@ -486,8 +486,8 @@ const proxy = new Proxy(impl, {
 // and Desktop.js). Minimal guess: dark theme, system theme "dark" (the log showed Desktop.js
 // systemThemeSupported() crashing without it).
 window.RendererProcessVariable = {
-  // id from --theme (scripts/run.js --theme): 'theme-night' / 'theme-white' are the two themes the old repo's palette
-  // overwrites; default stays the upstream dark theme
+  // id from --theme (scripts/run.js --theme): 'theme-night' / 'theme-white' are the two themes of the Daylight palette
+  // (a branded tree overwrites them); default stays the upstream dark theme
   theme: (function () { const id = arg('proto-theme') || 'theme-dark'; return { id, type: require('./start.js').themeType(id), system: arg('proto-system') || 'dark' }; })(),
   localthemes: {},
   defaultPrinterName: '',

@@ -1,5 +1,7 @@
 # 비교: 옛 Qt/CEF 오버레이(1세대) vs Electron 껍데기(2세대 프로토타입)
 
+> 기록 문서입니다. 작성 당시 참고한 첫 세대 저장소를 언급합니다. 이 저장소는 이제 그 저장소에 의존하지 않습니다(docs/PROGRESS.md 의 2026-11-20 "no old repo" 참고).
+
 작성 2026-11-19. 근거: 이 저장소의 `docs/EXPERIMENTS.md`(절 번호로 인용), 옛 저장소 `..\daylight-office-family` 의 `CLAUDE.md`, `docs/PROGRESS.md`, `patches/README.md`, `tools/build.ps1`.
 
 ## 0. 결론 (먼저)

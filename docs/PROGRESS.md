@@ -151,3 +151,8 @@
 - Still needs the old repo: branded overlay tree (`build\app`, Windows, optional), `--overlay`. `frozen-check` used the removed `make-xlsm.py`; it now uses `tests/make-frozen-xlsx.py` and is skipped when Python is missing (never run against a real tree yet).
 - Seoul Namsan is copied into `office/fonts` by `npm run distro` (mac) and tools/package.ps1 (Windows, when the tree has none).
 - Tested on macOS with the old repo moved away: bootstrap --check-only, build, prepare-upstream (synthetic dmg), distro --check-only and a full distro (fake tree; fonts inside the dmg checked).
+
+## 2026-11-20 - no old repo
+- Removed every dependency on the first-generation repository: `oldRepo()`, `overlayTree()`, `findStockTree()` legacy lookup (scripts/lib/common.js), `--old-repo` and `--overlay` options (bootstrap / build / run / distro, `--stock` too), the OldRepo/Overlay parameters and the search loop of tools/distro.ps1 and tools/package.ps1, the old-repo tree candidate in app/x2t.js, the overlay case of tools/frozen-check.js (stock tree only), and tools/overlay-check.js (deleted). The editor tree is always external/upstream-10.0.0.169 (made by `npm run bootstrap -- --prepare-upstream`); Inno Setup always external/innosetup.
+- brand.json `patches` URL and app/NOTICE.txt now point at this repo. README, CLAUDE.md, HANDOVER, BRIDGE-INVENTORY updated; EXPERIMENTS / COMPARISON / older PROGRESS entries stay as records with a note.
+- Checked with the old repo folder renamed (bootstrap --prepare-upstream, build, distro all passed) and on a fresh clone in a short path (a long clone path made the official installer fail with exit 5).

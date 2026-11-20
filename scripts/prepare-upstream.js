@@ -1,5 +1,5 @@
 'use strict';
-// Make the stock editor tree  external/upstream-10.0.0.169  (x2t, editors, dictionaries) in THIS repo (git-ignored). No old repo needed.
+// Make the stock editor tree  external/upstream-10.0.0.169  (x2t, editors, dictionaries) in THIS repo (git-ignored).
 //   Windows : official installer (pinned in upstream-windows-x64.txt) -> size + SHA-256 + signature check -> silent per-user install
 //             into external/_upstream-install -> copy -> key files checked against the manifest -> uninstall.
 //             An installed copy of the same version (Program Files / %LOCALAPPDATA%\Programs) is reused.
@@ -13,7 +13,7 @@ const fs = require('fs');
 const crypto = require('crypto');
 const C = require('./lib/common.js');
 
-const a = C.parseArgs(process.argv.slice(2), ['file', 'dmg', 'manifest', 'old-repo']);
+const a = C.parseArgs(process.argv.slice(2), ['file', 'dmg', 'manifest']);
 const dst = C.stockTree();
 const ext = path.join(C.ROOT, 'external');
 const local = a.opts.file || a.opts.dmg || '';
