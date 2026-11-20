@@ -1,0 +1,7 @@
+/* password boxes: taller input, the eye button covers the whole height of the input and centres its icon */
+.input-field-btn:has(> input[type="password"]) > input.form-control { height: 36px; box-sizing: border-box; padding-right: 42px; font-size: 14px; }
+.input-field-btn:has(> input[type="password"]) > .select-button { top: 0; bottom: 0; right: 3px; width: 32px; display: flex; align-items: center; justify-content: center; }
+.input-field-btn:has(> input[type="password"]) > .select-button .btn-group { position: static; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; }
+.input-field-btn:has(> input[type="password"]) > .select-button .btn-group > .btn-toolbar,
+.input-field-btn:has(> input[type="password"]) > .select-button > .btn-toolbar { position: static; clip: auto; width: 28px; height: 28px; margin: 0; padding: 0; display: flex; align-items: center; justify-content: center; }
+.input-field-btn:has(> input[type="password"]) > .select-button .icon { position: static; margin: 0; }

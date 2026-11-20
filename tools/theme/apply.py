@@ -232,6 +232,10 @@ def make_css(pal, app_css_text):
     parts.append(','.join(hid['elements']) + '{display:none!important}')
     fam = common.get('font-family-base-custom', '"Segoe UI"')
     parts.append(f":root{{--font-family-base-custom:var(--dl-font,{fam}) !important}}")
+    # dialogs.css: our own rules for dialogs of the editors (password box: taller input, eye icon centred)
+    extra = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'dialogs.css')
+    if os.path.isfile(extra):
+        parts.append(open(extra, encoding='utf-8').read().strip())
     parts.insert(0, font_face_css('../../common/main/resources/fonts/'))
     return '\n'.join(parts), nd, nl
 

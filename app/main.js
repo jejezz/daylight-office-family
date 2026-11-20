@@ -329,6 +329,12 @@ async function protoSave(e, o) {
     mainLog('save: x2t start format=' + fmt + ' -> ' + target + ' fromChanges=' + fromChanges + ' json=' + String((o && o.jsonOptions) || '').slice(0, 120));
     const r = await x2t.runX2t({
       from: s.bin, to: part, format: fmt, tempDir: tmp, fromChanges, upstream: UPSTREAM,
+      // A password-protected PDF (opened with the password the user typed; the editor hands it over as o.password) needs the
+      // password twice: to read Editor.bin (password) and to keep the protection (savePassword). Measured with x2t: neither ->
+      // the edits are silently dropped, password only -> the edits are kept but the file is saved WITHOUT protection, both ->
+      // edits kept, still encrypted, only the right password opens it. (The password only appears in the params.xml of the save, which is
+      // deleted right after the run.)
+      password: s.kind.doctype === 'pdf' ? ((o && o.password) || '') : '',
       jsonParams: (o && o.jsonOptions) || '{}', savePassword: (o && o.password) || '', fontsDir: FONTS,
     });
     try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e2) { /* ignore */ }

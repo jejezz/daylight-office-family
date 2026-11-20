@@ -35,6 +35,18 @@ function lastTouched(work) {
   for (const f of [work, path.join(work, CHANGES_REL)]) { try { t = Math.max(t, fs.statSync(f).mtimeMs); } catch (e) { /* missing */ } }
   return t;
 }
+// A password-protected PDF cannot be recovered: merging the edits needs the password, which is never stored (without it x2t drops the
+// edits without an error). The trailer / xref stream dictionary that names /Encrypt sits at the end of the file.
+function isEncryptedPdf(work, meta) {
+  if (!meta || meta.doctype !== 'pdf') return false;
+  let fd;
+  try {
+    fd = fs.openSync(path.join(work, 'Editor.bin'), 'r');
+    const size = fs.fstatSync(fd).size, n = Math.min(size, 65536), buf = Buffer.alloc(n);
+    fs.readSync(fd, buf, 0, n, size - n);
+    return /\/Encrypt\b/.test(buf.toString('latin1'));
+  } catch (e) { return false; } finally { if (fd !== undefined) { try { fs.closeSync(fd); } catch (e2) { /* ignore */ } } }
+}
 function pidAlive(pid) {
   if (!Number.isInteger(pid) || pid <= 0) return false;
   try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; }
@@ -59,7 +71,7 @@ function scan(docsDir, opts) {
     const meta = readMeta(work);
     if (meta && meta.pid && meta.pid !== process.pid && o.isAlive(meta.pid)) continue; // another running copy of the program owns it
     const t = lastTouched(work), age = o.now - t, count = countChanges(work);
-    if (meta && count > 0 && fs.existsSync(path.join(work, 'Editor.bin')) && age <= KEEP_RECOVERABLE_MS) {
+    if (meta && count > 0 && fs.existsSync(path.join(work, 'Editor.bin')) && age <= KEEP_RECOVERABLE_MS && !isEncryptedPdf(work, meta)) {
       items.push({ work, meta, count, mtime: t });
     } else if (age > KEEP_OTHER_MS) {
       if (removeWork(work)) removed++;
@@ -81,4 +93,4 @@ function findById(items, id) {
   return (items || []).find((i) => path.basename(i.work) === String(id)) || null;
 }
 
-module.exports = { describe, findById, META, CHANGES_REL, KEEP_RECOVERABLE_MS, KEEP_OTHER_MS, writeMeta, readMeta, countChanges, lastTouched, pidAlive, removeWork, scan };
+module.exports = { describe, findById, isEncryptedPdf, META, CHANGES_REL, KEEP_RECOVERABLE_MS, KEEP_OTHER_MS, writeMeta, readMeta, countChanges, lastTouched, pidAlive, removeWork, scan };
