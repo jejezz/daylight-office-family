@@ -49,6 +49,11 @@ const left = fs.readdirSync(docs).sort();
 expect('removed: no edits and old, no meta and old, too old', !left.includes('C-no-edits-old') && !left.includes('D-no-meta-old') && !left.includes('H-too-old'), left.join(','));
 expect('kept: fresh without edits, open here, another running copy, no bin, no meta fresh', ['B-no-edits-fresh', 'E-open-here', 'F-other-running-copy', 'I-no-bin', 'J-no-meta-fresh'].every((n) => left.includes(n)), left.join(','));
 expect('removed count', r.removed === 3, String(r.removed));
+const desc = R.describe(r.items);
+expect('describe: plain data for the start page, id = work folder name, no path', desc.length === 2 && desc[0].id === 'G-crashed-newer' && desc[1].id === 'A-crashed' && desc[1].title === 'A-crashed.docx'
+  && desc[1].count === 2 && desc[1].doctype === 'word' && desc[1].ext === 'docx' && typeof desc[1].mtime === 'number' && !JSON.stringify(desc).includes('docs'), JSON.stringify(desc[1]));
+expect('findById: the item of a known id, null for unknown / empty / path-like ids', R.findById(r.items, 'A-crashed') === r.items[1] && R.findById(r.items, 'nope') === null && R.findById(r.items, '') === null
+  && R.findById(r.items, '..\\A-crashed') === null && R.findById(r.items, path.join(docs, 'A-crashed')) === null && R.findById(undefined, 'x') === null);
 expect('an unknown folder is no problem', R.scan(path.join(root, 'none'), {}).items.length === 0);
 expect('pidAlive: this process yes, nonsense no', R.pidAlive(process.pid) && !R.pidAlive(DEAD) && !R.pidAlive(0) && !R.pidAlive('x'));
 expect('removeWork removes a folder with files', (() => { const w = path.join(docs, 'A-crashed'); const ok = R.removeWork(w); return ok && !fs.existsSync(w); })());

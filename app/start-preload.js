@@ -3,8 +3,9 @@
 // functions below, nothing else (no Node, no raw ipcRenderer). Both sides are ours, so the contract is small and plain.
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
-const listeners = { recents: [], message: [] };
+const listeners = { recents: [], recovers: [], message: [] };
 ipcRenderer.on('start:recents', (e, list) => listeners.recents.forEach((cb) => { try { cb(list); } catch (err) { /* page error */ } }));
+ipcRenderer.on('start:recovers', (e, list) => listeners.recovers.forEach((cb) => { try { cb(list); } catch (err) { /* page error */ } }));
 ipcRenderer.on('start:message', (e, cmd, param) => listeners.message.forEach((cb) => { try { cb(String(cmd), param); } catch (err) { /* page error */ } }));
 
 // 'file:' addresses of a text/uri-list (dragged from programs that give no files: VS Code's explorer, browsers) -> local paths
@@ -26,6 +27,11 @@ contextBridge.exposeInMainWorld('startAPI', {
   init: () => ipcRenderer.invoke('start:init'),
   recents: () => ipcRenderer.invoke('start:recents'),
   onRecents: (cb) => { if (typeof cb === 'function') listeners.recents.push(cb); },
+  // documents that can be recovered after an abnormal end: [{id, title, ext, doctype, count, mtime}] (the page never sees a path)
+  recovers: () => ipcRenderer.invoke('start:recovers'),
+  onRecovers: (cb) => { if (typeof cb === 'function') listeners.recovers.push(cb); },
+  restore: (id) => ipcRenderer.send('start:recover', String(id)),  // an id from recovers(), or 'all'
+  discard: (id) => ipcRenderer.send('start:discard', String(id)),  // the shell asks again before it deletes
   // 'uitheme:changed' <theme id>, 'font:changed' <font name or ''>, 'renderervars:changed' <json>
   onMessage: (cb) => { if (typeof cb === 'function') listeners.message.push(cb); },
   // actions

@@ -69,4 +69,16 @@ function scan(docsDir, opts) {
   return { items, removed };
 }
 
-module.exports = { META, CHANGES_REL, KEEP_RECOVERABLE_MS, KEEP_OTHER_MS, writeMeta, readMeta, countChanges, lastTouched, pidAlive, removeWork, scan };
+// What the start page needs to know about the items of scan(): plain data (no paths), the id is the name of the work folder.
+function describe(items) {
+  return (items || []).map((i) => ({
+    id: path.basename(i.work), title: String(i.meta.title), ext: String(i.meta.ext || ''), doctype: String(i.meta.doctype || ''),
+    count: i.count | 0, mtime: Math.round(i.mtime),
+  }));
+}
+// the item of scan() for an id from the page ('' / unknown -> null): the page never names a path
+function findById(items, id) {
+  return (items || []).find((i) => path.basename(i.work) === String(id)) || null;
+}
+
+module.exports = { describe, findById, META, CHANGES_REL, KEEP_RECOVERABLE_MS, KEEP_OTHER_MS, writeMeta, readMeta, countChanges, lastTouched, pidAlive, removeWork, scan };

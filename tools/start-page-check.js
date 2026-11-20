@@ -91,6 +91,34 @@ expect('app icon (cat): grows with an overshoot curve while a file is dragged, m
   && css.indexOf('.hero img { transform-origin') >= 0 && /prefers-reduced-motion: reduce/.test(css));
 expect('drop zone states in the CSS (armed / hot)', /body\.armed \.zone/.test(css) && /\.zone\.hot/.test(css));
 
+// ---- recent list limit, dock, recovery button (requested layout) ----
+const mainJs = fs.readFileSync(path.join(APP, 'main.js'), 'utf8');
+const seven = [0, 1, 2, 3, 4, 5, 6].map((i) => ({ path: 'f' + i, pin: i === 6 }));
+const view = lib.recentView(seven, lib.RECENT_LIMIT);
+expect('recent list: the start screen shows 5 rows (pinned first), the rest is "more"', lib.RECENT_LIMIT === 5 && view.shown.length === 5 && view.more === 2 && view.rows.length === 7 && view.shown[0].path === 'f6' && view.shown[1].path === 'f0');
+const four = lib.recentView(seven.slice(0, 4), 5);
+expect('recent list: with 5 or fewer there is no "more"', four.shown.length === 4 && four.more === 0 && lib.recentView(undefined, 5).more === 0 && lib.recentView([], 5).shown.length === 0);
+expect('dock: positions in the shell list are kept for the rows shown and for the dock', view.rows.map((r) => r.pos).join('') === '6012345');
+expect('date and time of a recoverable document: local YYYY-MM-DD HH:MM, nothing for garbage', lib.fmtDateTime(new Date(2026, 10, 20, 9, 5).getTime()) === '2026-11-20 09:05' && lib.fmtDateTime('x') === '' && lib.fmtDateTime(undefined) === '');
+expect('kind of icon by extension', lib.kindOfExt('docx') === 'word' && lib.kindOfExt('DOC') === 'word' && lib.kindOfExt('xlsx') === 'cell' && lib.kindOfExt('pptx') === 'slide' && lib.kindOfExt('pdf') === 'pdf' && lib.kindOfExt('zip') === 'other' && lib.kindOfExt() === 'other');
+expect('text placeholders: {n} is filled, unknown names stay', lib.fillText('{n} edit(s)', { n: 3 }) === '3 edit(s)' && lib.fillText('a {x}', { n: 1 }) === 'a {x}' && lib.fillText('{n}', { n: '$&' }) === '$&');
+expect('texts with {n} keep the placeholder in every language', Object.keys(lib.STR).every((l) => lib.STR[l].editsCount.includes('{n}')));
+const iBtnClear = html.indexOf('id="btnClear"'), iDock = html.indexOf('id="dock"'), iHead = html.indexOf('class="recents-head"'), iList = html.indexOf('id="list"');
+expect('"clear all" lives in the dock, not on the start screen', iBtnClear > iDock && iDock > iList);
+expect('"more" and the recovery button sit in the header of the recent list, both hidden until needed', /id="btnMore"[^>]*\bhidden\b/.test(html) && /id="btnRecover"[^>]*\bhidden\b/.test(html) && html.indexOf('id="btnMore"') > iHead && html.indexOf('id="btnRecover"') > html.indexOf('id="btnMore"') && html.indexOf('id="btnRecover"') < iList);
+expect('the recovery button is filled with the accent colour (primary) and has a counter; "more" is the plain button', /class="btn small primary attention" id="btnRecover"/.test(html) && /id="recoverCount"/.test(html) && /class="btn small" id="btnMore"/.test(html));
+expect('dock: a panel with title, close button, list and its own empty text; scrim behind', ['dock', 'dockTitle', 'dockClose', 'dockList', 'dockEmpty', 'dockNote', 'scrim', 'btnRestoreAll', 'btnDiscardAll'].every((i) => html.indexOf('id="' + i + '"') >= 0) && /id="dock"[^>]*role="dialog"/.test(html));
+expect('dock CSS: slides in from the right (transform), hidden when closed, reduced motion respected',
+  /\.dock\s*\{[^}]*transform:\s*translateX\(/.test(css) && /\.dock\s*\{[^}]*visibility:\s*hidden/.test(css) && /\.dock\.open\s*\{[^}]*transform:\s*none/.test(css) && /prefers-reduced-motion: reduce\)\s*\{\s*\.dock/.test(css));
+expect('start screen layout: title and drop zone never scroll away (content does not scroll, only the list), 5 rows at most',
+  /\.content\s*\{[^}]*overflow:\s*hidden/.test(css) && /\.hero\s*\{[^}]*flex:\s*none/.test(css) && /\.zone\s*\{[^}]*flex:\s*none/.test(css) && /#list\s*\{[^}]*max-height:\s*calc\(var\(--row-h\)\s*\*\s*5\)/.test(css) && /\[hidden\]\s*\{\s*display:\s*none\s*!important/.test(css));
+expect('Esc closes the dock; the scrim and the close button too', /key === 'Escape' && dockMode/.test(js) && /\$\('scrim'\)\.addEventListener\('click', closeDock\)/.test(js) && /\$\('dockClose'\)\.addEventListener\('click', closeDock\)/.test(js));
+expect('the page lists recoverable documents with plain data and asks the shell to recover / delete by id', /api\.restore\(it\.id\)/.test(js) && /api\.discard\(it\.id\)/.test(js) && /api\.restore\('all'\)/.test(js) && /api\.discard\('all'\)/.test(js) && /recovers:\s*\(\)\s*=>\s*ipcRenderer\.invoke\('start:recovers'\)/.test(pre));
+expect('the shell answers start:recovers / start:recover / start:discard, finds the item by id (never a path), asks before deleting',
+  /ipcMain\.handle\('start:recovers'/.test(mainJs) && /ipcMain\.on\('start:recover'/.test(mainJs) && /ipcMain\.on\('start:discard'/.test(mainJs) && /recovery\.findById\(items, id\)/.test(mainJs) && /start:discard[\s\S]{0,900}themedDialog/.test(mainJs));
+const mh = [...mainJs.matchAll(/minHeight:\s*(\d+)/g)].map((m) => Number(m[1]));
+expect('the start window is tall enough for title + zone + cards + a row of the list (min height of both declarations >= 560)', /boundsFor\('start'[^)]*minHeight:\s*(\d+)/.test(mainJs) && Number(/boundsFor\('start'[^)]*minHeight:\s*(\d+)/.exec(mainJs)[1]) >= 560 && mh.filter((n) => n >= 560).length >= 2, mh.join(','));
+
 // ---- security ----
 expect('no innerHTML / outerHTML / insertAdjacentHTML / eval / new Function in the script', !/innerHTML|outerHTML|insertAdjacentHTML|\beval\s*\(|new Function/.test(js));
 expect('CSP present, no inline script, no remote content', /Content-Security-Policy/.test(html) && !/<script(?![^>]*\bsrc=)[^>]*>/i.test(html) && !/https?:\/\//i.test(html.replace(/xmlns="[^"]*"/g, '')) && !/https?:\/\//i.test(css));

@@ -27,12 +27,13 @@ header { display: flex; align-items: center; justify-content: space-between; hei
 .icon-btn:hover { background: var(--accent-soft); }
 
 main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.content { flex: 1; min-height: 0; overflow-y: auto; padding: 26px 20px 12px; scrollbar-width: thin; scrollbar-color: var(--scroll) transparent; }
-.content:hover { scrollbar-color: var(--scroll-hover) transparent; }
-dialog, select { scrollbar-width: thin; scrollbar-color: var(--scroll) transparent; }
+.content { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; padding: 20px 20px 10px; }
+dialog, select, #list, .dock-list { scrollbar-width: thin; scrollbar-color: var(--scroll) transparent; }
+#list:hover, .dock-list:hover { scrollbar-color: var(--scroll-hover) transparent; }
+[hidden] { display: none !important; }
 .content > section { width: min(100%, 720px); margin-left: auto; margin-right: auto; }
 
-.hero { display: flex; align-items: center; gap: 14px; margin-bottom: 22px; }
+.hero { flex: none; display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
 .hero img { width: 64px; height: 64px; border-radius: 14px; object-fit: contain; }
 /* the app icon (the cat) grows with a small bounce while a file is dragged over the window, bigger over the drop zone, and goes
    back to its size when the file is dropped or leaves. Opening / closing use different curves: overshoot going up, calm coming down. */
@@ -44,7 +45,7 @@ body.armed:has(.zone.hot) .hero img { transform: scale(1.45); }
 .hero p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
 
 /* drop zone: the card is always there; while a file is dragged over the window it lights up, inside it the border turns solid */
-.zone { position: relative; display: flex; align-items: center; gap: 16px; padding: 20px 22px; margin-bottom: 26px; min-height: 104px;
+.zone { position: relative; flex: none; display: flex; align-items: center; gap: 16px; padding: 20px 22px; margin-bottom: 20px; min-height: 104px;
   background: var(--card); border: 2px dashed var(--line); border-radius: 18px; transition: border-color .12s, background .12s, box-shadow .12s, transform .12s; }
 .zone-icon { width: 34px; height: 34px; color: var(--accent); }
 .zone-text { flex: 1; display: flex; flex-direction: column; min-width: 0; }
@@ -65,14 +66,23 @@ body.armed .recents, body.armed .new-cards { opacity: .45; }
 .btn.primary:hover { filter: brightness(1.06); }
 .btn.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
 
-.recents-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 6px; padding: 0 4px; }
+.content > .recents { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.recents-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; padding: 0 4px; min-height: 34px; }
 .recents-head h2 { margin: 0; font-size: 14px; }
+.recents-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.btn.small { min-width: 0; padding: 5px 12px; font-size: 13px; }
+.btn.small svg { width: 16px; height: 16px; }
+/* the recovery button must be noticed: filled accent colour, a ring, a counter */
+.btn.attention { box-shadow: 0 0 0 3px var(--accent-soft); }
+.badge { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; margin-left: 2px; border-radius: 999px; background: var(--accent-fg); color: var(--accent); font-size: 12px; font-weight: 700; line-height: 1; }
 .link-btn { border: 0; background: transparent; color: var(--accent); font-weight: 600; padding: 4px 6px; border-radius: 6px; }
 .link-btn:hover { background: var(--accent-soft); }
-#list { list-style: none; margin: 0; padding: 0; }
-.row { display: flex; align-items: center; gap: 4px; border-radius: 12px; }
+/* five rows at most on the start screen: a fixed height, so the page does not grow and shrink with the list */
+:root { --row-h: 54px; }
+#list { list-style: none; margin: 0; padding: 0; min-height: 0; max-height: calc(var(--row-h) * 5); overflow-y: auto; }
+.row { display: flex; align-items: center; gap: 4px; border-radius: 12px; min-height: var(--row-h); }
 .row:hover { background: var(--card-hover); }
-.row-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; padding: 9px 8px 9px 12px; border: 0; background: transparent; text-align: left; border-radius: 12px; }
+.row-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; padding: 6px 8px 6px 12px; border: 0; background: transparent; text-align: left; border-radius: 12px; }
 .kind { width: 28px; height: 28px; color: var(--accent); }
 .kind.word { color: #5b9bff; } .kind.cell { color: #3fbf7f; } .kind.slide { color: #ff8a5b; } .kind.pdf { color: #ff6b6b; }
 .info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
@@ -87,8 +97,9 @@ body.armed .recents, body.armed .new-cards { opacity: .45; }
 .row.missing .info b, .row.missing .kind { opacity: .45; text-decoration: line-through; }
 .row.missing .info small { color: var(--danger); }
 .empty { color: var(--muted); text-align: center; margin: 28px 0 8px; }
+#empty { flex: none; }
 
-.new-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 12px 20px 18px; width: min(100%, 760px); margin: 0 auto; }
+.new-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 8px 20px 16px; width: min(100%, 760px); margin: 0 auto; }
 .newcard { display: flex; align-items: center; gap: 12px; padding: 14px 16px; text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: 18px; transition: border-color .12s, background .12s; }
 .newcard:hover { background: var(--card-hover); border-color: var(--accent); }
 .tile { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; background: var(--accent-soft); color: var(--accent); flex: none; }
@@ -102,6 +113,28 @@ body.armed .recents, body.armed .new-cards { opacity: .45; }
 .txt strong { font-size: 15px; }
 .txt small { color: var(--muted); font-size: 12px; }
 .chev { width: 16px; height: 16px; color: var(--muted); }
+
+/* dock: the whole recent list or the recoverable documents, slides in from the right */
+.scrim { position: fixed; top: 46px; right: 0; bottom: 0; left: 0; background: rgba(0, 0, 0, .45); opacity: 0; pointer-events: none; transition: opacity .2s ease; z-index: 20; }
+.scrim.open { opacity: 1; pointer-events: auto; }
+.dock { position: fixed; top: 46px; right: 0; bottom: 0; width: min(460px, 94vw); display: flex; flex-direction: column; background: var(--panel); border-left: 1px solid var(--line);
+  box-shadow: -14px 0 40px var(--shadow); transform: translateX(104%); visibility: hidden; transition: transform .24s cubic-bezier(.2, .8, .2, 1), visibility 0s linear .24s; z-index: 21; }
+.dock.open { transform: none; visibility: visible; transition: transform .24s cubic-bezier(.2, .8, .2, 1), visibility 0s; }
+.dock:focus { outline: none; }
+.dock-head { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 12px 12px 6px 18px; }
+.dock-head h2 { margin: 0; font-size: 16px; }
+.dock .dock-note { flex: none; margin: 0 18px 10px; line-height: 1.45; }
+.dock-tools { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 0 14px 8px; }
+.dock-tools:not(:has(> :not([hidden]))) { display: none; }
+.link-btn.danger { color: var(--danger); }
+.link-btn.danger:hover { background: rgba(240, 97, 79, .12); }
+.dock-list { flex: 1; min-height: 0; list-style: none; margin: 0; padding: 0 8px 12px; overflow-y: auto; }
+.dock .empty { margin: 36px 18px; }
+.dock .date { display: none; }
+/* rows of recoverable documents: the buttons are always visible */
+.row.recover .row-btn { opacity: 1; }
+.row.recover .btn.small { flex: none; margin-right: 2px; }
+@media (prefers-reduced-motion: reduce) { .dock, .dock.open, .scrim { transition-duration: .01s; } }
 
 dialog { width: min(92vw, 420px); padding: 20px 22px; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 20px 50px var(--shadow); }
 dialog::backdrop { background: rgba(0, 0, 0, .5); }

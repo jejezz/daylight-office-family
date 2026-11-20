@@ -23,6 +23,7 @@
     <symbol id="i-star" viewBox="0 0 256 256"><path d="M184.13,147.7a8.08,8.08,0,0,0-2.54,7.89l13.52,58.54a8,8,0,0,1-11.89,8.69l-51.1-31a7.93,7.93,0,0,0-8.24,0l-51.1,31a8,8,0,0,1-11.89-8.69l13.52-58.54a8.08,8.08,0,0,0-2.54-7.89L26.76,108.35A8,8,0,0,1,31.3,94.28l59.46-5.14a8,8,0,0,0,6.67-4.88L120.66,28.9a8,8,0,0,1,14.68,0l23.23,55.36a8,8,0,0,0,6.67,4.88l59.46,5.14a8,8,0,0,1,4.54,14.07Z" opacity="0.2"/><path d="M239.2,97.29a16,16,0,0,0-13.81-11L166,81.17,142.72,25.81h0a15.95,15.95,0,0,0-29.44,0L90.07,81.17,30.61,86.32a16,16,0,0,0-9.11,28.06L66.61,153.8,53.09,212.34a16,16,0,0,0,23.84,17.34l51-31,51.11,31a16,16,0,0,0,23.84-17.34l-13.51-58.6,45.1-39.36A16,16,0,0,0,239.2,97.29Zm-15.22,5-45.1,39.36a16,16,0,0,0-5.08,15.71L187.35,216v0l-51.07-31a15.9,15.9,0,0,0-16.54,0l-51,31h0L82.2,157.4a16,16,0,0,0-5.08-15.71L32,102.35a.37.37,0,0,1,0-.09l59.44-5.14a16,16,0,0,0,13.35-9.75L128,32.08l23.2,55.29a16,16,0,0,0,13.35,9.75L224,102.26S224,102.32,224,102.33Z"/></symbol>
     <symbol id="i-folder" viewBox="0 0 256 256"><path d="M208,88v24H69.77a8,8,0,0,0-7.59,5.47L32,208V64a8,8,0,0,1,8-8H93.33a8,8,0,0,1,4.8,1.6l27.74,20.8a8,8,0,0,0,4.8,1.6H200A8,8,0,0,1,208,88Z" opacity="0.2"/><path d="M245,110.64A16,16,0,0,0,232,104H216V88a16,16,0,0,0-16-16H130.67L102.94,51.2a16.14,16.14,0,0,0-9.6-3.2H40A16,16,0,0,0,24,64V208h0a8,8,0,0,0,8,8H211.1a8,8,0,0,0,7.59-5.47l28.49-85.47A16.05,16.05,0,0,0,245,110.64ZM93.34,64l27.73,20.8a16.12,16.12,0,0,0,9.6,3.2H200v16H69.77a16,16,0,0,0-15.18,10.94L40,158.7V64Zm112,136H43.1l26.67-80H232Z"/></symbol>
     <symbol id="i-x" viewBox="0 0 256 256"><path d="M216,48V208a8,8,0,0,1-8,8H48a8,8,0,0,1-8-8V48a8,8,0,0,1,8-8H208A8,8,0,0,1,216,48Z" opacity="0.2"/><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"/></symbol>
+    <symbol id="i-restore" viewBox="0 0 256 256"><path d="M216,128a88,88,0,1,1-88-88A88,88,0,0,1,216,128Z" opacity="0.2"/><path d="M136,80v43.47l36.12,21.67a8,8,0,0,1-8.24,13.72l-40-24A8,8,0,0,1,120,128V80a8,8,0,0,1,16,0Zm-8-48A95.44,95.44,0,0,0,60.08,60.15C52.81,67.51,46.35,74.59,40,82V64a8,8,0,0,0-16,0v40a8,8,0,0,0,8,8H72a8,8,0,0,0,0-16H49c7.15-8.42,14.27-16.35,22.39-24.57a80,80,0,1,1,1.66,114.75,8,8,0,1,0-11,11.64A96,96,0,1,0,128,32Z"/></symbol>
     <!-- icons:end -->
   </defs>
 </svg>
@@ -59,7 +60,10 @@
     <section class="recents">
       <div class="recents-head">
         <h2 data-i18n="recent"></h2>
-        <button class="link-btn" id="btnClear" type="button" data-i18n="clearAll"></button>
+        <div class="recents-actions">
+          <button class="btn small" id="btnMore" type="button" hidden><span id="moreLabel"></span><svg><use href="#i-chev"/></svg></button>
+          <button class="btn small primary attention" id="btnRecover" type="button" hidden><svg><use href="#i-restore"/></svg><span id="recoverLabel"></span><b class="badge" id="recoverCount"></b></button>
+        </div>
       </div>
       <ul id="list"></ul>
       <p class="empty" id="empty" data-i18n="empty"></p>
@@ -73,6 +77,23 @@
     <button class="newcard" type="button" data-kind="form"><span class="tile"><svg><use href="#i-pdf"/></svg></span><span class="txt"><strong data-i18n="newPdf"></strong><small data-i18n="newPdfSub"></small></span><svg class="chev"><use href="#i-chev"/></svg></button>
   </nav>
 </main>
+
+<!-- right-side dock: the whole recent list ("more") or the documents that can be recovered; slides in over the page -->
+<div class="scrim" id="scrim"></div>
+<aside class="dock" id="dock" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="dockTitle" aria-hidden="true">
+  <div class="dock-head">
+    <h2 id="dockTitle"></h2>
+    <button class="icon-btn" id="dockClose" type="button" data-i18n-label="dockClose"><svg><use href="#i-x"/></svg></button>
+  </div>
+  <p class="hint dock-note" id="dockNote" hidden></p>
+  <div class="dock-tools" id="dockTools">
+    <button class="link-btn" id="btnClear" type="button" data-i18n="clearAll" hidden></button>
+    <button class="btn small primary" id="btnRestoreAll" type="button" data-i18n="recoverRestoreAll" hidden></button>
+    <button class="link-btn danger" id="btnDiscardAll" type="button" data-i18n="recoverDiscardAll" hidden></button>
+  </div>
+  <ul class="dock-list" id="dockList"></ul>
+  <p class="empty" id="dockEmpty"></p>
+</aside>
 
 <dialog id="dlgSettings">
   <form method="dialog" id="formSettings">

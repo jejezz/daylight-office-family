@@ -531,9 +531,10 @@ async function openNew(kind) {
 function createStartWindow() {
   const theme = editorTheme();
   const own = START_PAGE !== 'tree';
-  const sb = boundsFor('start', { width: 1100, height: 760, minWidth: 550, minHeight: 420 });
+  // min height: title + drop zone + the "new" cards + a row of the recent list must fit without cutting anything
+  const sb = boundsFor('start', { width: 1100, height: 800, minWidth: 550, minHeight: 600 });
   startWin = new BrowserWindow({
-    ...(sb.x !== undefined ? { x: sb.x, y: sb.y } : {}), width: sb.width, height: sb.height, minWidth: 550, minHeight: 420, show: true, title: about.brand.product, icon: APP_ICON, autoHideMenuBar: true,
+    ...(sb.x !== undefined ? { x: sb.x, y: sb.y } : {}), width: sb.width, height: sb.height, minWidth: 550, minHeight: 600, show: true, title: about.brand.product, icon: APP_ICON, autoHideMenuBar: true,
     backgroundColor: own ? '#0b0f17' : undefined,
     webPreferences: own ? {
       // our own page: isolated, sandboxed, a handful of functions (start-preload.js)
@@ -701,6 +702,39 @@ ipcMain.handle('start:open-paths', async (e, files) => {
 ipcMain.handle('start:recents', () => (startSvc ? startSvc.list() : []));
 ipcMain.on('start:remove', (e, id) => { if (startSvc) { startSvc.remove(id); pushRecents(); } });
 ipcMain.on('start:removeAll', () => { if (startSvc) { startSvc.removeAll(); pushRecents(); } });
+// ---- recovery on the start screen: the page lists the documents (no paths), recovers / deletes one or all (recovery.js) ----
+let recoveryBusy = false; // a recovery or a delete is running: ignore clicks until it is done
+function scanRecovers() {
+  const open = new Set([...sessions.values()].map((x) => path.resolve(x.work).toLowerCase()));
+  return recovery.scan(docsDir(), { openWorks: open }).items;
+}
+function pushRecovers() { toStart('start:recovers', recovery.describe(scanRecovers())); }
+ipcMain.handle('start:recovers', () => recovery.describe(scanRecovers()));
+ipcMain.on('start:recover', async (e, id) => {
+  if (recoveryBusy) return;
+  recoveryBusy = true;
+  try {
+    const items = scanRecovers();
+    const todo = String(id) === 'all' ? items : [recovery.findById(items, id)].filter(Boolean);
+    mainLog('start: recover ' + todo.length + ' of ' + items.length + ' document(s)');
+    for (const it of todo) await recoverOne(it, startWin);
+  } catch (err) { mainLog('start: recover failed: ' + (err && err.stack || err)); } finally { recoveryBusy = false; pushRecovers(); }
+});
+ipcMain.on('start:discard', async (e, id) => {
+  if (recoveryBusy) return;
+  recoveryBusy = true;
+  try {
+    const items = scanRecovers();
+    const todo = String(id) === 'all' ? items : [recovery.findById(items, id)].filter(Boolean);
+    if (!todo.length) return;
+    const tx = dialogTexts();
+    const sure = await themedDialog(startWin, {
+      title: about.brand.product, message: tx.recoverDeleteMessage, detail: tx.recoverDeleteDetail,
+      buttons: [{ label: tx.cancel, kind: 'link' }, { label: tx.recoverDelete, kind: 'danger' }], defaultId: 0, cancelId: 0,
+    });
+    if (sure === 1) { for (const it of todo) recovery.removeWork(it.work); mainLog('start: discarded ' + todo.length + ' recoverable document(s)'); }
+  } catch (err) { mainLog('start: discard failed: ' + (err && err.stack || err)); } finally { recoveryBusy = false; pushRecovers(); }
+});
 ipcMain.on('about:show', () => showAbout());
 
 // ---- About screen (licence: original developer, modified version + date, licence access) ----
@@ -1008,7 +1042,7 @@ app.whenReady().then(async () => {
   }
   if (!win) { app.quit(); return; }
   // work that was not saved when the program last ended unexpectedly (not in unattended --autoquit runs)
-  if (!(parseInt(arg('autoquit', '0'), 10) > 0)) setTimeout(() => { offerRecovery().catch((e) => mainLog('recovery failed: ' + (e && e.stack || e))); }, 1200);
+  if (!(parseInt(arg('autoquit', '0'), 10) > 0)) setTimeout(() => { offerRecovery().catch((e) => mainLog('recovery failed: ' + (e && e.stack || e))).finally(pushRecovers); }, 1200);
 
   // Optional unattended check: --autoquit=<seconds> -> screenshot + frame/canvas info into the log, then quit.
   const aq = parseInt(arg('autoquit', '0'), 10);

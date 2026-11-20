@@ -16,6 +16,15 @@
       settingsHint: '언어는 이 화면에 바로 적용되고, 문서 창은 새로 여는 문서부터 적용됩니다.',
       uiFont: '인터페이스 글꼴', fontDefault: '기본 (OS 시스템 서체)', fontNamsan: '서울남산체 (Daylight 기본)', fontSample: '가나다라 ABC abc 123',
       uiFontHint: '이 앱의 모든 화면(시작 화면, 정보, 편집기의 리본과 메뉴)에 적용됩니다. 문서 본문의 글꼴은 문서에서 정합니다.',
+      moreRecent: '최근 문서 더 보기', recoverBtn: '복구할 문서', dockClose: '닫기',
+      recoverTitle: '복구할 수 있는 문서',
+      recoverNote: '프로그램이 예기치 않게 종료되어 저장하지 못한 작업입니다. 복구하면 내 문서의 "Daylight Recovered" 폴더에 새 파일로 저장하고 엽니다. 원본 파일은 바뀌지 않습니다.',
+      recoverRestore: '복구',
+      recoverRestoreAll: '모두 복구',
+      recoverDiscard: '삭제',
+      recoverDiscardAll: '모두 삭제',
+      recoverNone: '복구할 문서가 없습니다.',
+      editsCount: '편집 {n}건',
     },
     en: {
       settings: 'Settings', about: 'About', subtitle: 'Documents, spreadsheets and presentations in one place',
@@ -30,6 +39,15 @@
       settingsHint: 'The language applies to this screen at once; document windows use it from the next document you open.',
       uiFont: 'Interface font', fontDefault: 'Default (OS system font)', fontNamsan: 'Seoul Namsan (Daylight font)', fontSample: 'The quick brown fox 123',
       uiFontHint: 'Applies to every screen of this app (start screen, About, the ribbon and menus of the editors). The fonts inside a document are chosen in the document.',
+      moreRecent: 'More recent documents', recoverBtn: 'Recover documents', dockClose: 'Close',
+      recoverTitle: 'Documents that can be recovered',
+      recoverNote: 'The program closed unexpectedly before this work was saved. Recovering saves each one as a new file in the "Daylight Recovered" folder of Documents and opens it. The original files are not changed.',
+      recoverRestore: 'Recover',
+      recoverRestoreAll: 'Recover all',
+      recoverDiscard: 'Delete',
+      recoverDiscardAll: 'Delete all',
+      recoverNone: 'Nothing to recover.',
+      editsCount: '{n} edit(s)',
     },
     ja: {
       settings: '設定',
@@ -72,6 +90,15 @@
       fontNamsan: 'Seoul Namsan (Daylight 標準)',
       fontSample: 'あいうえお ABC abc 123',
       uiFontHint: 'このアプリのすべての画面 (スタート画面、情報、エディターのリボンとメニュー) に適用されます。文書本文のフォントは文書内で選びます。',
+      moreRecent: '最近のドキュメントをもっと見る', recoverBtn: '復元できる文書', dockClose: '閉じる',
+      recoverTitle: '復元できる文書',
+      recoverNote: 'プログラムが予期せず終了し、保存されていない作業です。復元すると、ドキュメントの「Daylight Recovered」フォルダーに新しいファイルとして保存して開きます。元のファイルは変更されません。',
+      recoverRestore: '復元',
+      recoverRestoreAll: 'すべて復元',
+      recoverDiscard: '削除',
+      recoverDiscardAll: 'すべて削除',
+      recoverNone: '復元できる文書はありません。',
+      editsCount: '編集 {n} 件',
     },
     zh: {
       settings: '设置',
@@ -114,6 +141,15 @@
       fontNamsan: 'Seoul Namsan (Daylight 默认)',
       fontSample: '你好世界 ABC abc 123',
       uiFontHint: '应用于本应用的所有界面 (开始界面、关于、编辑器的功能区和菜单)。文档正文的字体在文档中选择。',
+      moreRecent: '查看更多最近文档', recoverBtn: '可恢复的文档', dockClose: '关闭',
+      recoverTitle: '可恢复的文档',
+      recoverNote: '程序意外关闭，这些工作尚未保存。恢复时会在“文档”的 Daylight Recovered 文件夹中另存为新文件并打开。原文件不会被更改。',
+      recoverRestore: '恢复',
+      recoverRestoreAll: '全部恢复',
+      recoverDiscard: '删除',
+      recoverDiscardAll: '全部删除',
+      recoverNone: '没有可恢复的文档。',
+      editsCount: '{n} 处编辑',
     },
     de: {
       settings: 'Einstellungen',
@@ -156,6 +192,15 @@
       fontNamsan: 'Seoul Namsan (Daylight-Standard)',
       fontSample: 'Franz jagt im Auto ABC abc 123',
       uiFontHint: 'Gilt für alle Ansichten dieser App (Startseite, Info, Menüband und Menüs der Editoren). Die Schriften im Dokument werden im Dokument gewählt.',
+      moreRecent: 'Weitere zuletzt verwendete Dokumente', recoverBtn: 'Wiederherstellbare Dokumente', dockClose: 'Schließen',
+      recoverTitle: 'Wiederherstellbare Dokumente',
+      recoverNote: 'Das Programm wurde unerwartet beendet, bevor diese Arbeit gespeichert war. Beim Wiederherstellen wird jedes Dokument als neue Datei im Ordner „Daylight Recovered“ unter „Dokumente“ gespeichert und geöffnet. Die Originaldateien bleiben unverändert.',
+      recoverRestore: 'Wiederherstellen',
+      recoverRestoreAll: 'Alle wiederherstellen',
+      recoverDiscard: 'Löschen',
+      recoverDiscardAll: 'Alle löschen',
+      recoverNone: 'Nichts wiederherzustellen.',
+      editsCount: '{n} Änderung(en)',
     },
     fr: {
       settings: 'Paramètres',
@@ -198,6 +243,15 @@
       fontNamsan: 'Seoul Namsan (police Daylight)',
       fontSample: 'Portez ce vieux whisky ABC abc 123',
       uiFontHint: 'S’applique à tous les écrans de cette application (accueil, À propos, ruban et menus des éditeurs). Les polices du document se choisissent dans le document.',
+      moreRecent: 'Plus de documents récents', recoverBtn: 'Documents à récupérer', dockClose: 'Fermer',
+      recoverTitle: 'Documents récupérables',
+      recoverNote: 'Le programme s’est fermé de façon inattendue avant l’enregistrement de ce travail. La récupération enregistre chaque document comme nouveau fichier dans le dossier « Daylight Recovered » de Documents, puis l’ouvre. Les fichiers d’origine ne sont pas modifiés.',
+      recoverRestore: 'Récupérer',
+      recoverRestoreAll: 'Tout récupérer',
+      recoverDiscard: 'Supprimer',
+      recoverDiscardAll: 'Tout supprimer',
+      recoverNone: 'Rien à récupérer.',
+      editsCount: '{n} modification(s)',
     },
     es: {
       settings: 'Configuración',
@@ -240,6 +294,15 @@
       fontNamsan: 'Seoul Namsan (fuente de Daylight)',
       fontSample: 'El veloz murciélago ABC abc 123',
       uiFontHint: 'Se aplica a todas las pantallas de esta aplicación (inicio, Acerca de, la cinta y los menús de los editores). Las fuentes dentro de un documento se eligen en el documento.',
+      moreRecent: 'Más documentos recientes', recoverBtn: 'Documentos por recuperar', dockClose: 'Cerrar',
+      recoverTitle: 'Documentos recuperables',
+      recoverNote: 'El programa se cerró de forma inesperada antes de guardar este trabajo. Al recuperar, cada documento se guarda como un archivo nuevo en la carpeta «Daylight Recovered» de Documentos y se abre. Los archivos originales no se modifican.',
+      recoverRestore: 'Recuperar',
+      recoverRestoreAll: 'Recuperar todo',
+      recoverDiscard: 'Eliminar',
+      recoverDiscardAll: 'Eliminar todo',
+      recoverNone: 'Nada que recuperar.',
+      editsCount: '{n} edición(es)',
     },
     ru: {
       settings: 'Настройки',
@@ -282,6 +345,15 @@
       fontNamsan: 'Seoul Namsan (шрифт Daylight)',
       fontSample: 'Съешь же ещё этих булок ABC abc 123',
       uiFontHint: 'Применяется ко всем экранам приложения (стартовый экран, О программе, лента и меню редакторов). Шрифты внутри документа выбираются в документе.',
+      moreRecent: 'Больше недавних документов', recoverBtn: 'Документы для восстановления', dockClose: 'Закрыть',
+      recoverTitle: 'Документы, доступные для восстановления',
+      recoverNote: 'Программа неожиданно завершилась до сохранения этой работы. При восстановлении каждый документ сохраняется как новый файл в папке «Daylight Recovered» в «Документах» и открывается. Исходные файлы не изменяются.',
+      recoverRestore: 'Восстановить',
+      recoverRestoreAll: 'Восстановить все',
+      recoverDiscard: 'Удалить',
+      recoverDiscardAll: 'Удалить все',
+      recoverNone: 'Восстанавливать нечего.',
+      editsCount: 'Изменений: {n}',
     },
   };
   // one dictionary for the UI language, English for anything that is not translated
@@ -311,6 +383,30 @@
     const arr = (list || []).map((r, i) => Object.assign({ pos: i }, r));
     return arr.filter((r) => r.pin).concat(arr.filter((r) => !r.pin));
   }
+  const RECENT_LIMIT = 5; // the start screen shows this many recent documents; the whole list is behind "more" (the dock)
+  // pinned first (sortRecents), then the first `limit` rows for the start screen; more = how many are left for the dock
+  function recentView(list, limit) {
+    const rows = sortRecents(list);
+    return { rows, shown: rows.slice(0, limit), more: Math.max(0, rows.length - limit) };
+  }
+  // epoch ms -> 'YYYY-MM-DD HH:MM' in local time ('' for anything that is not a time)
+  function fmtDateTime(ms) {
+    const d = new Date(Number(ms));
+    if (!isFinite(d.getTime())) return '';
+    const p2 = (n) => String(n).padStart(2, '0');
+    return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes());
+  }
+  // file extension -> kind of icon (recoverable documents have no format code, only the extension)
+  function kindOfExt(ext) {
+    const e = String(ext || '').toLowerCase();
+    if (/^(docx?|odt|rtf)$/.test(e)) return 'word';
+    if (/^(xlsx?|xlsm|ods|csv)$/.test(e)) return 'cell';
+    if (/^(pptx?|odp)$/.test(e)) return 'slide';
+    if (e === 'pdf') return 'pdf';
+    return 'other';
+  }
+  // '{n} edit(s)' + {n: 3}; unknown names stay as they are
+  function fillText(str, vars) { return String(str).replace(/\{(\w+)\}/g, (m, k) => (vars && Object.prototype.hasOwnProperty.call(vars, k) ? String(vars[k]) : m)); }
   // interface font: same rule as app/start.js (the shell checks again): letters (also Korean), digits, spaces and . _ ( ) + -
   const FONT_NAME = /^[\p{L}\p{N} ._()+\-]{1,80}$/u;
   const FONT_FALLBACK = 'system-ui, "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif';
@@ -323,7 +419,7 @@
     return t.type === 'system' ? (systemDark ? 'dark' : 'light') : t.type;
   }
 
-  if (typeof module !== 'undefined' && module.exports) { module.exports = { STR, strings, fmtDate, kindOf, baseName, dirName, sortRecents, themeTypeOf, ICON_OF, sanitizeFont, fontStack, langOf }; return; }
+  if (typeof module !== 'undefined' && module.exports) { module.exports = { STR, strings, fmtDate, kindOf, baseName, dirName, sortRecents, RECENT_LIMIT, recentView, fmtDateTime, kindOfExt, fillText, themeTypeOf, ICON_OF, sanitizeFont, fontStack, langOf }; return; }
 
   // ---------------------------------------------------------------- page
   const $ = (id) => document.getElementById(id);
@@ -331,6 +427,9 @@
   let S = strings('ko');
   let init = null;
   let recents = [];
+  let recovers = [];      // documents that can be recovered: [{id, title, ext, doctype, count, mtime}]
+  let dockMode = '';      // '' (closed) | 'recent' | 'recover'
+  let dockOpener = null;  // the button that opened the dock (gets the focus back)
   const systemDark = () => !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
 
   function demoApi() {
@@ -339,7 +438,11 @@
       { id: 1, path: 'D:\\Work\\월간 매출 집계.xlsx', type: 257, modifyed: '18.11.2026 09:12', pin: false, exist: true },
       { id: 2, path: 'C:\\Users\\demo\\Desktop\\분기 발표.pptx', type: 129, modifyed: '16.11.2026 17:40', pin: false, exist: true },
       { id: 3, path: 'C:\\Users\\demo\\Downloads\\계약서 초안.pdf', type: 513, modifyed: '10.11.2026 11:03', pin: false, exist: false },
+      { id: 4, path: 'C:\\Users\\demo\\Documents\\회의록 11월.docx', type: 65, modifyed: '09.11.2026 10:21', pin: false, exist: true },
+      { id: 5, path: 'D:\\Work\\예산안.xlsx', type: 257, modifyed: '08.11.2026 14:05', pin: false, exist: true },
+      { id: 6, path: 'C:\\Users\\demo\\Desktop\\제품 소개.pptx', type: 129, modifyed: '05.11.2026 16:48', pin: false, exist: true },
     ];
+    if (location.search.indexOf('few') >= 0) sample.length = 3;
     const noop = () => {};
     return {
       init: () => Promise.resolve({ product: 'Daylight Office', version: '0.0.1', settings: { lang: 'ko-KR', theme: 'theme-night', username: 'demo' },
@@ -347,6 +450,11 @@
         themes: [{ id: 'theme-system', ko: '시스템 설정 따르기', en: 'Follow the system', type: 'system' }, { id: 'theme-night', ko: '어둡게', en: 'Dark', type: 'dark' }, { id: 'theme-white', ko: '밝게', en: 'Light', type: 'light' }],
         effectiveTheme: new URLSearchParams(location.search).get('theme') === 'light' ? 'theme-white' : 'theme-night', themeType: new URLSearchParams(location.search).get('theme') === 'light' ? 'light' : 'dark', recents: new URLSearchParams(location.search).get('empty') ? [] : sample }),
       recents: () => Promise.resolve(sample), onRecents: noop, onMessage: noop, create: noop, openDialog: noop, openRecent: noop, explore: noop, pin: noop, remove: noop, removeAll: noop,
+      recovers: () => Promise.resolve(location.search.indexOf('norecover') >= 0 ? [] : [
+        { id: 'a-1', title: '분기 보고서.docx', ext: 'docx', doctype: 'word', count: 124, mtime: Date.now() - 3600e3 },
+        { id: 'a-2', title: '월간 매출 집계.xlsx', ext: 'xlsx', doctype: 'cell', count: 12, mtime: Date.now() - 26 * 3600e3 },
+        { id: 'a-3', title: 'form.pdf', ext: 'pdf', doctype: 'pdf', count: 4, mtime: Date.now() - 50 * 3600e3 }]),
+      onRecovers: noop, restore: noop, discard: noop,
       applySettings: noop, fonts: () => Promise.resolve(null), about: noop, log: noop, pathOf: () => '', openPaths: () => Promise.resolve(0), openUriList: () => Promise.resolve(0),
     };
   }
@@ -363,6 +471,7 @@
     for (const n of document.querySelectorAll('[data-i18n]')) n.textContent = S[n.getAttribute('data-i18n')] || '';
     for (const n of document.querySelectorAll('[data-i18n-label]')) { const t = S[n.getAttribute('data-i18n-label')] || ''; n.setAttribute('aria-label', t); n.title = t; }
     setZoneText(zoneState);
+    if ($('moreLabel')) { $('moreLabel').textContent = S.moreRecent + ' (' + recentView(recents, RECENT_LIMIT).rows.length + ')'; $('recoverLabel').textContent = S.recoverBtn; }
   }
   let zoneState = 'idle';
   function setZoneText(state) {
@@ -375,36 +484,104 @@
   function applyTheme(type) { document.documentElement.setAttribute('data-theme', type === 'light' ? 'light' : 'dark'); }
 
   // ---------------------------------------------------------------- recent list
+  // one row of a recent document (start screen and dock use the same)
+  function recentRow(r, fromDock) {
+    const li = el('li', 'row' + (r.exist === false ? ' missing' : ''));
+    const main = el('button', 'row-main');
+    main.type = 'button';
+    main.title = r.path + (r.exist === false ? '\n' + S.missing : '');
+    const k = kindOf(r.type);
+    main.appendChild(icon(ICON_OF[k], 'kind ' + k));
+    const info = el('span', 'info');
+    info.appendChild(el('b', null, baseName(r.path)));
+    info.appendChild(el('small', null, r.exist === false ? S.missing + ' \u00b7 ' + dirName(r.path) : dirName(r.path)));
+    main.appendChild(info);
+    main.appendChild(el('span', 'date', fmtDate(r.modifyed)));
+    main.addEventListener('click', () => { api.openRecent(r.pos, r.path); if (fromDock) closeDock(); });
+    li.appendChild(main);
+
+    const pin = el('button', 'row-btn' + (r.pin ? ' on' : '')); pin.type = 'button'; pin.title = r.pin ? S.unpin : S.pin;
+    pin.appendChild(icon('i-star')); pin.addEventListener('click', () => api.pin(r.pos, !r.pin));
+    const fold = el('button', 'row-btn'); fold.type = 'button'; fold.title = S.folder;
+    fold.appendChild(icon('i-folder')); fold.addEventListener('click', () => api.explore(r.path));
+    const del = el('button', 'row-btn'); del.type = 'button'; del.title = S.remove;
+    del.appendChild(icon('i-x')); del.addEventListener('click', () => api.remove(r.pos));
+    li.appendChild(pin); li.appendChild(fold); li.appendChild(del);
+    return li;
+  }
+  // start screen: at most RECENT_LIMIT rows, "more" (with the count) opens the dock when there are more
   function renderRecents() {
     const ul = $('list');
     ul.textContent = '';
-    const rows = sortRecents(recents);
-    $('empty').style.display = rows.length ? 'none' : 'block';
-    $('btnClear').style.display = rows.length ? '' : 'none';
-    for (const r of rows) {
-      const li = el('li', 'row' + (r.exist === false ? ' missing' : ''));
-      const main = el('button', 'row-main');
-      main.type = 'button';
-      main.title = r.path + (r.exist === false ? '\n' + S.missing : '');
-      const k = kindOf(r.type);
-      main.appendChild(icon(ICON_OF[k], 'kind ' + k));
-      const info = el('span', 'info');
-      info.appendChild(el('b', null, baseName(r.path)));
-      info.appendChild(el('small', null, r.exist === false ? S.missing + ' · ' + dirName(r.path) : dirName(r.path)));
-      main.appendChild(info);
-      main.appendChild(el('span', 'date', fmtDate(r.modifyed)));
-      main.addEventListener('click', () => api.openRecent(r.pos, r.path));
-      li.appendChild(main);
+    const v = recentView(recents, RECENT_LIMIT);
+    $('empty').style.display = v.rows.length ? 'none' : 'block';
+    for (const r of v.shown) ul.appendChild(recentRow(r, false));
+    $('btnMore').hidden = v.more <= 0;
+    $('moreLabel').textContent = S.moreRecent + ' (' + v.rows.length + ')';
+    if (dockMode === 'recent') renderDock();
+  }
+  // the recovery button: only when there is something to recover
+  function renderRecoverButton() {
+    $('btnRecover').hidden = !recovers.length;
+    $('recoverLabel').textContent = S.recoverBtn;
+    $('recoverCount').textContent = String(recovers.length);
+  }
 
-      const pin = el('button', 'row-btn' + (r.pin ? ' on' : '')); pin.type = 'button'; pin.title = r.pin ? S.unpin : S.pin;
-      pin.appendChild(icon('i-star')); pin.addEventListener('click', () => api.pin(r.pos, !r.pin));
-      const fold = el('button', 'row-btn'); fold.type = 'button'; fold.title = S.folder;
-      fold.appendChild(icon('i-folder')); fold.addEventListener('click', () => api.explore(r.path));
-      const del = el('button', 'row-btn'); del.type = 'button'; del.title = S.remove;
-      del.appendChild(icon('i-x')); del.addEventListener('click', () => api.remove(r.pos));
-      li.appendChild(pin); li.appendChild(fold); li.appendChild(del);
-      ul.appendChild(li);
+  // ---------------------------------------------------------------- dock (right side)
+  function recoverRow(it) {
+    const li = el('li', 'row recover');
+    const body = el('div', 'row-main');
+    const k = kindOfExt(it.ext);
+    body.appendChild(icon(ICON_OF[k], 'kind ' + k));
+    const info = el('span', 'info');
+    info.appendChild(el('b', null, it.title));
+    info.appendChild(el('small', null, fmtDateTime(it.mtime) + ' \u00b7 ' + fillText(S.editsCount, { n: it.count })));
+    body.appendChild(info);
+    li.appendChild(body);
+    const ok = el('button', 'btn small primary', S.recoverRestore); ok.type = 'button';
+    ok.addEventListener('click', () => api.restore(it.id));
+    const del = el('button', 'row-btn'); del.type = 'button'; del.title = S.recoverDiscard;
+    del.appendChild(icon('i-x')); del.addEventListener('click', () => api.discard(it.id));
+    li.appendChild(ok); li.appendChild(del);
+    return li;
+  }
+  function renderDock() {
+    const list = $('dockList');
+    list.textContent = '';
+    if (dockMode === 'recover') {
+      $('dockTitle').textContent = S.recoverTitle;
+      $('dockNote').textContent = S.recoverNote; $('dockNote').hidden = false;
+      for (const it of recovers) list.appendChild(recoverRow(it));
+      $('dockEmpty').textContent = S.recoverNone; $('dockEmpty').style.display = recovers.length ? 'none' : 'block';
+      $('btnClear').hidden = true;
+      $('btnRestoreAll').hidden = !recovers.length; $('btnDiscardAll').hidden = !recovers.length;
+    } else if (dockMode === 'recent') {
+      const rows = recentView(recents, RECENT_LIMIT).rows;
+      $('dockTitle').textContent = S.recent;
+      $('dockNote').hidden = true;
+      for (const r of rows) list.appendChild(recentRow(r, true));
+      $('dockEmpty').textContent = S.empty; $('dockEmpty').style.display = rows.length ? 'none' : 'block';
+      $('btnClear').hidden = !rows.length;
+      $('btnRestoreAll').hidden = true; $('btnDiscardAll').hidden = true;
     }
+  }
+  function openDock(mode, opener) {
+    dockMode = mode; dockOpener = opener || null;
+    renderDock();
+    $('dock').classList.add('open'); $('scrim').classList.add('open'); $('dock').setAttribute('aria-hidden', 'false');
+    $('dock').focus(); // the panel itself (Esc works from here; no focus ring on a button)
+  }
+  function closeDock() {
+    if (!dockMode) return;
+    dockMode = '';
+    $('dock').classList.remove('open'); $('scrim').classList.remove('open'); $('dock').setAttribute('aria-hidden', 'true');
+    if (dockOpener && !dockOpener.hidden) dockOpener.focus();
+    dockOpener = null;
+  }
+  function setRecovers(list) {
+    recovers = Array.isArray(list) ? list : [];
+    renderRecoverButton();
+    if (dockMode === 'recover') { if (recovers.length) renderDock(); else closeDock(); }
   }
 
   // ---------------------------------------------------------------- settings dialog
@@ -458,7 +635,7 @@
     init.settings = Object.assign({}, s, { uiFont: s.font });
     applyFont(s.font);
     S = strings(s.lang); document.documentElement.lang = langOf(s.lang);
-    applyStrings(); renderRecents();
+    applyStrings(); renderRecents(); renderRecoverButton(); if (dockMode) renderDock();
     applyTheme(themeTypeOf(s.theme, init.themes, systemDark())); // the shell also announces it (uitheme:changed) to every window
     $('dlgSettings').close();
   }
@@ -508,6 +685,14 @@
     $('btnAbout').addEventListener('click', () => api.about());
     $('btnOpen').addEventListener('click', () => api.openDialog());
     for (const b of document.querySelectorAll('.newcard')) b.addEventListener('click', () => api.create(b.getAttribute('data-kind')));
+    $('btnMore').addEventListener('click', () => openDock('recent', $('btnMore')));
+    $('btnRecover').addEventListener('click', () => openDock('recover', $('btnRecover')));
+    $('dockClose').addEventListener('click', closeDock);
+    $('scrim').addEventListener('click', closeDock);
+    // Esc closes the dock (a dialog that is open has its own Esc)
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && dockMode && !document.querySelector('dialog[open]')) { e.preventDefault(); closeDock(); } });
+    $('btnRestoreAll').addEventListener('click', () => api.restore('all'));
+    $('btnDiscardAll').addEventListener('click', () => api.discard('all'));
     $('btnClear').addEventListener('click', () => $('dlgClear').showModal());
     $('btnClearNo').addEventListener('click', () => $('dlgClear').close());
     $('btnClearYes').addEventListener('click', () => { api.removeAll(); $('dlgClear').close(); });
@@ -516,6 +701,7 @@
     $('formSettings').addEventListener('submit', (e) => { e.preventDefault(); applySettings(); });
     wireDrop();
     api.onRecents((list) => { recents = Array.isArray(list) ? list : []; renderRecents(); });
+    api.onRecovers(setRecovers);
     api.onMessage((cmd, param) => {
       if (cmd === 'font:changed') { init.settings.uiFont = String(param || ''); applyFont(init.settings.uiFont); }
       else if (cmd === 'uitheme:changed') { init.settings.theme = String(param); applyTheme(themeTypeOf(String(param), init.themes, systemDark())); }
@@ -533,5 +719,8 @@
     applyFont(d.settings.uiFont);
     recents = d.recents || [];
     wire(); applyStrings(); renderRecents();
+    api.recovers().then(setRecovers).catch(() => {});
+    // plain browser preview (no shell): ?dock=recent or ?dock=recover opens the dock at once
+    if (!window.startAPI) { const m = /[?&]dock=(recent|recover)/.exec(location.search); if (m) setTimeout(() => openDock(m[1], null), 250); }
   });
 })();
