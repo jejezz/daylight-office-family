@@ -32,7 +32,7 @@ if (!a.flags.has('skip-tests')) {
   C.step('3. headless checks (no window)');
   const needTree = new Set(['spell-check.js', 'frozen-check.js', 'pdf-password-check.js']); // these load x2t / the spell engine of an editor tree
   const py = C.capture(C.WIN ? 'python' : 'python3', ['--version']).code === 0; // frozen-check makes its test workbook with Python
-  const checks = ['start-check.js', 'start-page-check.js', 'about-check.js', 'spell-check.js', 'frozen-check.js', 'fonts-gen-check.js', 'dialog-text-check.js', 'backup-check.js', 'recovery-check.js', 'pdf-password-check.js'];
+  const checks = ['start-check.js', 'start-page-check.js', 'about-check.js', 'spell-check.js', 'frozen-check.js', 'fonts-gen-check.js', 'dialog-text-check.js', 'backup-check.js', 'recovery-check.js', 'pdf-password-check.js', 'filename-check.js'];
   const failed = [];
   for (const c of checks) {
     process.stdout.write('  ' + c);

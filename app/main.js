@@ -13,6 +13,7 @@ const APP_ICON = path.join(__dirname, 'assets', 'app.ico');
 const startMod = require('./start.js');
 const backup = require('./backup.js');
 const recovery = require('./recovery.js');
+const fileName = require('./filename.js'); // file names made from document titles
 const docsDir = () => path.join(x2t.dataDir(), 'docs'); // work folders of the document windows
 const BACKUP_KEEP = 50; // copies of overwritten files kept in <data>/backup
 const dialogText = require('./dialog-text.js');
@@ -386,9 +387,11 @@ ipcMain.handle('proto:save', async (e, o) => {
 ipcMain.handle('proto:print', async (e, o) => {
   const s = sessions.get(e.sender.id);
   if (!s) return { error: 2, msg: 'no session' };
-  const dir = path.join(s.work, 'print');
+  // The print copy is named after the document: the Windows print queue shows this file name as the name of the job. One folder
+  // per print job, so two jobs of the same document never share a file.
+  const dir = path.join(s.work, 'print', String(Date.now()));
   fs.mkdirSync(dir, { recursive: true });
-  const pdf = path.join(dir, 'print-' + Date.now() + '.pdf');
+  const pdf = path.join(dir, fileName.baseName(s.title, 'document') + '.pdf');
   const tmp = path.join(s.work, 'tmp-print-' + Date.now());
   const fromChanges = fs.existsSync(path.join(s.work, 'changes', 'changes0.json'));
   mainLog('print: x2t start fromChanges=' + fromChanges + ' json=' + String(o.params).slice(0, 200));
