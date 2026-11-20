@@ -24,12 +24,17 @@ The shell is feature-complete for the prototype scope: open / new / save / Save 
 ## Waiting for a window check by the user
 Drop zone opening documents; interface font on the start page / About / editors; font list refresh after installing a font; start page in the 6 new languages (long German / French texts); About shortcut Ctrl+Shift+F1; no menu bar and no "ONLYOFFICE" in the title bar.
 
-## Next (candidates, see COMPARISON.md section 8)
-1. PDF: the editor tree has `pdfeditor` and `sdkjs/pdf`, x2t handles PDF; missing is the open / save path (PDF is not in `KINDS`) and the bridge calls of the PDF editor. First a small open-only experiment. The "New PDF" card is still "coming soon".
-2. Own dialogs instead of `dialog.showMessageBox` (close confirmation with a Save button, errors, missing recent file), same look as the start screen. Do all of them at once.
-3. Document tabs (`WebContentsView`) and the "tabs / windows" setting (stored only, no effect yet).
-4. Performance tests (input latency, long documents, Korean typing).
-5. Print for xlsx / pptx, page range, paper; font-list generation (AllFonts.js generator, see EXPERIMENTS 53); packaging; recovery list; remember window size and position.
+## Next (candidates; updated 2026-11-20, the user decided to keep them in this list for now)
+Done since the old list (see PROGRESS): PDF open / save / form fields / password-protected files, own (Tabler) dialogs incl. close confirmation, saving onto the original file with a backup, recovery of unsaved work (startup dialog stays by decision + start screen button and dock), start screen with 5 recent documents and a dock, text rendering default, line spacing 1.0 for new Word documents.
+
+Candidates:
+1. **Printing a password-protected PDF.** The print path (`proto:print`) passes no password to x2t, so it probably fails or prints an unprotected / wrong file. Pass `viewer.savedPassword` (arrives as the 2nd argument of `Print`) the same way as `proto:save` does (password + savePassword is not wanted for a print copy: check what x2t does with only `password`, it removed the protection when saving).
+2. **Recovery of password-protected PDFs.** Now they are not offered (merging the edits needs the password, which is never stored). Needs a themed dialog with a password field (`dialog-window.js` has buttons only), then `recoverOne` with `password` + `savePassword`.
+3. **Space after a paragraph (10 pt) of new Word documents.** Only the line spacing was changed to 1.0 (`tools/templates/apply.py`); the template still has `w:after="200"`. Decide whether it should be 0 or 8 pt; same script.
+4. Document tabs (`WebContentsView`) and the "tabs / windows" setting (stored only, no effect yet).
+5. Performance tests (input latency, long documents, Korean typing).
+6. Print for xlsx / pptx, page range, paper; printing a PDF in general is not checked (EXPERIMENTS: print route was checked for docx only).
+7. Smaller things noted on the way: the editors' default text rendering is set by `preload.js` only where nothing is stored (users who once pressed Apply in Advanced settings keep "like Windows"); only the first-run state of a fresh profile has not been checked; translations other than ko / en are not reviewed by native speakers; the recovered / temporary work folders hold unencrypted edits for up to 3 days (30 days with edits).
 
 ## Notes
 - No other repository is read: the editor tree (x2t, web-apps, sdkjs, dictionaries) is made in this repo's git-ignored external/ by scripts/prepare-upstream.js.
