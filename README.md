@@ -52,7 +52,7 @@ npm run build
 npm run execute
 ```
 
-명령은 이 4개뿐이고 Windows·macOS 가 같습니다. 옵션은 `--` 뒤에 붙입니다(`npm run execute -- --docx 파일`).
+명령은 이 4개뿐이고 Windows·macOS 가 같습니다. 모두 저장소 루트에서 실행하며 `app/` 로 이동할 필요가 없습니다(`npm start` 는 `npm run execute` 의 별칭, `npm run app:install` 은 `app/` 의 `npm ci` 만 따로 실행). 옵션은 `--` 뒤에 붙입니다(`npm run execute -- --docx 파일`).
 
 | 명령 | 하는 일 |
 | --- | --- |

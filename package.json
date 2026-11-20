@@ -6,6 +6,8 @@
     "bootstrap": "node scripts/bootstrap.js",
     "build": "node scripts/build.js",
     "execute": "node scripts/run.js",
-    "distro": "node scripts/distro.js"
+    "distro": "node scripts/distro.js",
+    "start": "node scripts/run.js",
+    "app:install": "npm ci --prefix app --no-audit --no-fund"
   }
 }
