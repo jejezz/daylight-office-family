@@ -14,12 +14,24 @@ const todo = (m) => { console.log('  missing: ' + m); problems.push(m); };
 
 console.log('Daylight Office (Electron shell) bootstrap' + (check ? '  [check only]' : '') + '   ' + process.platform + '/' + process.arch);
 
+const WIN = process.platform === 'win32';
+// Node, Python and Git are system programs: bootstrap only checks them and says how to install them (open a NEW terminal afterwards)
+const HOWTO = WIN ? {
+  node: 'install Node.js 20 or newer: winget install OpenJS.NodeJS.LTS  (or nodejs.org), then open a new terminal',
+  python: 'install Python 3: winget install Python.Python.3.12  (or python.org, tick "Add python.exe to PATH"), then open a new terminal',
+  git: 'winget install Git.Git  (or git-scm.com)',
+} : {
+  node: 'install Node.js 20 or newer: brew install node  (or nodejs.org), then open a new terminal',
+  python: 'install Python 3: brew install python  (or python.org), then open a new terminal',
+  git: 'brew install git  (or xcode-select --install)',
+};
+
 C.step('1. tools');
-if (C.nodeMajor() >= 20) C.ok('node ' + process.version); else todo('node 20 or newer (found ' + process.version + ')');
+if (C.nodeMajor() >= 20) C.ok('node ' + process.version); else todo('node 20 or newer (found ' + process.version + ') - ' + HOWTO.node);
 const npmv = C.capture(C.npmCmd(), ['--version']);
-if (npmv.code === 0) C.ok('npm ' + npmv.out.trim()); else todo('npm (comes with Node.js)');
+if (npmv.code === 0) C.ok('npm ' + npmv.out.trim()); else todo('npm (comes with Node.js) - ' + HOWTO.node);
 const gitv = C.capture('git', ['--version']);
-if (gitv.code === 0) C.ok(gitv.out.trim()); else C.say('git not found (only needed to clone / commit)');
+if (gitv.code === 0) C.ok(gitv.out.trim()); else C.say('git not found (only needed to clone / commit) - ' + HOWTO.git);
 
 C.step('2. app/node_modules (Electron, and rcedit that brands the installer exe)');
 const rceditExe = path.join(C.APP, 'node_modules', 'rcedit', 'bin', 'rcedit-x64.exe');
@@ -48,7 +60,7 @@ else {
 
 C.step('2c. Python 3 + Pillow + numpy (branded tree steps)');
 const py = C.pythonCmd();
-if (!py) todo('Python 3 (python.org, or brew install python)');
+if (!py) todo('Python 3 - ' + HOWTO.python);
 else if (C.capture(py, ['-c', 'import PIL, numpy']).code === 0) C.ok(C.capture(py, ['--version']).out.trim() + ', Pillow, numpy');
 else if (check) todo('Python packages Pillow and numpy (run without --check-only)');
 else {

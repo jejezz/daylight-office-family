@@ -50,6 +50,20 @@ Electron main + preload (window.AscDesktopEditor 재구현)
 
 필요한 것: Windows x64 또는 macOS(Apple Silicon), Node.js 20 이상(macOS: `brew install node@22`), git, Python 3(테마·아이콘 단계용, `bootstrap` 이 Pillow·numpy 를 설치). 다른 저장소는 필요 없습니다.
 
+Node.js·git·Python 3 은 시스템 프로그램이라 `bootstrap` 이 설치하지 않습니다. Node 가 없으면 `npm` 도 없어서 `bootstrap` 을 실행할 수 없으므로 **먼저** 직접 설치하고 터미널을 새로 여세요. (Python 은 없어도 `bootstrap` 이 안내를 출력합니다.)
+
+```powershell
+# Windows (PowerShell)
+winget install OpenJS.NodeJS.LTS
+winget install Git.Git
+winget install Python.Python.3.12
+```
+
+```bash
+# macOS
+brew install node git python
+```
+
 ```bash
 git clone https://github.com/jejezz/daylight-office-family2
 cd daylight-office-family2
