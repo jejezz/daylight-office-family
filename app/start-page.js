@@ -495,7 +495,7 @@
   // file extension -> kind of icon (recoverable documents have no format code, only the extension)
   function kindOfExt(ext) {
     const e = String(ext || '').toLowerCase();
-    if (/^(docx?|odt|rtf)$/.test(e)) return 'word';
+    if (/^(docx?|odt|rtf|hwpx?)$/.test(e)) return 'word';
     if (/^(xlsx?|xlsm|ods|csv)$/.test(e)) return 'cell';
     if (/^(pptx?|odp)$/.test(e)) return 'slide';
     if (e === 'pdf') return 'pdf';

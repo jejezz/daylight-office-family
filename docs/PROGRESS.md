@@ -348,3 +348,29 @@
 - 주의: Electron 은 `APPDATA` 환경 변수를 바꿔도 사용자 폴더를 바꾸지 않는다. `--user-data-dir` 를 써야 한다.
 
 - bootstrap now makes the editor tree by default (`--skip-upstream` to skip). Reason: in Windows PowerShell npm can swallow the `--`, so `--prepare-upstream` never reached the script and the tree was reported missing on a fresh clone. The old flag is still accepted. Checked: `--check-only` and syntax only; the full download was not re-run on a clean clone.
+
+## 2026-11-21 - HWP/HWPX support test (x2t headless, DOCX output; no window)
+- Method: `tests/hwp-convert.js` runs `converter/x2t.exe` of the editor tree (HWPFile.dll) on every sample -> DOCX (format 65), 4 jobs, 120 s timeout. `tests/hwp-analyze.py` opens each DOCX and counts tables/pictures/equations/footnotes/headers/columns/text boxes; for HWPX it also counts the same things in the source XML. Samples: 486 files re-downloaded (the earlier 563 were deleted with the sibling folder; rhwp gave 357 instead of 434) into `external/hwp-samples/` (git-ignored, copyright stays with each source repo). Results: `build/hwp-test/results.json`, `analysis.json`.
+- NOT done: no window test. The current Electron app has no hwp/hwpx entry in its open-kind table (`app/main.js` KINDS), so it cannot open them yet; "display quality" and "edit" are therefore unverified. Counts below are structural (not a visual comparison); source counts for HWPX are rough (shapes are counted as pictures in the DOCX).
+- Result 419 / 486 produced a DOCX. Median 0.12 s, almost all < 1.6 s.
+
+| group | files | DOCX made | failed |
+|---|---|---|---|
+| hwplib (HWP 5) | 44 | 43 | 1 timeout (the 10 MB `big_file.hwp`, > 120 s) |
+| hwpxlib (HWPX) | 49 | 49 | 0 |
+| pyhwp (HWP 5) | 36 | 30 | 5 timeouts (small 8-30 KB files: aligns, multicolumns x2, shapecomponent-rect-fill, shapeline), 1 exit 80 (password) |
+| rhwp HWP | 194 | 136 | 58 exit 80 = all HWP 3.0 files (magic "HWP Document File"); every one of the 58 fails, 0 succeed |
+| rhwp HWPX | 163 | 161 | 1 exit 80 (hostile row/col fuzz), 1 crash 0xC0000005 (fuzz `zone_switch_ladder`) |
+
+- Works: HWP 5.x (CFB) and HWPX, including a 7 MB real document (110 tables, 567 pictures, 38 text boxes, 72 media, 50k chars, 1.0 s). In the 210 HWPX with comparable counts, table counts equal the source in all 210; text volume equals the source in the median (ratio 1.0), 44 files < 0.5 (many are tiny or contain shapes/fields; e.g. `sample1.hwpx` 1034 -> 43 chars, `issue2439` 12111 -> 193 chars: suspects of lost text, to check visually).
+- Totals in produced DOCX: 721 tables, 759 drawings, 25 equations, 6 footnote refs, 95 text boxes, 3 header files, 5 multi-column sections. 72 DOCX have ~no text (blank or tiny feature samples; `blank.hwp` is truly empty; the others could not be judged without a source reference).
+- Fails: HWP 3.0 (old format) unsupported; password-protected HWP -> exit 80 (no password path); a few small HWP files hang x2t (timeout, risk: the app must kill it and say so); one HWPX crashes x2t; 10 MB HWP did not finish in 120 s (re-run with 500 s, see below).
+- Save: x2t has no HWP/HWPX writer (no save symbols), so editing means "open -> converted to DOCX -> save as DOCX/PDF"; original HWP is never rewritten.
+- Recommendation (choice 1 first): (1) wire `hwp`/`hwpx` into the open path as import-only (convert to DOCX in memory, title with .docx on save, tell the user once that HWP is not written back), with a timeout+kill and clear messages for password / HWP 3 / failure. Then do the window pass (tables, pictures, text boxes, equations, footnotes, headers, columns) on the suspect files above. (2) HWPX writing (hwpxlib/python-hwpx) and (3) rhwp as viewer: only decide after the window pass shows how much is lost; they cost much more and the user must choose the direction first.
+- Re-run of the 10 MB `big_file.hwp` with a 500 s timeout: exit 0 after 331 s, DOCX 4.5 MB. So it is not a hang but very slow (5.5 min); the app needs progress display / cancel for big HWP. The 5 small pyhwp timeouts were not re-run with a longer limit (may be slow or real hangs).
+
+## 2026-11-21 - HWP/HWPX wired into the app as import-only (headless checked, window NOT tried)
+- `app/main.js`: `hwp`/`hwpx` added to KINDS (word editor, `hwp: true`). Open = x2t -> Editor.bin like doc/odt. No save format for hwp, so Ctrl+S falls into the Save As dialog with DOCX as default (PDF/ODT/RTF also offered); after saving, the document becomes the new file. The original HWP is never written. Open dialog filters, drag and drop, command-line files use KINDS, so they accept .hwp/.hwpx now. Start page: recent-list icon of hwp/hwpx = Word.
+- `app/x2t.js`: `timeoutMs` kills x2t and returns code `'TIMEOUT'`. HWP timeout = 60 s + 40 s per MB (measured 331 s for 10 MB; small hanging files end after 60 s).
+- HWP 3.0 (magic "HWP Document File") is refused before x2t with a clear message; other failures (password, damaged, timeout, crash) show one hint text plus the x2t code. Once per run an info dialog says the HWP is opened as a converted copy and saving writes DOCX/PDF. 3 new texts in all 8 languages (`dialog-text-check` ALL PASS; only Korean/English wording is mine, others unreviewed).
+- `tools/hwp-open-check.js`: ALL PASS (hwpx/hwp5 -> Editor.bin, timeout kill, HWP 3 exit 80, wiring). Not done: window test (user to run), file association/installer entries for .hwp/.hwpx (not added: default-program choice is the user's), no progress/cancel UI for very large HWP, editor `filetype` is passed as `hwp` (check in the window that the editor accepts it; fall back to `docx` if not).

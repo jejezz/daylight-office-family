@@ -63,7 +63,17 @@ const KINDS = {
   // PDF (experiment, open only): x2t has no PDF -> Editor.bin target (every canvas code except 8193 = a reflowed Word document gives exit 88),
   // so the PDF editor gets the PDF bytes themselves as Editor.bin (the sdk opens a '%PDF' signature with its own viewer).
   pdf: { doctype: 'pdf', canvas: 0, fmt: 513, raw: true },
+  // HWP / HWPX: import only. x2t (HWPFile.dll) reads them, there is no writer, so Save always asks for a new DOCX / PDF
+  // (SAVE_FORMATS has no hwp entry -> canSaveCurrent is false -> Save As dialog, default docx). tests/hwp-convert.js
+  hwp: { doctype: 'word', canvas: 8193, fmt: 65, hwp: true }, hwpx: { doctype: 'word', canvas: 8193, fmt: 65, hwp: true },
 };
+// HWP 3.0 starts with "HWP Document File"; x2t refuses all of them (exit 80)
+function isHwp3(file) {
+  try { const fd = fs.openSync(file, 'r'); const b = Buffer.alloc(17); fs.readSync(fd, b, 0, 17, 0); fs.closeSync(fd); return b.toString('latin1') === 'HWP Document File'; } catch (e) { return false; }
+}
+// measured (docs/PROGRESS.md 2026-11-21): 10 MB took 331 s, some small files never end -> 60 s + 40 s per MB, then x2t is killed
+function hwpTimeoutMs(file) { try { return 60000 + Math.ceil(fs.statSync(file).size / 1048576) * 40000; } catch (e) { return 120000; } }
+let hwpNoteShown = false;
 const sessions = new Map(); // webContents.id -> session
 let docSeq = 0;
 
@@ -72,6 +82,7 @@ async function convertToBin(file) {
   const ext = path.extname(file).slice(1).toLowerCase();
   const kind = KINDS[ext];
   if (!kind) return { ok: false, msg: 'unsupported extension .' + ext };
+  if (kind.hwp && isHwp3(file)) return { ok: false, msg: dialogTexts().hwp3Detail };
   const work = path.join(x2t.dataDir(), 'docs', Date.now() + '-' + (++docSeq));
   fs.mkdirSync(work, { recursive: true });
   const bin = path.join(work, 'Editor.bin');
@@ -80,10 +91,10 @@ async function convertToBin(file) {
   let r;
   if (kind.raw) { // no conversion: the file itself is the document data
     try { fs.copyFileSync(file, bin); r = { code: 0, stdout: '', stderr: '' }; } catch (e) { r = { code: 1, stdout: '', stderr: String(e.message) }; }
-  } else r = await x2t.runX2t({ from: file, to: bin, format: kind.canvas, tempDir: path.join(work, 'tmp'), fontsDir: FONTS, upstream: UPSTREAM });
+  } else r = await x2t.runX2t({ from: file, to: bin, format: kind.canvas, tempDir: path.join(work, 'tmp'), fontsDir: FONTS, upstream: UPSTREAM, timeoutMs: kind.hwp ? hwpTimeoutMs(file) : 0 });
   const ok = r.code === 0 && fs.existsSync(bin);
   mainLog('convert ' + file + ' -> exit=' + r.code + ' bin=' + ok + (ok ? '' : ' ' + (r.stdout + r.stderr).slice(0, 300)));
-  return { ok, work, bin, kind, ext, msg: ok ? '' : 'x2t exit ' + r.code };
+  return { ok, work, bin, kind, ext, msg: ok ? '' : (kind.hwp ? dialogTexts().hwpFailedDetail + '\n\n' : '') + 'x2t exit ' + r.code };
 }
 
 // Pages of this app never open windows, navigate away or download by themselves: documents are opened by the shell.
@@ -212,6 +223,10 @@ async function openFile(file, opts) {
   const w = createDocWindow({
     work: c.work, bin: c.bin, kind: c.kind, ext: c.ext, source: file, title: path.basename(file), saving: false, isNew,
   });
+  if (c.kind.hwp && !hwpNoteShown) { // once per run: HWP is import only
+    hwpNoteShown = true;
+    noticeDialog(w, path.basename(file), dialogTexts().hwpImportNote).catch(() => {});
+  }
   if (!isNew) recentAdd(file); // a new document joins the list when it is saved for the first time
   return w;
 }
