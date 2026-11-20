@@ -1,8 +1,10 @@
-"""New document templates: default line spacing 1.0 instead of 1.15.
+"""New document templates: default paragraph spacing of new Word documents (line 1.0, no space after a paragraph).
 
 The Word template of every language (converter/empty/<lang>/new.docx) sets the paragraph default in word/styles.xml to
-<w:spacing w:after="200" w:line="276" w:lineRule="auto"/>: line 276 = 1.15 lines, after 200 = 10 pt. Only the line value is
-changed (240 = 1.0 line); the space after a paragraph stays as it is. Documents that already exist keep their own spacing.
+<w:spacing w:after="200" w:line="276" w:lineRule="auto"/>: line 276 = 1.15 lines, after 200 = 10 pt.
+Here: line 240 (1.0 line) and after 0 (the "No Spacing" look of Word). Change LINE / AFTER below to taste (twips of a point:
+20 = 1 pt, 80 = 4 pt, 160 = 8 pt, 200 = 10 pt; line 240 = single, 276 = 1.15, 360 = 1.5).
+Documents that already exist keep their own spacing.
 
     python tools/templates/apply.py --app build/app.new
 """
@@ -13,12 +15,17 @@ import re
 import sys
 import zipfile
 
-OLD = '<w:spacing w:after="200" w:line="276" w:lineRule="auto"/>'
-NEW = '<w:spacing w:after="200" w:line="240" w:lineRule="auto"/>'
+LINE = 240   # w:line, in 240ths of a line (240 = 1.0)
+AFTER = 0    # w:after, in twentieths of a point (0 = none, 200 = 10 pt)
+
+TEMPLATE = '<w:spacing w:after="%d" w:line="%d" w:lineRule="auto"/>'
+NEW = TEMPLATE % (AFTER, LINE)
+# what a template can look like before: the upstream one, and the earlier results of this script (older builds)
+KNOWN_OLD = [TEMPLATE % (200, 276), TEMPLATE % (200, 240)]
 
 
 def patch_docx(path):
-    """Returns 'changed', 'already' or raises SystemExit when the template looks different from what we expect."""
+    """Returns 'changed' or 'already'; raises SystemExit when the template looks different from what we expect."""
     zin = zipfile.ZipFile(path)
     items = [(i, zin.read(i.filename)) for i in zin.infolist()]
     zin.close()
@@ -31,8 +38,9 @@ def patch_docx(path):
             if not m:
                 raise SystemExit(f"{path}: no pPrDefault in styles.xml (upstream template changed?)")
             block = m.group(0)
-            if OLD in block:
-                s = s[:m.start()] + block.replace(OLD, NEW) + s[m.end():]
+            old = next((o for o in KNOWN_OLD if o in block), None)
+            if old and NEW != old:
+                s = s[:m.start()] + block.replace(old, NEW) + s[m.end():]
                 state = 'changed'
             elif NEW in block:
                 state = 'already'
@@ -60,7 +68,7 @@ def main():
     for f in files:
         if patch_docx(f) == 'changed':
             n += 1
-    print(f"new.docx templates: line spacing 1.15 -> 1.0 in {n} of {len(files)} languages")
+    print(f"new.docx templates: line spacing {LINE / 240:.2f}, space after {AFTER / 20:g} pt in {n} of {len(files)} languages")
 
 
 if __name__ == '__main__':

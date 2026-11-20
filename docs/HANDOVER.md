@@ -30,7 +30,7 @@ Done since the old list (see PROGRESS): PDF open / save / form fields / password
 Candidates:
 1. (done 2026-11-20, waits for the user's check in the app) Printing a password-protected PDF: `Print` passes the password to `proto:print`, x2t gets `password` only (unprotected print copy), the copy is deleted after printing. See PROGRESS.
 2. **Recovery of password-protected PDFs.** Now they are not offered (merging the edits needs the password, which is never stored). Needs a themed dialog with a password field (`dialog-window.js` has buttons only), then `recoverOne` with `password` + `savePassword`.
-3. **Space after a paragraph (10 pt) of new Word documents.** Only the line spacing was changed to 1.0 (`tools/templates/apply.py`); the template still has `w:after="200"`. Decide whether it should be 0 or 8 pt; same script.
+3. (done 2026-11-20, waits for the user's check in the app) Space after a paragraph of new Word documents: now 0 (`AFTER` in `tools/templates/apply.py`, with `LINE`).
 4. (dropped) Document tabs: decided on 2026-11-20 not to build them, every document keeps its own window. The stored `editorwindowmode` setting has no effect and no control in the settings dialog; leave it.
 5. Performance tests (input latency, long documents, Korean typing).
 6. Print for xlsx / pptx, page range, paper; printing a PDF in general is not checked (EXPERIMENTS: print route was checked for docx only).
