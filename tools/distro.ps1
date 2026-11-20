@@ -37,9 +37,11 @@ function Todo([string]$m) { Write-Host ('  TODO  ' + $m); [void]$problems.Add($m
 if ($OldRepo -eq '') {
   $d = $root
   while ($d -and -not $OldRepo) {
-    $c = Join-Path (Split-Path $d -Parent) 'daylight-office-family'
+    $p = Split-Path $d -Parent
+    if (-not $p) { break }   # reached the drive root: no old repo (it is optional)
+    $c = Join-Path $p 'daylight-office-family'
     if (Test-Path (Join-Path $c 'tools')) { $OldRepo = $c }
-    $d = Split-Path $d -Parent
+    $d = $p
   }
 }
 
