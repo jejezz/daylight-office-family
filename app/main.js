@@ -11,6 +11,8 @@ const about = require('./about.js');
 const TITLE_SUFFIX = ' - ' + about.brand.product;      // window title: "<document> - Daylight Office"
 const APP_ICON = path.join(__dirname, 'assets', 'app.ico');
 const startMod = require('./start.js');
+const dialogText = require('./dialog-text.js');
+const dialogWin = require('./dialog-window.js'); // themed (Tabler) dialogs; the system open / save dialogs stay native
 // Installed layout (see x2t.js): data goes to the user's data folder. Set before anything below uses x2t.dataDir().
 if (x2t.PACKAGED) {
   app.setPath('userData', path.join(app.getPath('appData'), 'Daylight Office')); // the package name of app/package.json is not a folder name for users
@@ -149,13 +151,13 @@ function createDocWindow(s) {
   // About is reached from the start screen)
   win.setMenuBarVisibility(false);
   win.webContents.on('will-navigate', (e, url) => { e.preventDefault(); mainLog('blocked navigation of the document window to ' + String(url).slice(0, 80)); });
+  // Not calling preventDefault keeps the window open: the question is asked asynchronously, then the window is closed again with
+  // s.forceClose set, and this handler lets that second close through.
   win.webContents.on('will-prevent-unload', (e) => {
-    const choice = dialog.showMessageBoxSync(win, {
-      type: 'warning', buttons: ['닫기 (저장 안 함)', '취소'], defaultId: 1, cancelId: 1,
-      title: s.title, message: '저장하지 않은 변경 사항이 있습니다.', detail: '저장하지 않고 닫으면 변경 사항이 사라집니다.',
-    });
-    mainLog('will-prevent-unload: choice=' + choice);
-    if (choice === 0) e.preventDefault();
+    if (s.forceClose) { e.preventDefault(); return; }
+    if (s.closeAsking) return; // the question is already on screen
+    s.closeAsking = true;
+    askCloseUnsaved(win, s).catch((err) => mainLog('close question failed: ' + err.message)).finally(() => { s.closeAsking = false; });
   });
   // Electron >= 35 passes one event object (the positional arguments are deprecated and print a warning).
   win.webContents.on('console-message', (d) => {
@@ -183,7 +185,8 @@ function maybeQuit() {
 async function openFile(file, opts) {
   const c = await convertToBin(file);
   if (!c.ok) {
-    dialog.showErrorBox('Open failed', file + '\n' + c.msg);
+    mainLog('open failed: ' + file + ' (' + c.msg + ')');
+    await noticeDialog(BrowserWindow.getFocusedWindow() || startWin, dialogTexts().openFailedMessage, file + '\n\n' + c.msg);
     return null;
   }
   // stale changes must never be applied to a new Editor.bin (fresh work dir, so normally none)
@@ -191,6 +194,9 @@ async function openFile(file, opts) {
   const isNew = !!(opts && opts.isNew);
   const w = createDocWindow({
     work: c.work, bin: c.bin, kind: c.kind, ext: c.ext, source: file, title: path.basename(file), saving: false, isNew,
+    // a PDF is saved onto its own file (incremental update of the original bytes, written via a .part file); the other editors
+    // keep the safe-copy rule until Save As (their save re-creates the whole file from Editor.bin)
+    inPlace: c.kind.doctype === 'pdf',
   });
   if (!isNew) recentAdd(file); // a new document joins the list when it is saved for the first time
   return w;
@@ -207,6 +213,8 @@ const SAVE_FORMATS = {
     { ext: 'pdf', code: 513, name: 'PDF (*.pdf)' }],
   slide: [{ ext: 'pptx', code: 129, name: 'PowerPoint (*.pptx)' }, { ext: 'odp', code: 131, name: 'OpenDocument Presentation (*.odp)' },
     { ext: 'pdf', code: 513, name: 'PDF (*.pdf)' }],
+  // PDF editor (experiment): Editor.bin is the PDF itself, x2t is expected to merge changes0.json into it
+  pdf: [{ ext: 'pdf', code: 513, name: 'PDF (*.pdf)' }],
 };
 const CANCEL_SAVE = 0x5678; // ASC_CONSTANT_CANCEL_SAVE: sdkjs just resets its saved index, no error shown
 const SAVE_IN_PLACE = process.argv.includes('--save-in-place');
@@ -215,7 +223,63 @@ const SAVE_IN_PLACE = process.argv.includes('--save-in-place');
 // (param "saveas=true;"), when a format is forced (fileType != 0) or when the opened format cannot be saved.
 // Plain Save writes to the source path ONLY after Save As (or with --save-in-place); until then it writes the
 // safe copy <work>/saved.<ext>, so the user's original file is never touched by a test run.
-ipcMain.handle('proto:save', async (e, o) => {
+// Themed dialog in the colours of the chosen theme: themedDialog(parentWindow, {title, message, detail, buttons:[{label, kind}], defaultId, cancelId})
+function themedDialog(parent, o) {
+  return dialogWin.show(parent, Object.assign({
+    dark: startMod.themeType(editorTheme()) === 'dark', lang: startSvc ? startSvc.editorLang() : 'ko',
+    uiFont: startMod.fontStack(startSvc ? startSvc.settings.uiFont : ''), fontCss: namsanCss(), // interface font of the settings ('' = default)
+  }, o));
+}
+
+// A message with one OK button (errors, "not supported"); the title is the product name. Resolves when it is closed.
+function noticeDialog(parent, message, detail) {
+  return themedDialog(parent, { title: about.brand.product, message, detail: detail || '', buttons: [{ label: dialogTexts().ok, kind: 'primary' }], defaultId: 0, cancelId: 0 });
+}
+
+// texts of the themed dialogs in the UI language of the settings (dialog-text.js; English where there is no translation)
+const dialogTexts = () => dialogText.textsFor(startSvc ? startSvc.settings.lang : 'ko-KR');
+
+// Closing a modified document: Save / Don't save / Cancel. Save runs the editor's own save (like Ctrl+S) and closes only when it worked.
+async function askCloseUnsaved(win, s) {
+  const tx = dialogTexts();
+  const c = await themedDialog(win, {
+    title: s.title, message: tx.unsavedMessage, detail: tx.unsavedDetail,
+    buttons: [{ label: tx.cancel, kind: 'link' }, { label: tx.discard, kind: 'danger' }, { label: tx.save, kind: 'primary' }], defaultId: 2, cancelId: 0,
+  });
+  mainLog('close-unsaved: choice=' + ['cancel', 'discard', 'save'][c]);
+  if (win.isDestroyed()) return;
+  if (c === 1) { s.forceClose = true; win.close(); return; }
+  if (c !== 2) return;
+  const r = await saveForClose(win, s);
+  mainLog('close-unsaved: save -> ' + r);
+  if (win.isDestroyed()) return;
+  if (r === 'saved') { s.forceClose = true; win.close(); }
+  else if (r === 'failed') {
+    await themedDialog(win, { title: s.title, message: tx.saveFailedMessage, detail: tx.saveFailedDetail, buttons: [{ label: tx.ok, kind: 'primary' }], defaultId: 0, cancelId: 0 });
+  } // 'canceled' (Save As dialog closed): just stay in the document
+}
+// Asks the editor to save and waits for the answer of proto:save: 'saved' | 'canceled' | 'failed'.
+// A document that has no file of its own to write to (new, or a format the safe-copy rule applies to) goes through Save As.
+function saveForClose(win, s) {
+  return new Promise((resolve) => {
+    const w = { started: false, done: (r) => { clearTimeout(timer); s.saveWaiter = null; resolve(r && r.error === 0 ? 'saved' : (r && r.canceled ? 'canceled' : 'failed')); } };
+    s.saveWaiter = w;
+    // the editor did not start a save (nothing to save, or it is busy): do not wait for ever
+    const timer = setTimeout(() => { if (s.saveWaiter === w && !w.started) w.done({ error: 2 }); }, 6000);
+    const asDialog = !(s.inPlace || SAVE_IN_PLACE);
+    (async () => {
+      for (const fr of win.webContents.mainFrame.framesInSubtree) {
+        try {
+          const ok = await fr.executeJavaScript('(function(){var e=window.Asc&&Asc.editor;if(!e||!e.asc_Save)return false;e.asc_Save(false,' + asDialog + ');return true;})()');
+          if (ok) return;
+        } catch (err) { /* not the editor frame */ }
+      }
+      if (s.saveWaiter === w) w.done({ error: 2 });
+    })();
+  });
+}
+
+async function protoSave(e, o) {
   const s = sessions.get(e.sender.id);
   if (!s) return { error: 2, msg: 'no session' };
   if (s.saving) return { error: 1, msg: 'save already running' };
@@ -224,7 +288,7 @@ ipcMain.handle('proto:save', async (e, o) => {
     const list = SAVE_FORMATS[s.kind.doctype] || [];
     const forced = (o && o.fileType) ? o.fileType : 0;
     const isSaveAs = /saveas=true/.test(String((o && o.param) || ''));
-    const canSaveCurrent = list.some((f) => f.ext === s.ext && f.ext !== 'pdf');
+    const canSaveCurrent = list.some((f) => f.ext === s.ext && (f.ext !== 'pdf' || s.kind.doctype === 'pdf'));
     let fmt = forced || s.saveFmt || s.kind.fmt;
     let target;
     if (isSaveAs || forced || !canSaveCurrent || s.isNew) {
@@ -270,7 +334,7 @@ ipcMain.handle('proto:save', async (e, o) => {
     let setSource = null;
     if (ok && (isSaveAs || forced || !canSaveCurrent || s.isNew)) {
       // the saved file becomes the document (a PDF is only an export: the editable document stays as it was)
-      if (fmt !== 513) {
+      if (fmt !== 513 || s.kind.doctype === 'pdf') {
         s.isNew = false;
         recentAdd(target);
         s.source = target; s.ext = path.extname(target).slice(1).toLowerCase(); s.saveFmt = fmt; s.inPlace = true;
@@ -282,6 +346,13 @@ ipcMain.handle('proto:save', async (e, o) => {
     }
     return { error: ok ? 0 : 2, target, code: r.code, setSource };
   } finally { s.saving = false; }
+}
+ipcMain.handle('proto:save', async (e, o) => {
+  const s = sessions.get(e.sender.id);
+  if (s && s.saveWaiter) s.saveWaiter.started = true;
+  const r = await protoSave(e, o);
+  if (s && s.saveWaiter) s.saveWaiter.done(r || {}); // the close-with-save flow waits for this
+  return r;
 });
 
 // Print: Editor.bin (+ flushed changes) -> PDF via x2t (format 513, jsonParams from sdkjs incl. isPrint) -> viewer window.
@@ -298,7 +369,11 @@ ipcMain.handle('proto:print', async (e, o) => {
   try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e2) { /* ignore */ }
   const ok = r.code === 0 && fs.existsSync(pdf);
   mainLog('print: x2t exit=' + r.code + ' ok=' + ok + (ok ? ' size=' + fs.statSync(pdf).size : ' ' + (r.stdout + r.stderr).slice(0, 300)));
-  if (!ok) { dialog.showErrorBox('Print failed', 'PDF conversion failed (x2t exit ' + r.code + ')'); return { error: 2, code: r.code }; }
+  if (!ok) {
+    const tx = dialogTexts();
+    await noticeDialog(BrowserWindow.fromWebContents(e.sender), tx.printFailedMessage, dialogText.fill(tx.printFailedDetail, { code: r.code }));
+    return { error: 2, code: r.code };
+  }
   // The editor's print panel already shows the page preview, so Print goes straight to the printer chosen there
   // (native app does the same); "use system dialog" shows the OS dialog instead. The PDF is loaded in a hidden
   // window with the Chromium PDF viewer and printed with webContents.print(). If that fails, show the viewer.
@@ -394,10 +469,10 @@ function showStartWindow() {
   createStartWindow();
 }
 // open dialog (File > Open of an editor, the start screen's Open button, Ctrl+O): every chosen file opens in a new window
-async function openFilesDialog(parent, defaultPath) {
+async function openFilesDialog(parent, defaultPath, onlyPdf) {
   const r = await dialog.showOpenDialog(parent || undefined, {
     properties: ['openFile', 'multiSelections'], defaultPath: defaultPath || undefined,
-    filters: [{ name: 'Office files', extensions: Object.keys(KINDS) }],
+    filters: onlyPdf ? [{ name: 'PDF', extensions: ['pdf'] }] : [{ name: 'Office files', extensions: Object.keys(KINDS) }],
   });
   if (!r.canceled) for (const f of r.filePaths) await openFile(f);
 }
@@ -406,20 +481,23 @@ async function openRecentParam(p, parent) {
   if (file && fs.existsSync(file)) { await openFile(file); return; }
   // the file was moved or deleted: say so (silently doing nothing looks like a broken list) and offer to drop the entry
   mainLog('recent file is gone: ' + path.basename(String(file)));
-  const r = await dialog.showMessageBox(parent || BrowserWindow.getFocusedWindow() || undefined, {
-    type: 'warning', message: '파일을 찾을 수 없습니다.', detail: String(file) + '\n\n파일이 이동했거나 삭제되었을 수 있습니다.',
-    buttons: ['목록에서 제거', '닫기'], defaultId: 1, cancelId: 1,
+  const tx = dialogTexts();
+  const r = await themedDialog(parent || BrowserWindow.getFocusedWindow() || startWin, {
+    title: about.brand.product, message: tx.fileMissingMessage, detail: dialogText.fill(tx.fileMissingDetail, { file: String(file) }),
+    buttons: [{ label: tx.close, kind: 'link' }, { label: tx.removeFromList, kind: 'secondary' }], defaultId: 0, cancelId: 0,
   });
-  if (r.response === 0) startSvc.removeByPath(file);
+  if (r === 1) startSvc.removeByPath(file);
   pushRecents();
 }
 function recentAdd(file) { if (startSvc) { startSvc.addRecent(file); pushRecents(); } }
 
 async function openNew(kind) {
+  // the 'form' card is now "Open PDF": a new PDF cannot be saved yet, and a document exported to PDF covers making one
+  if (kind === 'form') { await openFilesDialog(startWin, undefined, true); return; }
   const f = startSvc.createNew(kind, path.join(app.getPath('temp'), 'daylight-new'));
   if (!f) {
-    const pdf = kind === 'form';
-    dialog.showMessageBox(startWin || undefined, { type: 'info', message: pdf ? '새 PDF 만들기는 아직 지원하지 않습니다.' : '이 종류의 새 문서는 아직 지원하지 않습니다.', detail: pdf ? 'PDF 편집기 연결은 준비 중입니다. 문서·스프레드시트·프레젠테이션은 지금 만들 수 있습니다.' : String(kind) });
+    mainLog('start: new document of kind "' + String(kind).slice(0, 40) + '" is not supported');
+    await noticeDialog(startWin, dialogTexts().notSupportedMessage);
     return;
   }
   mainLog('start: new ' + kind + ' -> ' + path.basename(f));
@@ -565,7 +643,7 @@ ipcMain.on('editor:cmd', async (e, cmd, param) => {
     case 'create:new': {
       const kind = String(p || '');
       if (kind === 'word' || kind === 'cell' || kind === 'slide') await openNew(kind);
-      else dialog.showMessageBox(win || undefined, { type: 'info', message: '이 기능은 아직 지원하지 않습니다.', detail: '새로 만들기: ' + kind });
+      else { mainLog('create:new "' + kind.slice(0, 40) + '" is not supported'); noticeDialog(win, dialogTexts().notSupportedMessage); }
       break;
     }
     case 'open:recent': await openRecentParam(p, win); break;

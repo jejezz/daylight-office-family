@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ko" data-bs-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src data:; font-src file:">
+<title>Daylight</title>
+<link rel="stylesheet" href="assets/vendor/tabler/tabler.min.css">
+<link rel="stylesheet" href="dialog.css">
+</head>
+<body>
+<!-- Tabler basic modal, always shown; the page script fills it (dialog-page.js) -->
+<div class="modal show" tabindex="-1">
+  <div class="modal-dialog" role="alertdialog" aria-labelledby="dlg-title" aria-describedby="dlg-detail">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="dlg-title"></h5>
+        <button type="button" class="btn-close" id="dlg-x" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <div id="dlg-message"></div>
+        <div class="text-secondary" id="dlg-detail"></div>
+      </div>
+      <div class="modal-footer" id="dlg-footer"></div>
+    </div>
+  </div>
+</div>
+<script src="dialog-page.js"></script>
+</body>
+</html>

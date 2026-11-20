@@ -48,7 +48,7 @@ const apiUsed = all(/\bapi\.([A-Za-z]+)\b/g, js);
 const apiProvided = all(/^  ([A-Za-z]+):/gm, pre.slice(pre.indexOf('exposeInMainWorld')));
 expect('every startAPI function the page calls is provided by the preload', apiUsed.every((f) => apiProvided.indexOf(f) >= 0), apiUsed.filter((f) => apiProvided.indexOf(f) < 0).join(','));
 const kinds = all(/data-kind="([a-z]+)"/g, html);
-expect('the four new-document cards: word, cell, slide, form (PDF)', ['word', 'cell', 'slide', 'form'].every((k) => kinds.indexOf(k) >= 0) && kinds.length === 4, kinds.join(','));
+expect('the four cards: new word, cell, slide + open PDF (data-kind form)', ['word', 'cell', 'slide', 'form'].every((k) => kinds.indexOf(k) >= 0) && kinds.length === 4, kinds.join(','));
 expect('palette defined for dark and light', /:root\s*\{/.test(css) && /\[data-theme="light"\]/.test(css));
 // ---- dropped files (the bug: a whole FileList does not cross the isolated worlds, it arrives empty) ----
 expect('drop: the page asks for the path of each File (pathOf) and never hands a FileList / dataTransfer.files to the bridge',

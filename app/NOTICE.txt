@@ -24,6 +24,7 @@ Corresponding source: (a) upstream ONLYOFFICE Desktop Editors 10.0.0 sources, pl
 
 4. 포함된 다른 구성요소 / Other components
 Electron (MIT) 과 Chromium: 라이선스 전문은 정보 화면의 "Electron 라이선스", "Chromium 라이선스" 단추. / Electron (MIT) and Chromium: see the "Electron licence" and "Chromium licences" buttons.
+Tabler Core 1.7.5 (CSS of the dialog windows) - MIT License, (c) The Tabler Authors / codecalm.net (licence text: app/assets/vendor/tabler/LICENSE.txt).
 Phosphor Icons (Duotone) - MIT License, (c) 2023 Phosphor Icons (start screen icons; licence text: app/assets/icons/phosphor/LICENSE.txt).
 아이콘 일부: Icons designed by icons8.com (https://icons8.com).
 서울남산체 (SeoulNamsan) - 서울특별시 서울서체. 무료로 사용·배포할 수 있으나 유료 판매·양도는 금지됩니다. 가족·친지용 비상업 배포에만 포함합니다.
