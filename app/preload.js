@@ -41,7 +41,7 @@ if (!IS_START && arg('proto-font')) {
 // HEADER_EXTRA_PX further down (drawn over the first pixels of the gap above the ruler), so the whole ribbon sits inside the header.
 // The band colour differs per editor (blue / green / orange / red) and per theme, and every editor stylesheet defines all of the
 // --toolbar-header-* variables, so the colour is read from the tabs row itself and kept in sync. Raise / lower the number to taste.
-const HEADER_EXTRA_PX = 4;
+const HEADER_EXTRA_PX = 0; // the branded tree already leaves a header-coloured strip (palette.json toolbar-bottom-gap); this one is for trees without it
 if (!IS_START) {
   const css = '#toolbar{position:relative}#toolbar::after{content:"";position:absolute;left:0;right:0;top:100%;height:' + HEADER_EXTRA_PX +
     'px;background:var(--dl-header-bg,transparent);pointer-events:none;z-index:50}';

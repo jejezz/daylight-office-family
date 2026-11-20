@@ -1,7 +1,7 @@
 'use strict';
 // Headless reproduction of the frozen-pane save bug of the stock engine: x2t applies the changes
 // with the sdkjs that sits next to it (converter/DoctRenderer.config: <sdkjs>../editors/sdkjs</sdkjs>), so a stock tree is
-// expected to write a negative split; this check also shows when an upstream update fixes the bug. Usage: node tools\frozen-check.js
+// expected to write a negative split (engine patch sdkjs/0004 fixes it in the branded tree). Usage: node tools\frozen-check.js
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
@@ -12,6 +12,7 @@ const ROOT = x2t.ROOT;
 const PY = process.platform === 'win32' ? 'python' : 'python3';
 const TREES = [
   ['stock tree (unpatched engine)', x2t.UPSTREAM_DEFAULT],
+  ['branded tree (patched engine)', path.join(ROOT, 'build', 'app')], // made by npm run build; skipped when absent
 ];
 const work = path.join(ROOT, 'build', 'frozen-check');
 fs.rmSync(work, { recursive: true, force: true });
@@ -60,8 +61,9 @@ function panes(file) {
     expect(label + ': save through x2t of that tree', ok, 'exit ' + r.code);
     if (ok) { res[label] = panes(out); console.log('   ' + res[label].join(' | ')); }
   }
-  const stock = res[TREES[0][0]];
+  const stock = res[TREES[0][0]], brand = res[TREES[1][0]];
   if (stock) expect('stock tree: reproduces the bug (negative split)', stock.some((p) => /Split="-/.test(p)));
+  if (brand) expect('branded tree: no negative split, split kept (2 x 3)', brand.every((p) => !/Split="-/.test(p)) && brand.some((p) => /xSplit="2" ySplit="3"/.test(p)));
   console.log(fail ? 'FAILED: ' + fail : 'ALL PASS');
   process.exit(fail ? 1 : 0);
 })();

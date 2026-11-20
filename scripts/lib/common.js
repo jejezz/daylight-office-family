@@ -16,6 +16,16 @@ const say = (m) => console.log('  ' + m);
 
 // where this repo makes the stock editor tree (git-ignored)
 const stockTree = () => path.join(ROOT, 'external', 'upstream-' + UP_VER);
+// the branded editor tree (stock tree + our patches, theme, icons), made by scripts/make-branded.js
+const brandedTree = () => path.join(ROOT, 'build', 'app');
+// Python 3 for the branded-tree steps: '' when none is found
+function pythonCmd() {
+  for (const c of (WIN ? ['python', 'python3'] : ['python3', 'python'])) {
+    const r = capture(c, ['--version']);
+    if (r.code === 0 && /^Python 3/.test(r.out.trim())) return c;
+  }
+  return '';
+}
 const x2tName = () => (WIN ? 'x2t.exe' : 'x2t');
 const hasTree = (d) => fs.existsSync(path.join(d, 'editors', 'web-apps')) && fs.existsSync(path.join(d, 'converter', x2tName()));
 // --key value / --flag parser (no abbreviations). Returns { flags:Set, opts:{}, rest:[] }.
@@ -77,4 +87,4 @@ function stopStale(exe) {
   for (const p of pids) { try { process.kill(p, 'SIGKILL'); } catch (e) { /* already gone */ } }
 }
 
-module.exports = { ROOT, APP, UP_VER, WIN, MAC, step, ok, say, stockTree, x2tName, hasTree, parseArgs, readKV, electronPath, npmCmd, run, capture, nodeMajor, stopStale };
+module.exports = { ROOT, APP, UP_VER, WIN, MAC, step, ok, say, stockTree, brandedTree, pythonCmd, x2tName, hasTree, parseArgs, readKV, electronPath, npmCmd, run, capture, nodeMajor, stopStale };

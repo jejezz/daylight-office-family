@@ -1,6 +1,6 @@
 'use strict';
 // "Build" of the Electron shell: nothing to compile, so this makes the checkout ready to run and proves it works.
-// Usage: npm run build -- [--skip-tests]
+// Usage: npm run build -- [--skip-tests] [--skip-brand] [--force-brand]
 // Steps: 1 npm ci when needed  2 node --check of every app/*.js  3 headless checks (tools/*-check.js, no window)
 const path = require('path');
 const fs = require('fs');
@@ -49,11 +49,19 @@ if (!a.flags.has('skip-tests')) {
   if (failed.length) fail('checks failed: ' + failed.join(', '));
 }
 
+if (!a.flags.has('skip-brand')) {
+  C.step('4. branded editor tree (patches, theme, icons, engine -> build/app)');
+  if (!C.hasTree(tree)) fail('no editor tree to brand (run: npm run bootstrap -- --prepare-upstream)');
+  const margs = [path.join(__dirname, 'make-branded.js')];
+  if (!a.flags.has('force-brand')) margs.push('--if-stale');
+  if (C.run(process.execPath, margs) !== 0) fail('branded tree failed');
+}
+
 C.step('environment');
 const pkg = JSON.parse(fs.readFileSync(path.join(C.APP, 'package.json'), 'utf8'));
 let commit = C.capture('git', ['-C', C.ROOT, 'rev-parse', '--short', 'HEAD']).out.trim();
 if (C.capture('git', ['-C', C.ROOT, 'status', '--porcelain', '--untracked-files=no']).out.trim()) commit += ' (with uncommitted changes)';
 console.log('  shell:  daylight-office-family2 ' + commit);
 console.log('  node:   ' + process.version + '   electron: ' + pkg.devDependencies.electron + '   os: ' + process.platform + '/' + process.arch);
-console.log('  editor: ' + (C.hasTree(tree) ? 'tree ready' : 'no editor tree yet'));
+console.log('  editor: ' + (C.hasTree(C.brandedTree()) ? 'branded tree (build/app)' : C.hasTree(tree) ? 'stock tree only' : 'no editor tree yet'));
 console.log('\nBUILD OK. Next: npm run execute');

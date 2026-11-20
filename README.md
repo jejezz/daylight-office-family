@@ -48,7 +48,7 @@ Electron main + preload (window.AscDesktopEditor 재구현)
 
 ## 시작하기
 
-필요한 것: Windows x64 또는 macOS(Apple Silicon), Node.js 20 이상(macOS: `brew install node@22`), git. 다른 저장소는 필요 없습니다.
+필요한 것: Windows x64 또는 macOS(Apple Silicon), Node.js 20 이상(macOS: `brew install node@22`), git, Python 3(테마·아이콘 단계용, `bootstrap` 이 Pillow·numpy 를 설치). 다른 저장소는 필요 없습니다.
 
 ```bash
 git clone https://github.com/jejezz/daylight-office-family2
@@ -62,11 +62,25 @@ npm run execute
 
 | 명령 | 하는 일 |
 | --- | --- |
-| `npm run bootstrap` | 도구 확인, `npm ci`(Electron 39.8.10), 편집기 트리 준비, 이 PC 의 글꼴 목록 생성. 옵션: `--check-only`(확인만), `--prepare-upstream`(편집기 트리를 `external/` 에 내려받음, 약 300 MB) |
-| `npm run build` | 컴파일할 것은 없습니다. 패키지 설치, 문법 검사, 헤드리스 검사를 돌립니다(창 없음). 옵션: `--skip-tests` |
-| `npm run execute` | 시작 화면을 엽니다(**앱 창이 뜹니다**). 옵션: `--docx <파일>`, `--theme <id>`, `--autoquit <초>`, `--upstream <트리>`, `--no-font-gen`. `npm start` 도 같습니다. |
+| `npm run bootstrap` | 도구 확인(Node, git, Python), `npm ci`(Electron 39.8.10), Python 패키지 설치, 편집기 트리 준비, 이 PC 의 글꼴 목록 생성. 옵션: `--check-only`(확인만), `--prepare-upstream`(편집기 트리를 `external/` 에 내려받음, 약 300 MB) |
+| `npm run build` | 패키지 설치, 문법 검사, 헤드리스 검사(창 없음), 그리고 **브랜드 편집기 트리 `build/app` 만들기**(원본 트리 + 패치·테마·아이콘·한글 용어·엔진; 입력이 같으면 건너뜀, 첫 실행은 sdkjs 소스를 받아 빌드해 수십 분). 옵션: `--skip-tests`, `--skip-brand`, `--force-brand` |
+| `npm run execute` | 시작 화면을 엽니다(**앱 창이 뜹니다**). `build/app` 이 있으면 그것을 씁니다. 옵션: `--docx <파일>`, `--theme <id>`, `--autoquit <초>`, `--stock`(원본 트리로 실행), `--upstream <트리>`, `--no-font-gen`. `npm start` 도 같습니다. |
 | `npm run distro` | 설치 파일을 만듭니다(창은 열지 않음, 5~10분). 옵션: `--check-only`, `--version`, `--skip-tests`, `--stage-only`, `--keep-stage`, `--office-tree`, Windows 만 `--zip` |
 | `npm run app:install` | `app/` 의 `npm ci` 만 따로 실행합니다. |
+
+### 브랜드 편집기 트리 (`build/app`)
+
+원본 편집기 트리는 건드리지 않고 복사본에 아래를 적용합니다(`scripts/make-branded.js`).
+
+| 단계 | 내용 |
+| --- | --- |
+| `patches/web-apps/*.patch` | 리본 탭 숨김, 텍스트 경계(여백 표시), 눈금선, 표준 여백 25.4mm, 탐색 패널 페이지 썸네일 |
+| `tools/theme` | 테마 팔레트, 문서별 제목줄 색, 인터페이스 크기, 글꼴 |
+| `tools/icons` | Phosphor Duotone 아이콘을 아이콘 시트에 그려 넣기 |
+| `tools/ko` | 한국어 용어 보정 |
+| `patches/sdkjs/*.patch` | 엔진 패치(여백 경계, 눈금선, 쪽 썸네일, 틀 고정 저장 오류). `external/sdkjs` 를 받아 빌드해 교체 |
+
+Python 3(Pillow, numpy)과 git 이 필요합니다. 설치 파일도 이 트리를 담습니다.
 
 ### 편집기 트리
 
@@ -90,8 +104,9 @@ npm run execute
 | --- | --- |
 | `app/` | Electron 앱(main, preload, 시작·정보 화면, x2t 호출, 맞춤법) |
 | `scripts/` | npm 명령의 구현(Node, Windows·macOS 공용) |
-| `tools/` | 헤드리스 검사(`*-check.js`), 아이콘·글꼴 생성, Windows 설치 파일(`distro.ps1`, `package.ps1`, `installer/`) |
-| `assets/`, `tests/` | 서울남산체 글꼴, 시험용 문서 |
+| `patches/` | 편집기(web-apps)·엔진(sdkjs) 패치 |
+| `tools/` | 브랜드 단계(`theme/`, `icons/`, `ko/`), 헤드리스 검사(`*-check.js`), 글꼴 생성, Windows 설치 파일(`distro.ps1`, `package.ps1`, `installer/`) |
+| `assets/`, `tests/` | 서울남산체 글꼴, 아이콘 원본(`phosphor-duotone`), 사용자 CSS, 시험용 문서 |
 | `docs/` | 브리지 목록, 실험 기록, 비교, 진행 기록, 인수인계 |
 | `upstream-*.txt`, `upstream/` | 편집기 배포본의 고정 정보(크기·SHA-256·파일 매니페스트) |
 | `external/`, `build/`, `dist/`, `node_modules/` | git 에 넣지 않음. 스크립트로 각 PC 에서 다시 만듭니다. |

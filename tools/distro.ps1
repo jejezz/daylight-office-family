@@ -35,9 +35,9 @@ Step '1. prerequisites'
 if (Get-Command node -ErrorAction SilentlyContinue) { Ok ('node ' + (& node --version)) } else { Todo 'node not found (run npm run bootstrap)' }
 $electron = Join-Path $root 'app\node_modules\electron\dist\electron.exe'
 if (Test-Path $electron) { Ok 'electron (app\node_modules)' } else { Todo 'Electron is not installed (run npm run bootstrap)' }
-if ($OfficeTree -eq '') { $OfficeTree = Join-Path $root 'external\upstream-10.0.0.169' }
-if (Test-Path (Join-Path $OfficeTree 'converter\x2t.exe')) { Ok ('editor tree: ' + $OfficeTree) }
-else { Todo ('no editor tree at ' + $OfficeTree + ' (npm run bootstrap -- --prepare-upstream, or -OfficeTree <folder>)') }
+$checkTree = if ($OfficeTree -ne '') { $OfficeTree } else { Join-Path $root 'external\upstream-10.0.0.169' }
+if (Test-Path (Join-Path $checkTree 'converter\x2t.exe')) { Ok ('editor tree: ' + $checkTree + $(if ($OfficeTree -eq '') { ' (the installer ships build\app, the branded tree made in step 2)' } else { '' })) }
+else { Todo ('no editor tree at ' + $checkTree + ' (npm run bootstrap -- --prepare-upstream, or -OfficeTree <folder>)') }
 $iscc = Join-Path $root 'external\innosetup\ISCC.exe'
 if ($StageOnly -or (Test-Path $iscc)) { Ok ('Inno Setup ' + $iscc) } else { Todo 'Inno Setup compiler missing (npm run distro downloads it into external\innosetup)' }
 $pkg = Get-Content (Join-Path $root 'app\package.json') -Raw | ConvertFrom-Json
@@ -59,7 +59,8 @@ if ($LASTEXITCODE -ne 0) { throw 'build failed: fix the checks before making an 
 
 # ---- 3. layout + installer ----
 Step '3. tools\package.ps1'
-$pa = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $root 'tools\package.ps1'), '-Version', $Version, '-OfficeTree', $OfficeTree)
+$pa = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $root 'tools\package.ps1'), '-Version', $Version)
+if ($OfficeTree -ne '') { $pa += @('-OfficeTree', $OfficeTree) }
 if ($StageOnly) { $pa += '-StageOnly' }
 if ($Zip) { $pa += '-Zip' }
 $t0 = Get-Date

@@ -12,7 +12,7 @@
 # %APPDATA%\Daylight Office (the first start generates the font list for that PC, see app\main.js ensureFonts).
 param(
   [string]$Version = '',
-  [string]$OfficeTree = '',   # editor tree to ship; default: external\upstream-10.0.0.169
+  [string]$OfficeTree = '',   # editor tree to ship; default: build\app (branded) when it exists, else external\upstream-10.0.0.169
   [string]$ElectronDist = '', # default: app/node_modules/electron/dist
   [string]$Iscc = '',         # Inno Setup 6 compiler; default: external\innosetup\ISCC.exe
   [switch]$StageOnly,
@@ -33,7 +33,11 @@ $pkg = Get-Content (Join-Path $root 'app\package.json') -Raw | ConvertFrom-Json
 if ($Version -eq '') { $Version = $pkg.version }
 $electron = if ($ElectronDist -ne '') { $ElectronDist } else { Join-Path $root 'app/node_modules/electron/dist' }
 if (-not (Test-Path (Join-Path $electron 'electron.exe'))) { throw 'Electron is not installed: run npm run bootstrap' }
-if ($OfficeTree -eq '') { $OfficeTree = Join-Path $root 'external\upstream-10.0.0.169' }
+if ($OfficeTree -eq '') {
+  # the branded tree (npm run build makes it) when it exists, else the stock tree
+  $OfficeTree = Join-Path $root 'build\app'
+  if (-not (Test-Path (Join-Path $OfficeTree 'converter\x2t.exe'))) { $OfficeTree = Join-Path $root 'external\upstream-10.0.0.169' }
+}
 if (-not $OfficeTree -or -not (Test-Path (Join-Path $OfficeTree 'converter\x2t.exe'))) { throw 'no editor tree found (run npm run bootstrap -- --prepare-upstream, or pass -OfficeTree)' }
 Say ('version ' + $Version + ', editor tree ' + $OfficeTree)
 
@@ -61,7 +65,7 @@ foreach ($d in @('editors', 'converter', 'dictionaries', 'fonts')) {
   if (-not (Test-Path (Join-Path $OfficeTree $d))) { throw "editor tree has no $d folder" }
   Copy-Tree (Join-Path $OfficeTree $d) (Join-Path $office $d) @()
 }
-foreach ($f in @('LICENSE.txt', '3DPARTYLICENSE.txt')) { if (Test-Path (Join-Path $OfficeTree $f)) { Copy-Item (Join-Path $OfficeTree $f) $office } }
+foreach ($f in @('LICENSE.txt', '3DPARTYLICENSE.txt', 'daylight-user.css', 'BUILD-INFO.txt')) { if (Test-Path (Join-Path $OfficeTree $f)) { Copy-Item (Join-Path $OfficeTree $f) $office } }
 $namsan = Join-Path $root 'assets\fonts\seoul-namsan'
 if ((Test-Path $namsan) -and -not (Test-Path (Join-Path $office 'fonts\seoul_namsan_regular.ttf'))) {
   New-Item -ItemType Directory -Force (Join-Path $office 'fonts') | Out-Null

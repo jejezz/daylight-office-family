@@ -32,6 +32,17 @@ else if (npmv.code === 0) {
   if (electron) C.ok('electron installed: ' + electron); else todo('electron binary missing after npm ci');
 } else todo('app/node_modules (needs npm)');
 
+C.step('2b. Python 3 + Pillow + numpy (branded tree steps)');
+const py = C.pythonCmd();
+if (!py) todo('Python 3 (python.org, or brew install python)');
+else if (C.capture(py, ['-c', 'import PIL, numpy']).code === 0) C.ok(C.capture(py, ['--version']).out.trim() + ', Pillow, numpy');
+else if (check) todo('Python packages Pillow and numpy (run without --check-only)');
+else {
+  C.say('pip install -r requirements.txt ...');
+  if (C.run(py, ['-m', 'pip', 'install', '--user', '-r', path.join(C.ROOT, 'requirements.txt')]) !== 0 || C.capture(py, ['-c', 'import PIL, numpy']).code !== 0) todo('pip install of Pillow and numpy failed');
+  else C.ok('Pillow, numpy installed');
+}
+
 C.step('3. editor tree (external/upstream-*, made in this repo)');
 const tree = C.stockTree();
 if (C.hasTree(tree)) C.ok('editor tree: ' + tree);
@@ -51,5 +62,5 @@ else {
 }
 
 console.log('');
-if (!problems.length) console.log('READY. Next: npm run build (checks), npm run execute (start screen).');
+if (!problems.length) console.log('READY. Next: npm run build (checks + branded tree), npm run execute (start screen).');
 else { console.log('NOT READY: ' + problems.length + ' item(s) missing (listed above).'); process.exit(1); }

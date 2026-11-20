@@ -2,7 +2,7 @@
 
 ## 목표
 이전 방식은 ONLYOFFICE Desktop Editors 공식 설치본에 패치·덮어쓰기를 얹는 오버레이였다(Qt/CEF 네이티브 껍데기). 이 저장소는 그 **껍데기를 Electron 으로 대체**할 수 있는지 검증하고, 가능하면 구현한다. 편집 엔진(sdkjs)과 UI(web-apps)는 그대로 재사용한다.
-**이 저장소만 클론해도 빌드·실행·설치 파일 생성이 된다**(편집기 트리는 `external/` 에 스크립트로 받고, 글꼴·시험 문서는 `assets/`·`tests/` 에 있다). 다른 저장소는 필요 없다.
+**이 저장소만 클론해도 빌드·실행·설치 파일 생성이 된다**(브랜드 트리 `build/app` 은 `npm run build` 가 패치·테마·아이콘·엔진을 적용해 만든다)(편집기 트리는 `external/` 에 스크립트로 받고, 글꼴·시험 문서는 `assets/`·`tests/` 에 있다). 다른 저장소는 필요 없다.
 
 ## 명령 (Windows·macOS 공통)
 `npm run bootstrap`(클론 후 준비), `npm run build`, `npm run execute`(창이 뜸), `npm run distro`. 옵션은 `--` 뒤에. 구현은 `scripts/*.js`(Node), Windows 설치 파일만 `tools/distro.ps1`/`tools/package.ps1` 이 한다.

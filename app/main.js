@@ -157,9 +157,8 @@ function createDocWindow(s) {
     mainLog('will-prevent-unload: choice=' + choice);
     if (choice === 0) e.preventDefault();
   });
-  // Electron >= 35 passes one event object; older versions pass positional args.
-  win.webContents.on('console-message', (e, level, message, line, sourceId) => {
-    const d = (e && e.message !== undefined) ? e : { level, message, lineNumber: line, sourceId };
+  // Electron >= 35 passes one event object (the positional arguments are deprecated and print a warning).
+  win.webContents.on('console-message', (d) => {
     mainLog('console[' + d.level + '] ' + String(d.message).slice(0, 300) + ' @' + (d.sourceId || '') + ':' + (d.lineNumber || ''));
   });
   const q = new URLSearchParams({
@@ -451,8 +450,7 @@ function createStartWindow() {
   startWin.on('closed', () => { startWin = null; maybeQuit(); });
   startWin.on('page-title-updated', (e) => e.preventDefault());
   startWin.webContents.on('will-navigate', (e, url) => { e.preventDefault(); mainLog('blocked navigation of the start window to ' + String(url).slice(0, 80)); });
-  startWin.webContents.on('console-message', (e, level, message, line, sourceId) => {
-    const d = (e && e.message !== undefined) ? e : { level, message, lineNumber: line, sourceId };
+  startWin.webContents.on('console-message', (d) => {
     mainLog('start console[' + d.level + '] ' + String(d.message).slice(0, 300));
   });
   if (own) startWin.loadFile(path.join(__dirname, 'start.html'));

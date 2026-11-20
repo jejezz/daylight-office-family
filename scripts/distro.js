@@ -40,8 +40,8 @@ C.ok('node ' + process.version);
 const electron = C.electronPath();
 const electronApp = electron ? electron.replace(/\/Contents\/MacOS\/[^/]+$/, '') : '';
 if (electron && electronApp.endsWith('.app')) C.ok('electron ' + electronApp); else todo('Electron is not installed (npm run bootstrap)');
-const tree = a.opts['office-tree'] ? path.resolve(a.opts['office-tree']) : C.stockTree();
-if (C.hasTree(tree)) C.ok('editor tree: ' + tree); else todo('no editor tree at ' + tree + ' (npm run bootstrap -- --prepare-upstream)');
+let tree = a.opts['office-tree'] ? path.resolve(a.opts['office-tree']) : C.stockTree();
+if (C.hasTree(tree)) C.ok('editor tree: ' + tree + (a.opts['office-tree'] ? '' : ' (the package ships build/app, the branded tree, made by the build step)')); else todo('no editor tree at ' + tree + ' (npm run bootstrap -- --prepare-upstream)');
 C.ok('version ' + version);
 const brand = JSON.parse(fs.readFileSync(path.join(C.APP, 'brand.json'), 'utf8'));
 C.say('note  About screen says "modified ' + brand.modified + '" (app/brand.json): update it for a release');
@@ -56,6 +56,7 @@ C.step('2. build (syntax + headless checks)');
 const bargs = [path.join(__dirname, 'build.js')];
 if (a.flags.has('skip-tests')) bargs.push('--skip-tests');
 if (C.run(process.execPath, bargs) !== 0) fail('build failed: fix the checks before making a package');
+if (!a.opts['office-tree'] && C.hasTree(C.brandedTree())) tree = C.brandedTree(); // the build step made it
 
 // ---- 3. .app ----
 const t0 = Date.now();
@@ -89,7 +90,7 @@ for (const d of ['editors', 'converter', 'dictionaries', 'fonts']) {
   fs.mkdirSync(fd, { recursive: true });
   for (const f of fs.readdirSync(nd)) fs.copyFileSync(path.join(nd, f), path.join(fd, f === 'LICENSE.txt' ? 'SeoulNamsan-LICENSE.txt' : f));
 }
-for (const f of ['LICENSE.txt', '3DPARTYLICENSE.txt']) if (fs.existsSync(path.join(tree, f))) fs.copyFileSync(path.join(tree, f), path.join(res, 'office', f));
+for (const f of ['LICENSE.txt', '3DPARTYLICENSE.txt', 'daylight-user.css', 'BUILD-INFO.txt']) if (fs.existsSync(path.join(tree, f))) fs.copyFileSync(path.join(tree, f), path.join(res, 'office', f));
 // icon: app.ico (256 px PNG inside) -> daylight.icns; without it the app simply keeps Electron's icon name missing, so fail loudly
 {
   const tmp = path.join(stage, 'icon.iconset'); fs.mkdirSync(tmp);

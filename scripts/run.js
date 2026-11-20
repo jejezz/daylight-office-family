@@ -1,6 +1,7 @@
 'use strict';
 // Run the Electron shell (start screen by default).
-// Usage: npm run execute -- [--docx <file>] [--theme theme-night] [--autoquit <sec>] [--upstream <tree>] [--no-font-gen]
+// Usage: npm run execute -- [--docx <file>] [--theme theme-night] [--autoquit <sec>] [--stock] [--upstream <tree>] [--no-font-gen]
+//   --stock   use the stock editor tree instead of the branded one (build/app, made by npm run build)
 // The bridge log of every run is written to build/bridge-log/bridge-<time>.log. Opens an application window: run it only when you want one.
 const path = require('path');
 const fs = require('fs');
@@ -14,8 +15,9 @@ if (!electron) fail('Electron is not installed: run npm run bootstrap');
 
 let up = a.opts.upstream ? path.resolve(a.opts.upstream) : '';
 if (!up) {
-  const stock = C.stockTree();
-  if (fs.existsSync(path.join(stock, 'editors', 'web-apps'))) up = stock;
+  const stock = C.stockTree(), branded = C.brandedTree();
+  if (!a.flags.has('stock') && C.hasTree(branded)) up = branded;
+  else if (fs.existsSync(path.join(stock, 'editors', 'web-apps'))) up = stock;
   else fail('no editor tree found (run: npm run bootstrap -- --prepare-upstream)');
 }
 if (!fs.existsSync(path.join(up, 'editors', 'web-apps'))) fail('not an upstream-shaped tree: ' + up);
