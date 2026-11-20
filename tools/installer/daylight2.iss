@@ -70,6 +70,10 @@ korean.AssocOdp=OpenDocument 프레젠테이션 (.odp)
 english.AssocOdp=OpenDocument presentation (.odp)
 korean.AssocPdf=PDF 문서 (.pdf)
 english.AssocPdf=PDF document (.pdf)
+korean.AssocHwp=한글 문서 (.hwp) - 변환한 사본으로 열기, 저장은 DOCX/PDF
+english.AssocHwp=Hangul document (.hwp) - opened as a converted copy, saved as DOCX/PDF
+korean.AssocHwpx=한글 문서 (.hwpx) - 변환한 사본으로 열기, 저장은 DOCX/PDF
+english.AssocHwpx=Hangul document (.hwpx) - opened as a converted copy, saved as DOCX/PDF
 korean.AssocInfoTitle=파일 형식 연결에 대해
 english.AssocInfoTitle=About file type associations
 korean.AssocInfoSub=다음 화면에서 고르는 항목이 컴퓨터에 하는 일
@@ -108,6 +112,8 @@ Name: "assoc\pptx"; Description: "{cm:AssocPptx}"; Flags: unchecked
 Name: "assoc\ppt"; Description: "{cm:AssocPpt}"; Flags: unchecked
 Name: "assoc\odp"; Description: "{cm:AssocOdp}"; Flags: unchecked
 Name: "assoc\pdf"; Description: "{cm:AssocPdf}"; Flags: unchecked
+Name: "assoc\hwp"; Description: "{cm:AssocHwp}"; Flags: unchecked
+Name: "assoc\hwpx"; Description: "{cm:AssocHwpx}"; Flags: unchecked
 
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Excludes: "unins000.*"; Flags: recursesubdirs createallsubdirs ignoreversion
@@ -121,14 +127,14 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; IconFilename: "{a
 [Registry]
 ; ProgID and "Open with" entries only; the default program stays the user's choice. The ProgID is written when at least one type
 ; is selected, each type gets its own entry. Formats the shell opens: see KINDS in app\main.js.
-Root: HKA; Subkey: "Software\Classes\Daylight2.Document"; ValueType: string; ValueData: "{#AppName}"; Flags: uninsdeletekey; Tasks: assoc\docx assoc\doc assoc\odt assoc\rtf assoc\xlsx assoc\xls assoc\ods assoc\pptx assoc\ppt assoc\odp assoc\pdf
-Root: HKA; Subkey: "Software\Classes\Daylight2.Document\DefaultIcon"; ValueType: string; ValueData: "{app}\resources\app\assets\app.ico"; Tasks: assoc\docx assoc\doc assoc\odt assoc\rtf assoc\xlsx assoc\xls assoc\ods assoc\pptx assoc\ppt assoc\odp assoc\pdf
-Root: HKA; Subkey: "Software\Classes\Daylight2.Document\shell\open\command"; ValueType: string; ValueData: """{app}\{#AppExe}"" ""%1"""; Tasks: assoc\docx assoc\doc assoc\odt assoc\rtf assoc\xlsx assoc\xls assoc\ods assoc\pptx assoc\ppt assoc\odp assoc\pdf
+Root: HKA; Subkey: "Software\Classes\Daylight2.Document"; ValueType: string; ValueData: "{#AppName}"; Flags: uninsdeletekey; Tasks: assoc\docx assoc\doc assoc\odt assoc\rtf assoc\xlsx assoc\xls assoc\ods assoc\pptx assoc\ppt assoc\odp assoc\pdf assoc\hwp assoc\hwpx
+Root: HKA; Subkey: "Software\Classes\Daylight2.Document\DefaultIcon"; ValueType: string; ValueData: "{app}\resources\app\assets\app.ico"; Tasks: assoc\docx assoc\doc assoc\odt assoc\rtf assoc\xlsx assoc\xls assoc\ods assoc\pptx assoc\ppt assoc\odp assoc\pdf assoc\hwp assoc\hwpx
+Root: HKA; Subkey: "Software\Classes\Daylight2.Document\shell\open\command"; ValueType: string; ValueData: """{app}\{#AppExe}"" ""%1"""; Tasks: assoc\docx assoc\doc assoc\odt assoc\rtf assoc\xlsx assoc\xls assoc\ods assoc\pptx assoc\ppt assoc\odp assoc\pdf assoc\hwp assoc\hwpx
 ; The name Windows shows in "Open with" / "Choose a default app": without these values it reads the file description of the exe
 ; (which is still "Electron" until the exe is branded, see tools/package.ps1).
-Root: HKA; Subkey: "Software\Classes\Daylight2.Document\shell\open"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "{#AppName}"; Tasks: assoc\docx assoc\doc assoc\odt assoc\rtf assoc\xlsx assoc\xls assoc\ods assoc\pptx assoc\ppt assoc\odp assoc\pdf
-Root: HKA; Subkey: "Software\Classes\Applications\{#AppExe}"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "{#AppName}"; Flags: uninsdeletekey; Tasks: assoc\docx assoc\doc assoc\odt assoc\rtf assoc\xlsx assoc\xls assoc\ods assoc\pptx assoc\ppt assoc\odp assoc\pdf
-Root: HKA; Subkey: "Software\Classes\Applications\{#AppExe}\shell\open\command"; ValueType: string; ValueData: """{app}\{#AppExe}"" ""%1"""; Tasks: assoc\docx assoc\doc assoc\odt assoc\rtf assoc\xlsx assoc\xls assoc\ods assoc\pptx assoc\ppt assoc\odp assoc\pdf
+Root: HKA; Subkey: "Software\Classes\Daylight2.Document\shell\open"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "{#AppName}"; Tasks: assoc\docx assoc\doc assoc\odt assoc\rtf assoc\xlsx assoc\xls assoc\ods assoc\pptx assoc\ppt assoc\odp assoc\pdf assoc\hwp assoc\hwpx
+Root: HKA; Subkey: "Software\Classes\Applications\{#AppExe}"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "{#AppName}"; Flags: uninsdeletekey; Tasks: assoc\docx assoc\doc assoc\odt assoc\rtf assoc\xlsx assoc\xls assoc\ods assoc\pptx assoc\ppt assoc\odp assoc\pdf assoc\hwp assoc\hwpx
+Root: HKA; Subkey: "Software\Classes\Applications\{#AppExe}\shell\open\command"; ValueType: string; ValueData: """{app}\{#AppExe}"" ""%1"""; Tasks: assoc\docx assoc\doc assoc\odt assoc\rtf assoc\xlsx assoc\xls assoc\ods assoc\pptx assoc\ppt assoc\odp assoc\pdf assoc\hwp assoc\hwpx
 Root: HKA; Subkey: "Software\Classes\.docx\OpenWithProgids"; ValueType: string; ValueName: "Daylight2.Document"; ValueData: ""; Flags: uninsdeletevalue; Tasks: assoc\docx
 Root: HKA; Subkey: "Software\Classes\.doc\OpenWithProgids"; ValueType: string; ValueName: "Daylight2.Document"; ValueData: ""; Flags: uninsdeletevalue; Tasks: assoc\doc
 Root: HKA; Subkey: "Software\Classes\.odt\OpenWithProgids"; ValueType: string; ValueName: "Daylight2.Document"; ValueData: ""; Flags: uninsdeletevalue; Tasks: assoc\odt
@@ -140,12 +146,14 @@ Root: HKA; Subkey: "Software\Classes\.pptx\OpenWithProgids"; ValueType: string; 
 Root: HKA; Subkey: "Software\Classes\.ppt\OpenWithProgids"; ValueType: string; ValueName: "Daylight2.Document"; ValueData: ""; Flags: uninsdeletevalue; Tasks: assoc\ppt
 Root: HKA; Subkey: "Software\Classes\.odp\OpenWithProgids"; ValueType: string; ValueName: "Daylight2.Document"; ValueData: ""; Flags: uninsdeletevalue; Tasks: assoc\odp
 Root: HKA; Subkey: "Software\Classes\.pdf\OpenWithProgids"; ValueType: string; ValueName: "Daylight2.Document"; ValueData: ""; Flags: uninsdeletevalue; Tasks: assoc\pdf
+Root: HKA; Subkey: "Software\Classes\.hwp\OpenWithProgids"; ValueType: string; ValueName: "Daylight2.Document"; ValueData: ""; Flags: uninsdeletevalue; Tasks: assoc\hwp
+Root: HKA; Subkey: "Software\Classes\.hwpx\OpenWithProgids"; ValueType: string; ValueName: "Daylight2.Document"; ValueData: ""; Flags: uninsdeletevalue; Tasks: assoc\hwpx
 ; Windows Settings > Apps > Default apps shows a page of a program only when it declares its capabilities: the key below lists the
 ; types the user selected, RegisteredApplications points to it. That page is where the user sets the default program (Windows does
 ; not let an installer do that). The name "{#AppName}" is also what the settings link on the finish page and in the program uses.
-Root: HKA; Subkey: "Software\{#AppName}"; Flags: uninsdeletekeyifempty; Tasks: assoc\docx assoc\doc assoc\odt assoc\rtf assoc\xlsx assoc\xls assoc\ods assoc\pptx assoc\ppt assoc\odp assoc\pdf
-Root: HKA; Subkey: "Software\{#AppName}\Capabilities"; ValueType: string; ValueName: "ApplicationName"; ValueData: "{#AppName}"; Flags: uninsdeletekey; Tasks: assoc\docx assoc\doc assoc\odt assoc\rtf assoc\xlsx assoc\xls assoc\ods assoc\pptx assoc\ppt assoc\odp assoc\pdf
-Root: HKA; Subkey: "Software\{#AppName}\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "{cm:CapDescription}"; Tasks: assoc\docx assoc\doc assoc\odt assoc\rtf assoc\xlsx assoc\xls assoc\ods assoc\pptx assoc\ppt assoc\odp assoc\pdf
+Root: HKA; Subkey: "Software\{#AppName}"; Flags: uninsdeletekeyifempty; Tasks: assoc\docx assoc\doc assoc\odt assoc\rtf assoc\xlsx assoc\xls assoc\ods assoc\pptx assoc\ppt assoc\odp assoc\pdf assoc\hwp assoc\hwpx
+Root: HKA; Subkey: "Software\{#AppName}\Capabilities"; ValueType: string; ValueName: "ApplicationName"; ValueData: "{#AppName}"; Flags: uninsdeletekey; Tasks: assoc\docx assoc\doc assoc\odt assoc\rtf assoc\xlsx assoc\xls assoc\ods assoc\pptx assoc\ppt assoc\odp assoc\pdf assoc\hwp assoc\hwpx
+Root: HKA; Subkey: "Software\{#AppName}\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "{cm:CapDescription}"; Tasks: assoc\docx assoc\doc assoc\odt assoc\rtf assoc\xlsx assoc\xls assoc\ods assoc\pptx assoc\ppt assoc\odp assoc\pdf assoc\hwp assoc\hwpx
 Root: HKA; Subkey: "Software\{#AppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".docx"; ValueData: "Daylight2.Document"; Flags: uninsdeletevalue; Tasks: assoc\docx
 Root: HKA; Subkey: "Software\{#AppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".doc"; ValueData: "Daylight2.Document"; Flags: uninsdeletevalue; Tasks: assoc\doc
 Root: HKA; Subkey: "Software\{#AppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".odt"; ValueData: "Daylight2.Document"; Flags: uninsdeletevalue; Tasks: assoc\odt
@@ -157,12 +165,14 @@ Root: HKA; Subkey: "Software\{#AppName}\Capabilities\FileAssociations"; ValueTyp
 Root: HKA; Subkey: "Software\{#AppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".ppt"; ValueData: "Daylight2.Document"; Flags: uninsdeletevalue; Tasks: assoc\ppt
 Root: HKA; Subkey: "Software\{#AppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".odp"; ValueData: "Daylight2.Document"; Flags: uninsdeletevalue; Tasks: assoc\odp
 Root: HKA; Subkey: "Software\{#AppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".pdf"; ValueData: "Daylight2.Document"; Flags: uninsdeletevalue; Tasks: assoc\pdf
-Root: HKA; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "{#AppName}"; ValueData: "Software\{#AppName}\Capabilities"; Flags: uninsdeletevalue; Tasks: assoc\docx assoc\doc assoc\odt assoc\rtf assoc\xlsx assoc\xls assoc\ods assoc\pptx assoc\ppt assoc\odp assoc\pdf
+Root: HKA; Subkey: "Software\{#AppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".hwp"; ValueData: "Daylight2.Document"; Flags: uninsdeletevalue; Tasks: assoc\hwp
+Root: HKA; Subkey: "Software\{#AppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".hwpx"; ValueData: "Daylight2.Document"; Flags: uninsdeletevalue; Tasks: assoc\hwpx
+Root: HKA; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "{#AppName}"; ValueData: "Software\{#AppName}\Capabilities"; Flags: uninsdeletevalue; Tasks: assoc\docx assoc\doc assoc\odt assoc\rtf assoc\xlsx assoc\xls assoc\ods assoc\pptx assoc\ppt assoc\odp assoc\pdf assoc\hwp assoc\hwpx
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
-Filename: "ms-settings:defaultapps?registeredAppUser={#AppNameUrl}"; Description: "{cm:OpenDefaultApps}"; Flags: shellexec nowait postinstall skipifsilent; Tasks: assoc\docx assoc\doc assoc\odt assoc\rtf assoc\xlsx assoc\xls assoc\ods assoc\pptx assoc\ppt assoc\odp assoc\pdf; Check: IsUserInstall
-Filename: "ms-settings:defaultapps?registeredAppMachine={#AppNameUrl}"; Description: "{cm:OpenDefaultApps}"; Flags: shellexec nowait postinstall skipifsilent; Tasks: assoc\docx assoc\doc assoc\odt assoc\rtf assoc\xlsx assoc\xls assoc\ods assoc\pptx assoc\ppt assoc\odp assoc\pdf; Check: IsMachineInstall
+Filename: "ms-settings:defaultapps?registeredAppUser={#AppNameUrl}"; Description: "{cm:OpenDefaultApps}"; Flags: shellexec nowait postinstall skipifsilent; Tasks: assoc\docx assoc\doc assoc\odt assoc\rtf assoc\xlsx assoc\xls assoc\ods assoc\pptx assoc\ppt assoc\odp assoc\pdf assoc\hwp assoc\hwpx; Check: IsUserInstall
+Filename: "ms-settings:defaultapps?registeredAppMachine={#AppNameUrl}"; Description: "{cm:OpenDefaultApps}"; Flags: shellexec nowait postinstall skipifsilent; Tasks: assoc\docx assoc\doc assoc\odt assoc\rtf assoc\xlsx assoc\xls assoc\ods assoc\pptx assoc\ppt assoc\odp assoc\pdf assoc\hwp assoc\hwpx; Check: IsMachineInstall
 
 [Code]
 var
@@ -170,7 +180,7 @@ var
 
 function AnyTypeSelected: Boolean;
 begin
-  Result := WizardIsTaskSelected('assoc\docx') or WizardIsTaskSelected('assoc\doc') or WizardIsTaskSelected('assoc\odt') or WizardIsTaskSelected('assoc\rtf') or WizardIsTaskSelected('assoc\xlsx') or WizardIsTaskSelected('assoc\xls') or WizardIsTaskSelected('assoc\ods') or WizardIsTaskSelected('assoc\pptx') or WizardIsTaskSelected('assoc\ppt') or WizardIsTaskSelected('assoc\odp') or WizardIsTaskSelected('assoc\pdf');
+  Result := WizardIsTaskSelected('assoc\docx') or WizardIsTaskSelected('assoc\doc') or WizardIsTaskSelected('assoc\odt') or WizardIsTaskSelected('assoc\rtf') or WizardIsTaskSelected('assoc\xlsx') or WizardIsTaskSelected('assoc\xls') or WizardIsTaskSelected('assoc\ods') or WizardIsTaskSelected('assoc\pptx') or WizardIsTaskSelected('assoc\ppt') or WizardIsTaskSelected('assoc\odp') or WizardIsTaskSelected('assoc\pdf') or WizardIsTaskSelected('assoc\hwp') or WizardIsTaskSelected('assoc\hwpx');
 end;
 
 { shown after the installation, before the finish page, only when at least one file type was selected }

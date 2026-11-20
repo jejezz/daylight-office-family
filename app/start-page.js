@@ -541,7 +541,7 @@
     if (location.search.indexOf('few') >= 0) sample.length = 3;
     const noop = () => {};
     return {
-      init: () => Promise.resolve({ product: 'Daylight Office', version: '0.1.0', platform: 'win32', assocTypes: ['.docx', '.doc', '.odt', '.rtf', '.xlsx', '.xls', '.ods', '.pptx', '.ppt', '.odp', '.pdf'], settings: { lang: 'ko-KR', theme: 'theme-night', username: 'demo' },
+      init: () => Promise.resolve({ product: 'Daylight Office', version: '0.1.0', platform: 'win32', assocTypes: ['.docx', '.doc', '.odt', '.rtf', '.xlsx', '.xls', '.ods', '.pptx', '.ppt', '.odp', '.pdf', '.hwp', '.hwpx'], settings: { lang: 'ko-KR', theme: 'theme-night', username: 'demo' },
         langs: [{ code: 'ko-KR', name: '한국어' }, { code: 'en-US', name: 'English' }], fonts: [{ v: 'Seoul Namsan', ko: '서울남산체' }, { v: 'Arial', ko: '' }, { v: 'Malgun Gothic', ko: '맑은 고딕' }, { v: 'Segoe UI', ko: '' }],
         themes: [{ id: 'theme-system', ko: '시스템 설정 따르기', en: 'Follow the system', type: 'system' }, { id: 'theme-night', ko: '어둡게', en: 'Dark', type: 'dark' }, { id: 'theme-white', ko: '밝게', en: 'Light', type: 'light' }],
         effectiveTheme: new URLSearchParams(location.search).get('theme') === 'light' ? 'theme-white' : 'theme-night', themeType: new URLSearchParams(location.search).get('theme') === 'light' ? 'light' : 'dark', recents: new URLSearchParams(location.search).get('empty') ? [] : sample }),
