@@ -12,6 +12,8 @@ const TITLE_SUFFIX = ' - ' + about.brand.product;      // window title: "<docume
 const APP_ICON = path.join(__dirname, 'assets', 'app.ico');
 const startMod = require('./start.js');
 const backup = require('./backup.js');
+const recovery = require('./recovery.js');
+const docsDir = () => path.join(x2t.dataDir(), 'docs'); // work folders of the document windows
 const BACKUP_KEEP = 50; // copies of overwritten files kept in <data>/backup
 const dialogText = require('./dialog-text.js');
 const dialogWin = require('./dialog-window.js'); // themed (Tabler) dialogs; the system open / save dialogs stay native
@@ -142,7 +144,19 @@ function createDocWindow(s) {
   const id = win.webContents.id;
   lockWindow(win.webContents, 'document window');
   sessions.set(id, s);
-  win.on('closed', () => { sessions.delete(id); maybeQuit(); });
+  // a work folder of ours (not the test folder of the legacy mode): remember what this session is, so that a crash can be recovered
+  // from, and remove the folder when the window is closed normally (recovery.js)
+  const ownWork = path.resolve(path.dirname(s.work)).toLowerCase() === path.resolve(docsDir()).toLowerCase();
+  if (ownWork) recovery.writeMeta(s.work, { source: s.source, title: s.title, ext: s.ext, doctype: s.kind.doctype, isNew: !!s.isNew, created: Date.now(), pid: process.pid });
+  // The folder goes only when the user has decided (Save / Don't save, s.forceClose) or there was nothing unsaved. A window that is
+  // closed by the system (shutdown, the program being ended) with unsaved edits keeps it: that is what recovery is for.
+  win.on('closed', () => {
+    sessions.delete(id);
+    const clean = !!s.forceClose || !s.modified;
+    mainLog('window closed: ' + s.title + ' modified=' + !!s.modified + ' decided=' + !!s.forceClose + ' -> work folder ' + (!ownWork ? 'not ours' : clean ? 'removed' : 'KEPT for recovery'));
+    if (ownWork && clean) removeWorkWhenIdle(s, 0);
+    maybeQuit();
+  });
   // The editor sets a beforeunload guard while the document is modified. Electron silently cancels
   // the close in that case unless this event is handled -> the window "cannot be closed".
   // Ask the user; preventDefault() here means "ignore the guard and close".
@@ -354,7 +368,10 @@ async function protoSave(e, o) {
 ipcMain.handle('proto:save', async (e, o) => {
   const s = sessions.get(e.sender.id);
   if (s && s.saveWaiter) s.saveWaiter.started = true;
+  const seq0 = s ? (s.modSeq || 0) : 0;
   const r = await protoSave(e, o);
+  // saved and not edited since: nothing unsaved is left (do not wait for the editor's own "not modified" message)
+  if (s && r && r.error === 0 && (s.modSeq || 0) === seq0) s.modified = false;
   if (s && s.saveWaiter) s.saveWaiter.done(r || {}); // the close-with-save flow waits for this
   return r;
 });
@@ -422,6 +439,9 @@ ipcMain.handle('proto:printers', async (e) => {
 });
 
 // Office documents dropped on a window (DropOfficeFiles): open each as a new document window
+// the editor tells whether the document has unsaved edits (onDocumentModifiedChanged)
+ipcMain.on('proto:modified', (e, v) => { const s = sessions.get(e.sender.id); if (s) { s.modified = !!v; if (v) s.modSeq = (s.modSeq || 0) + 1; } });
+
 ipcMain.on('proto:open-files', async (e, files) => {
   for (const f of (Array.isArray(files) ? files : [])) {
     if (typeof f === 'string' && fs.existsSync(f)) { mainLog('drop: open ' + path.basename(f)); await openFile(f); }
@@ -843,20 +863,79 @@ async function ensureFonts() {
     fs.writeFileSync(fpFile, fp);
   } catch (e) { mainLog('fonts: generation failed: ' + (e && e.stack || e)); } finally { try { splash.destroy(); } catch (e) { /* closed */ } }
 }
-// work folders of earlier sessions (Editor.bin, media, changes) are only needed while their window is open
-function pruneWorkDirs() {
-  try {
-    const base = path.join(x2t.dataDir(), 'docs');
-    for (const n of fs.readdirSync(base)) {
-      const p = path.join(base, n);
-      if (Date.now() - fs.statSync(p).mtimeMs > 3 * 24 * 3600 * 1000) { try { fs.rmSync(p, { recursive: true, force: true }); } catch (e) { /* in use */ } }
-    }
-  } catch (e) { /* no folder yet */ }
+// The window of a session is gone: its work folder is not needed any more (a crash never gets here, that is the point).
+// A save that is still running keeps using the folder, so wait for it.
+function removeWorkWhenIdle(s, tries) {
+  if (s.saving && tries < 20) { setTimeout(() => removeWorkWhenIdle(s, tries + 1), 1500); return; }
+  if (!recovery.removeWork(s.work)) mainLog('work folder not removed (in use?): ' + s.work);
 }
+
+// ---- recovery of work that was not saved when the program ended unexpectedly (recovery.js) ----
+// Recovering = x2t merges the leftover edits into the document as it was opened and writes a NEW file in Documents\Daylight Recovered;
+// that file is opened like any other. The original file is never touched. The work folder goes only after the new file is written.
+async function recoverOne(it, parent) {
+  const tx = dialogTexts(), m = it.meta;
+  const list = SAVE_FORMATS[m.doctype] || [];
+  const pick = list.find((f) => f.ext === m.ext) || list[0]; // doc / xls / ppt come back as docx / xlsx / pptx
+  let target = '';
+  let ok = false, why = '';
+  if (pick) {
+    const dir = path.join(app.getPath('documents'), 'Daylight Recovered');
+    const base = (path.basename(m.title, path.extname(m.title)).replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').trim() || 'document').slice(0, 80);
+    const stamp = backup.stampOf(new Date(it.mtime));
+    target = path.join(dir, base + ' [' + stamp + '].' + pick.ext);
+    for (let i = 2; fs.existsSync(target); i++) target = path.join(dir, base + ' [' + stamp + '] (' + i + ').' + pick.ext);
+    const part = target + '.part-' + process.pid;
+    const tmp = path.join(it.work, 'tmp-recover-' + Date.now());
+    try {
+      fs.mkdirSync(dir, { recursive: true });
+      const r = await x2t.runX2t({ from: path.join(it.work, 'Editor.bin'), to: part, format: pick.code, tempDir: tmp, fromChanges: true, fontsDir: FONTS, upstream: UPSTREAM });
+      ok = r.code === 0 && fs.existsSync(part) && fs.statSync(part).size > 0;
+      if (ok) fs.renameSync(part, target); else why = 'x2t exit ' + r.code + ' ' + (r.stdout + r.stderr).slice(0, 200);
+    } catch (e) { ok = false; why = String(e.message); }
+    try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e) { /* ignore */ }
+    if (!ok) { try { fs.unlinkSync(part); } catch (e) { /* not there */ } }
+  } else why = 'no format for ' + m.doctype;
+  mainLog('recovery: ' + m.title + ' (' + it.count + ' edits) -> ' + (ok ? target : 'FAILED ' + why));
+  if (!ok) {
+    await noticeDialog(parent, dialogText.fill(tx.recoverFailedMessage, { title: m.title }), tx.recoverFailedDetail);
+    return false;
+  }
+  const w = await openFile(target);
+  if (w) recovery.removeWork(it.work); // opened: the recovered file exists and is on screen
+  return !!w;
+}
+async function offerRecovery() {
+  const open = new Set([...sessions.values()].map((x) => path.resolve(x.work).toLowerCase()));
+  const { items } = recovery.scan(docsDir(), { openWorks: open });
+  if (!items.length) return;
+  mainLog('recovery: ' + items.length + ' session(s) with unsaved work: ' + items.map((i) => i.meta.title + ' x' + i.count).join(', '));
+  const tx = dialogTexts();
+  const parent = (startWin && !startWin.isDestroyed()) ? startWin : (BrowserWindow.getAllWindows().find((w) => !w.isDestroyed()) || null);
+  const lang = startSvc ? startSvc.editorLang() : 'ko';
+  const shown = items.slice(0, 5).map((i) => '· ' + i.meta.title + '  (' + new Date(i.mtime).toLocaleString(lang) + ')');
+  if (items.length > 5) shown.push('…');
+  const c = await themedDialog(parent, {
+    title: about.brand.product, message: dialogText.fill(tx.recoverMessage, { n: items.length }), detail: shown.join('\n') + '\n\n' + tx.recoverDetail,
+    buttons: [{ label: tx.recoverLater, kind: 'link' }, { label: tx.recoverDelete, kind: 'danger' }, { label: tx.recoverRestore, kind: 'primary' }], defaultId: 2, cancelId: 0,
+  });
+  mainLog('recovery: choice=' + ['later', 'delete', 'recover'][c]);
+  if (c === 1) {
+    const sure = await themedDialog(parent, {
+      title: about.brand.product, message: tx.recoverDeleteMessage, detail: tx.recoverDeleteDetail,
+      buttons: [{ label: tx.cancel, kind: 'link' }, { label: tx.recoverDelete, kind: 'danger' }], defaultId: 0, cancelId: 0,
+    });
+    if (sure === 1) { for (const it of items) recovery.removeWork(it.work); mainLog('recovery: deleted ' + items.length); }
+    return;
+  }
+  if (c !== 2) return; // later: asked again at the next start
+  for (const it of items) await recoverOne(it, parent);
+}
+
+// (work folders of earlier sessions: recovery.scan() offers the ones with unsaved edits and removes the rest after a few days)
 
 app.whenReady().then(async () => {
   mainLog('timing: app ready');
-  pruneWorkDirs();
   await ensureFonts();
   nativeTheme.on('updated', () => {
     const msg = JSON.stringify({ theme: { system: systemTheme() } });
@@ -928,6 +1007,8 @@ app.whenReady().then(async () => {
     else for (const f of (files.length ? files : [LEGACY_DOCX])) win = (await openFile(path.resolve(f))) || win;
   }
   if (!win) { app.quit(); return; }
+  // work that was not saved when the program last ended unexpectedly (not in unattended --autoquit runs)
+  if (!(parseInt(arg('autoquit', '0'), 10) > 0)) setTimeout(() => { offerRecovery().catch((e) => mainLog('recovery failed: ' + (e && e.stack || e))); }, 1200);
 
   // Optional unattended check: --autoquit=<seconds> -> screenshot + frame/canvas info into the log, then quit.
   const aq = parseInt(arg('autoquit', '0'), 10);

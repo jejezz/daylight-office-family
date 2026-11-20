@@ -16,6 +16,11 @@ const EN = {
   fileMissingDetail: '{file}\n\nThe file may have been moved or deleted.',
   removeFromList: 'Remove from list',
   notSupportedMessage: 'This feature is not supported yet.',
+  recoverMessage: 'There are {n} document(s) that can be recovered.',
+  recoverDetail: 'The program closed unexpectedly before this work was saved. Recovering saves each one as a new file in the "Daylight Recovered" folder of Documents and opens it. The original files are not changed.',
+  recoverLater: 'Later', recoverRestore: 'Recover', recoverDelete: 'Delete',
+  recoverDeleteMessage: 'Delete the recoverable documents?', recoverDeleteDetail: 'This cannot be undone.',
+  recoverFailedMessage: 'Could not recover "{title}".', recoverFailedDetail: 'The recoverable data was kept. You can try again next time.',
 };
 const TEXTS = {
   ko: {
@@ -28,6 +33,11 @@ const TEXTS = {
     fileMissingMessage: '파일을 찾을 수 없습니다.', fileMissingDetail: '{file}\n\n파일이 이동했거나 삭제되었을 수 있습니다.',
     removeFromList: '목록에서 제거',
     notSupportedMessage: '이 기능은 아직 지원하지 않습니다.',
+    recoverMessage: '복구할 수 있는 문서가 {n}개 있습니다.',
+    recoverDetail: '프로그램이 예기치 않게 종료되어 저장하지 못한 작업입니다. 복구하면 내 문서의 "Daylight Recovered" 폴더에 새 파일로 저장하고 엽니다. 원본 파일은 바뀌지 않습니다.',
+    recoverLater: '나중에', recoverRestore: '복구', recoverDelete: '삭제',
+    recoverDeleteMessage: '복구할 문서를 삭제할까요?', recoverDeleteDetail: '삭제하면 되돌릴 수 없습니다.',
+    recoverFailedMessage: '"{title}" 문서를 복구하지 못했습니다.', recoverFailedDetail: '복구할 내용은 지우지 않았습니다. 다음에 다시 시도할 수 있습니다.',
   },
   en: EN,
   ja: {
@@ -40,6 +50,11 @@ const TEXTS = {
     fileMissingMessage: 'ファイルが見つかりません。', fileMissingDetail: '{file}\n\nファイルが移動または削除された可能性があります。',
     removeFromList: '一覧から削除',
     notSupportedMessage: 'この機能にはまだ対応していません。',
+    recoverMessage: '復元できる文書が {n} 件あります。',
+    recoverDetail: 'プログラムが予期せず終了し、保存されていない作業です。復元すると、ドキュメントの「Daylight Recovered」フォルダーに新しいファイルとして保存して開きます。元のファイルは変更されません。',
+    recoverLater: 'あとで', recoverRestore: '復元', recoverDelete: '削除',
+    recoverDeleteMessage: '復元できる文書を削除しますか？', recoverDeleteDetail: '削除すると元に戻せません。',
+    recoverFailedMessage: '「{title}」を復元できませんでした。', recoverFailedDetail: '復元用のデータは削除していません。次回もう一度試せます。',
   },
   zh: {
     ok: '确定', cancel: '取消', close: '关闭',
@@ -51,6 +66,11 @@ const TEXTS = {
     fileMissingMessage: '找不到文件。', fileMissingDetail: '{file}\n\n文件可能已被移动或删除。',
     removeFromList: '从列表中移除',
     notSupportedMessage: '尚不支持此功能。',
+    recoverMessage: '有 {n} 个文档可以恢复。',
+    recoverDetail: '程序意外关闭，这些工作尚未保存。恢复时会在“文档”的 Daylight Recovered 文件夹中另存为新文件并打开。原文件不会被更改。',
+    recoverLater: '稍后', recoverRestore: '恢复', recoverDelete: '删除',
+    recoverDeleteMessage: '要删除可恢复的文档吗？', recoverDeleteDetail: '删除后无法撤销。',
+    recoverFailedMessage: '无法恢复“{title}”。', recoverFailedDetail: '可恢复的数据已保留，下次可以再试。',
   },
   de: {
     ok: 'OK', cancel: 'Abbrechen', close: 'Schließen',
@@ -62,6 +82,11 @@ const TEXTS = {
     fileMissingMessage: 'Datei nicht gefunden.', fileMissingDetail: '{file}\n\nDie Datei wurde möglicherweise verschoben oder gelöscht.',
     removeFromList: 'Aus der Liste entfernen',
     notSupportedMessage: 'Diese Funktion wird noch nicht unterstützt.',
+    recoverMessage: '{n} Dokument(e) k\u00f6nnen wiederhergestellt werden.',
+    recoverDetail: 'Das Programm wurde unerwartet beendet, bevor diese Arbeit gespeichert war. Beim Wiederherstellen wird jedes Dokument als neue Datei im Ordner \u201eDaylight Recovered\u201c unter \u201eDokumente\u201c gespeichert und ge\u00f6ffnet. Die Originaldateien bleiben unver\u00e4ndert.',
+    recoverLater: 'Sp\u00e4ter', recoverRestore: 'Wiederherstellen', recoverDelete: 'L\u00f6schen',
+    recoverDeleteMessage: 'Wiederherstellbare Dokumente l\u00f6schen?', recoverDeleteDetail: 'Dies kann nicht r\u00fcckg\u00e4ngig gemacht werden.',
+    recoverFailedMessage: '\u201e{title}\u201c konnte nicht wiederhergestellt werden.', recoverFailedDetail: 'Die Daten wurden behalten. Sie k\u00f6nnen es beim n\u00e4chsten Mal erneut versuchen.',
   },
   fr: {
     ok: 'OK', cancel: 'Annuler', close: 'Fermer',
@@ -73,6 +98,11 @@ const TEXTS = {
     fileMissingMessage: 'Fichier introuvable.', fileMissingDetail: '{file}\n\nLe fichier a peut-être été déplacé ou supprimé.',
     removeFromList: 'Retirer de la liste',
     notSupportedMessage: 'Cette fonction n’est pas encore prise en charge.',
+    recoverMessage: '{n} document(s) peuvent \u00eatre r\u00e9cup\u00e9r\u00e9s.',
+    recoverDetail: 'Le programme s\u2019est ferm\u00e9 de fa\u00e7on inattendue avant l\u2019enregistrement de ce travail. La r\u00e9cup\u00e9ration enregistre chaque document comme nouveau fichier dans le dossier \u00ab Daylight Recovered \u00bb de Documents, puis l\u2019ouvre. Les fichiers d\u2019origine ne sont pas modifi\u00e9s.',
+    recoverLater: 'Plus tard', recoverRestore: 'R\u00e9cup\u00e9rer', recoverDelete: 'Supprimer',
+    recoverDeleteMessage: 'Supprimer les documents r\u00e9cup\u00e9rables ?', recoverDeleteDetail: 'Cette action est irr\u00e9versible.',
+    recoverFailedMessage: 'Impossible de r\u00e9cup\u00e9rer \u00ab {title} \u00bb.', recoverFailedDetail: 'Les donn\u00e9es r\u00e9cup\u00e9rables ont \u00e9t\u00e9 conserv\u00e9es. Vous pourrez r\u00e9essayer la prochaine fois.',
   },
   es: {
     ok: 'Aceptar', cancel: 'Cancelar', close: 'Cerrar',
@@ -84,6 +114,11 @@ const TEXTS = {
     fileMissingMessage: 'Archivo no encontrado.', fileMissingDetail: '{file}\n\nEs posible que el archivo se haya movido o eliminado.',
     removeFromList: 'Quitar de la lista',
     notSupportedMessage: 'Esta función aún no es compatible.',
+    recoverMessage: 'Hay {n} documento(s) que se pueden recuperar.',
+    recoverDetail: 'El programa se cerr\u00f3 de forma inesperada antes de guardar este trabajo. Al recuperar, cada documento se guarda como un archivo nuevo en la carpeta \u00abDaylight Recovered\u00bb de Documentos y se abre. Los archivos originales no se modifican.',
+    recoverLater: 'M\u00e1s tarde', recoverRestore: 'Recuperar', recoverDelete: 'Eliminar',
+    recoverDeleteMessage: '\u00bfEliminar los documentos recuperables?', recoverDeleteDetail: 'Esta acci\u00f3n no se puede deshacer.',
+    recoverFailedMessage: 'No se pudo recuperar \u00ab{title}\u00bb.', recoverFailedDetail: 'Se conservaron los datos recuperables. Puede intentarlo de nuevo la pr\u00f3xima vez.',
   },
   ru: {
     ok: 'OK', cancel: 'Отмена', close: 'Закрыть',
@@ -99,6 +134,11 @@ const TEXTS = {
     fileMissingDetail: '{file}\n\nВозможно, файл был перемещён или удалён.',
     removeFromList: 'Удалить из списка',
     notSupportedMessage: 'Эта функция пока не поддерживается.',
+    recoverMessage: '\u041c\u043e\u0436\u043d\u043e \u0432\u043e\u0441\u0441\u0442\u0430\u043d\u043e\u0432\u0438\u0442\u044c \u0434\u043e\u043a\u0443\u043c\u0435\u043d\u0442\u043e\u0432: {n}.',
+    recoverDetail: 'Программа неожиданно завершилась до сохранения этой работы. При восстановлении каждый документ сохраняется как новый файл в папке «Daylight Recovered» в «Документах» и открывается. Исходные файлы не изменяются.',
+    recoverLater: 'Позже', recoverRestore: 'Восстановить', recoverDelete: 'Удалить',
+    recoverDeleteMessage: 'Удалить документы, доступные для восстановления?', recoverDeleteDetail: 'Это действие нельзя отменить.',
+    recoverFailedMessage: 'Не удалось восстановить «{title}».', recoverFailedDetail: 'Данные для восстановления сохранены. Можно повторить попытку в следующий раз.',
   },
 };
 // settings language code ('ko-KR', 'zh-CN', 'de-DE' ...) -> key of TEXTS; anything unknown (and traditional Chinese) -> 'en'

@@ -315,7 +315,8 @@ const impl = {
   },
   // ---- no-op notifications ----
   SetDocumentName(n) { ipcRenderer.send('proto:title', String(n)); },
-  onDocumentModifiedChanged() {},
+  // the shell needs to know whether the document has unsaved edits: a work folder with unsaved edits is never removed (recovery)
+  onDocumentModifiedChanged(v) { if (!IS_START) { try { ipcRenderer.send('proto:modified', !!v); } catch (e) { /* ignore */ } } },
   onDocumentContentReady() {},
   SetFullscreen() {},
   execCommand(cmd, param) {

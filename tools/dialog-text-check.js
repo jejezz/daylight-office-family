@@ -16,6 +16,7 @@ for (const code of Object.keys(LANGS)) {
 expect('every table has exactly the keys of English', Object.keys(T.TEXTS).every((l) => keys.every((x) => x in T.TEXTS[l]) && Object.keys(T.TEXTS[l]).every((x) => keys.includes(x))));
 expect('traditional Chinese and unknown languages fall back to English', T.langKey('zh-TW') === 'en' && T.langKey('xx-YY') === 'en' && T.langKey('') === 'en' && T.langKey(undefined) === 'en');
 expect('every language keeps the {file} and {code} placeholders', Object.keys(T.TEXTS).every((l) => T.TEXTS[l].fileMissingDetail.includes('{file}') && T.TEXTS[l].printFailedDetail.includes('{code}')));
+expect('every language keeps the {n} and {title} placeholders of the recovery texts', Object.keys(T.TEXTS).every((l) => T.TEXTS[l].recoverMessage.includes('{n}') && T.TEXTS[l].recoverFailedMessage.includes('{title}')));
 expect('fill() replaces known names, keeps unknown ones', T.fill('a {file} b {code} c {x}', { file: 'F:\\x.docx', code: 88 }) === 'a F:\\x.docx b 88 c {x}');
 expect('fill() does not treat the replacement as a pattern', T.fill('{file}', { file: '$& {code}' }) === '$& {code}');
 expect('simplified Chinese is zh', T.langKey('zh-CN') === 'zh');
