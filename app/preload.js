@@ -17,6 +17,18 @@ const TITLE = arg('proto-title');
 const IS_START = arg('proto-start') === '1'; // this frame is the start screen, not an editor
 // Interface font of the editors: web-apps draws its UI with font-family: var(--font-family-base-custom, var(--font-family-base)),
 // a branded tree may fill that variable from --dl-font. An inline !important value on the root element beats both.
+// Text rendering of the editors: the editor draws glyphs itself (FreeType). Its default, "like Windows" (value 0 = hinting + subpixel),
+// breaks strokes of some Hangul syllables at small sizes in Malgun Gothic (the vertical stroke of the syllable for "jit" disappears).
+// "like OS X" (value 1 = no hinting) draws them correctly. The setting is per editor (File > Advanced settings); a value the user
+// has chosen is never touched, this only fills in the default when nothing is stored yet.
+if (!IS_START) {
+  try {
+    for (const p of ['de', 'pe', 'sse', 'pdfe', 've']) {
+      const key = p + '-settings-fontrender';
+      if (window.localStorage.getItem(key) === null) window.localStorage.setItem(key, '1');
+    }
+  } catch (e) { /* no storage: the editor's own default stays */ }
+}
 const FONT_OK = /^[\p{L}\p{N} ._()+\-]{1,80}$/u;
 function applyUiFont(name) {
   try {
