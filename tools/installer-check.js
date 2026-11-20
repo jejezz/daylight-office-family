@@ -1,0 +1,68 @@
+'use strict';
+// Static check of the Inno Setup script (tools/installer/daylight2.iss): every file type the program opens has its own task and its
+// own registry entry, texts exist in both installer languages, the ProgID is written when any type is selected. No installation is run.
+// Usage: node tools/installer-check.js
+const fs = require('fs');
+const path = require('path');
+
+const iss = fs.readFileSync(path.join(__dirname, 'installer', 'daylight2.iss'), 'utf8').replace(/^﻿/, '').replace(/\r\n/g, '\n');
+const main = fs.readFileSync(path.join(__dirname, '..', 'app', 'main.js'), 'utf8');
+let bad = 0;
+const expect = (name, ok, extra) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (ok || !extra ? '' : ' -> ' + extra)); if (!ok) bad++; };
+const section = (name) => { const m = new RegExp('^\\[' + name + '\\]\\n([\\s\\S]*?)(?=^\\[|(?![\\s\\S]))', 'm').exec(iss); return m ? m[1] : ''; };
+const lines = (t) => t.split('\n').filter((l) => l.trim() && !l.trim().startsWith(';'));
+
+// extensions the shell opens (KINDS in app/main.js)
+const kinds = /const KINDS = \{([\s\S]*?)\n\};/.exec(main)[1];
+const exts = [...new Set([...kinds.matchAll(/\b([a-z]{2,4}): \{ doctype/g)].map((m) => m[1]))];
+expect('the shell opens 11 formats (docx doc odt rtf xlsx xls ods pptx ppt odp pdf)', exts.length === 11 && ['docx', 'xlsx', 'pptx', 'pdf'].every((e) => exts.includes(e)), exts.join(' '));
+
+const tasks = lines(section('Tasks'));
+const taskNames = tasks.map((l) => /Name: "([^"]+)"/.exec(l)[1]);
+expect('a parent task "assoc" and one child task per format, each can be switched by itself', taskNames.includes('assoc') && exts.every((e) => taskNames.includes('assoc\\' + e)), taskNames.join(','));
+expect('the child tasks follow their parent directly (Inno nests them by order)', (() => { const i = taskNames.indexOf('assoc'); return exts.every((e, k) => taskNames[i + 1 + k] && taskNames[i + 1 + k].startsWith('assoc\\')); })());
+expect('no association is selected by default (unchecked) and the desktop icon task is untouched', tasks.filter((l) => /Name: "assoc/.test(l)).every((l) => /Flags: unchecked/.test(l)) && taskNames.includes('desktopicon'));
+
+const reg = lines(section('Registry'));
+for (const e of exts) {
+  const l = reg.filter((r) => r.includes('Software\\Classes\\.' + e + '\\OpenWithProgids'));
+  expect('.' + e + ': one "Open with" entry, written only when its own task is selected, removed again on uninstall', l.length === 1 && /Tasks: assoc\\\w+(\s|$)/.test(l[0]) && l[0].trim().endsWith('Tasks: assoc\\' + e) && /uninsdeletevalue/.test(l[0]), l.join(' | '));
+}
+const prog = reg.filter((r) => /Software\\Classes\\Daylight2\.Document/.test(r));
+expect('the ProgID (name, icon, open command) is written when ANY type is selected and removed on uninstall',
+  prog.length === 4 && prog.every((r) => exts.every((e) => r.includes('assoc\\' + e + ' ') || r.trim().endsWith('assoc\\' + e))) && prog.some((r) => /uninsdeletekey/.test(r)));
+expect('only the "Open with" list is filled in: no default program (UserChoice) and no HKCR-wide overwrite', !/UserChoice/i.test(iss) && !reg.some((r) => /ValueName: ""|\(Default\)/.test(r) && /\.(docx|pdf)\\"/.test(r)));
+
+const msgs = lines(section('CustomMessages'));
+const have = (lang, key) => msgs.some((l) => l.startsWith(lang + '.' + key + '='));
+const keys = ['AssocGroup', 'AssocParent', 'OpenDefaultApps'].concat(exts.map((e) => 'Assoc' + e[0].toUpperCase() + e.slice(1)));
+expect('every task text exists in Korean and in English', keys.every((k) => have('korean', k) && have('english', k)), keys.filter((k) => !have('korean', k) || !have('english', k)).join(','));
+expect('every task uses its text through {cm:...}', exts.every((e) => tasks.some((l) => l.includes('Name: "assoc\\' + e + '"') && l.includes('{cm:Assoc' + e[0].toUpperCase() + e.slice(1) + '}'))) && /Name: "assoc"; Description: "\{cm:AssocParent\}"; GroupDescription: "\{cm:AssocGroup\}"/.test(iss));
+// ---- Windows Settings > Default apps: capabilities, the explanation pages, the link on the finish page
+const cap = reg.filter((r) => /Software\\\{#AppName\}\\Capabilities"/.test(r) && /Subkey: "Software\\\{#AppName\}\\Capabilities"/.test(r));
+expect('capabilities are declared (name + description) when any type is selected, removed on uninstall', cap.length === 2 && cap.some((r) => /ApplicationName/.test(r) && /uninsdeletekey/.test(r)) && cap.some((r) => /ApplicationDescription/.test(r)) && cap.every((r) => exts.every((e) => r.includes('assoc\\' + e))), cap.length + ' lines: ' + cap.map((r) => r.slice(0, 120)).join(' | '));
+for (const e of exts) {
+  const l = reg.filter((r) => r.includes('Capabilities\\FileAssociations') && r.includes('ValueName: ".' + e + '"'));
+  expect('.' + e + ': listed in the capabilities only with its own task', l.length === 1 && /ValueData: "Daylight2\.Document"/.test(l[0]) && l[0].trim().endsWith('Tasks: assoc\\' + e) && /uninsdeletevalue/.test(l[0]));
+}
+const ra = reg.filter((r) => r.includes('Software\\RegisteredApplications'));
+expect('RegisteredApplications points to the capabilities (any type selected; removed on uninstall)', ra.length === 1 && /ValueName: "\{#AppName\}"/.test(ra[0]) && /ValueData: "Software\\\{#AppName\}\\Capabilities"/.test(ra[0]) && /uninsdeletevalue/.test(ra[0]) && exts.every((e) => ra[0].includes('assoc\\' + e)));
+const run = lines(section('Run')).filter((l) => /ms-settings:defaultapps/.test(l));
+expect('finish page: Windows default apps settings, ON by default (an explanation page comes before), not in silent installs, user installs with registeredAppUser, all-users installs with registeredAppMachine',
+  run.length === 2 && run.every((l) => /postinstall/.test(l) && /skipifsilent/.test(l) && /shellexec/.test(l) && !/unchecked/.test(l)) && run.some((l) => /registeredAppUser=\{#AppNameUrl\}/.test(l) && /Check: IsUserInstall/.test(l)) && run.some((l) => /registeredAppMachine=\{#AppNameUrl\}/.test(l) && /Check: IsMachineInstall/.test(l)));
+expect('the name in the settings link is URL-encoded and is the name of RegisteredApplications', /#define AppNameUrl "Daylight%20Office"/.test(iss) && /#define AppName "Daylight Office"/.test(iss));
+const code = section('Code');
+expect('explanation page BEFORE the tick boxes (after the folder page) and a page after the installation that is skipped when no type was selected',
+  /AssocInfoPage := CreateOutputMsgMemoPage\(wpSelectDir,/.test(code) && /DefaultsPage := CreateOutputMsgMemoPage\(wpInstalling,/.test(code) && /ShouldSkipPage[\s\S]{0,200}DefaultsPage\.ID\) and \(not AnyTypeSelected\)/.test(code) && exts.every((e) => code.includes("WizardIsTaskSelected('assoc\\" + e + "')")));
+expect('install mode checks exist for the settings link', /function IsUserInstall: Boolean;[\s\S]*not IsAdminInstallMode/.test(code) && /function IsMachineInstall: Boolean;[\s\S]*Result := IsAdminInstallMode/.test(code));
+const body = (lang, k) => { const l = msgs.find((m) => m.startsWith(lang + '.' + k + '=')); return l ? l.slice((lang + '.' + k + '=').length).replace(/%n/g, '') : ''; };
+const more = ['AssocInfoTitle', 'AssocInfoSub', 'AssocInfoLead', 'AssocInfoBody', 'DefaultsTitle', 'DefaultsSub', 'DefaultsLead', 'DefaultsBody', 'CapDescription'];
+expect('the explanation texts exist in Korean and in English', more.every((k) => body('korean', k) && body('english', k)), more.filter((k) => !body('korean', k) || !body('english', k)).join(','));
+expect('the explanation stays short enough to be read: before-page <= 600 characters (Korean) / 800 (English), after-page <= 500 / 700', body('korean', 'AssocInfoBody').length <= 600 && body('english', 'AssocInfoBody').length <= 800 && body('korean', 'DefaultsBody').length <= 500 && body('english', 'DefaultsBody').length <= 700,
+  ['AssocInfoBody', 'DefaultsBody'].map((k) => k + ' ko ' + body('korean', k).length + ' en ' + body('english', k).length).join(', '));
+expect('the explanation says what is registered (both lists), that Windows does not let an installer set the default program, and how to undo it (key words present)', /연결 프로그램/.test(body('korean', 'AssocInfoBody')) && /기본 앱/.test(body('korean', 'AssocInfoBody')) && /직접 바꾸지 못하게/.test(body('korean', 'AssocInfoBody')) && /제거하면/.test(body('korean', 'AssocInfoBody')) && /Open with/.test(body('english', 'AssocInfoBody')) && /Default apps/.test(body('english', 'AssocInfoBody')) && /Windows does not let an installer/.test(body('english', 'AssocInfoBody')) && /Uninstalling/.test(body('english', 'AssocInfoBody')));
+const startData = require('../app/start.js');
+expect('the types of the start page help (start.js ASSOC_EXTS) are exactly the types of the installer', JSON.stringify(startData.ASSOC_EXTS.slice().sort()) === JSON.stringify(exts.map((e) => '.' + e).sort()), startData.ASSOC_EXTS.join(' '));
+expect('both installer languages are listed', /Name: "korean"/.test(iss) && /Name: "english"/.test(iss));
+console.log(bad ? 'FAILED: ' + bad : 'ALL PASS');
+process.exit(bad ? 1 : 0);

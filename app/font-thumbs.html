@@ -14,8 +14,16 @@ const infos = win.__fonts_infos, files = win.__fonts_files;
 let local = {};
 try { local = JSON.parse(fs.readFileSync(path.join(dir, 'fonts-local.json'), 'utf8')); } catch (e) { /* no localized names: the East-Asian sheet shows the English ones */ }
 
+// progress for the splash window of main.js: f = 0..1 of this page's work; a message at most every 80 ms (and the last one)
+let lastSent = 0;
+const progress = (f) => { const t = performance.now(); if (f >= 1 || t - lastSent > 80) { lastSent = t; ipcRenderer.send('thumbs:progress:' + TOKEN, { f: Math.min(1, f) }); } };
+const LOAD = 0.4;                                   // share of the loading of the fonts
+const W = SCALES.map((s) => { const k = s ? parseFloat(s.slice(1)) : 1; return k * k; });  // cost of a sheet ~ its size
+const WSUM = 2 * W.reduce((a, b) => a + b, 0);
+
 async function main() {
   const t0 = performance.now();
+  let loaded = 0, sheetsDone = 0;
   const fam = infos.map((x, i) => 'dlf' + i);
   let failed = 0; const bad = [];
   await Promise.all(infos.map(async (x, i) => {
@@ -23,14 +31,15 @@ async function main() {
     try {
       const f = new FontFace(fam[i], fs.readFileSync(files[x[slot]])); // bytes, not a file URL (non-ASCII names failed as URLs)
       document.fonts.add(await f.load());
+      progress(LOAD * (++loaded) / infos.length);
     } catch (e) { // Chromium refused the file (13 on this PC): draw by family name, the OS font if Chromium finds it, else sans-serif
-      failed++; fam[i] = x[0].replace(/"/g, "");
+      failed++; progress(LOAD * (++loaded) / infos.length); fam[i] = x[0].replace(/"/g, "");
       bad.push(x[0] + " <- " + files[x[slot]] + " (" + e + ")");
     }
   }));
   const report = { fonts: infos.length, failed, bad, sheets: [] };
   for (const ea of [false, true]) {
-    for (const suf of SCALES) {
+    for (const [si, suf] of SCALES.entries()) {
       const s = suf ? parseFloat(suf.slice(1)) : 1, w = Math.round(BASE_W * s), h = Math.round(BASE_H * s);
       const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
       const ctx = cv.getContext('2d', { willReadFrequently: true });
@@ -43,11 +52,14 @@ async function main() {
         ctx.fillText(l || x[0], Math.round(18 * s), Math.round(20 * s), w - Math.round(22 * s));
         const d = ctx.getImageData(0, 0, w, h).data;
         for (let p = 0; p < w * h; p++) alpha[i * w * h + p] = d[p * 4 + 3];
+        if (i % 20 === 0) progress(LOAD + (1 - LOAD) * (sheetsDone + (i + 1) / infos.length * W[si]) / WSUM);
       });
       const name = 'fonts_thumbnail' + (ea ? '_ea' : '') + suf + '.png';
       fs.writeFileSync(path.join(dir, name + '.bin'), enc.encodeBin(w, h, infos.length, alpha));
       fs.writeFileSync(path.join(dir, name), enc.encodePng(w, h * infos.length, alpha));
       report.sheets.push(name);
+      sheetsDone += W[si];
+      progress(LOAD + (1 - LOAD) * sheetsDone / WSUM);
     }
   }
   report.ms = Math.round(performance.now() - t0);

@@ -1,6 +1,6 @@
 {
   "name": "daylight-office-family2-proto",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "private": true,
   "description": "Minimal Electron shell prototype (bridge stub)",
   "main": "main.js",
@@ -8,6 +8,7 @@
     "start": "electron ."
   },
   "devDependencies": {
-    "electron": "39.8.10"
+    "electron": "39.8.10",
+    "rcedit": "4.0.1"
   }
 }

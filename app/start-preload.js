@@ -47,6 +47,9 @@ contextBridge.exposeInMainWorld('startAPI', {
   })),
   fonts: () => ipcRenderer.invoke('start:fonts'),
   about: () => ipcRenderer.send('about:show'),
+  // "default apps" help: opens the page of this program in Windows Settings (Windows only); copyText puts a file type like .docx on the clipboard
+  openDefaultApps: () => ipcRenderer.send('start:default-apps'),
+  copyText: (text) => ipcRenderer.send('start:copy', String(text)),
   log: (msg) => ipcRenderer.send('start:log', String(msg).slice(0, 200)),
   // Dropped files. A File object can be handed to ONE bridge function at a time (a whole FileList is not carried across
   // the isolated worlds: it arrives empty): the page asks for the path of each File, then sends the list of paths.

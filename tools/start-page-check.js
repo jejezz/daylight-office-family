@@ -119,6 +119,20 @@ expect('the shell answers start:recovers / start:recover / start:discard, finds 
 const mh = [...mainJs.matchAll(/minHeight:\s*(\d+)/g)].map((m) => Number(m[1]));
 expect('the start window is tall enough for title + zone + cards + a row of the list (min height of both declarations >= 560)', /boundsFor\('start'[^)]*minHeight:\s*(\d+)/.test(mainJs) && Number(/boundsFor\('start'[^)]*minHeight:\s*(\d+)/.exec(mainJs)[1]) >= 560 && mh.filter((n) => n >= 560).length >= 2, mh.join(','));
 
+// ---- "default apps" help (settings dialog > button): what the installer cannot do (set the default program) is explained and linked here
+expect('default apps help: the dialog, its steps, the type chips, the button in the settings dialog and the row that is hidden outside Windows',
+  ['dlgDefaults', 'defaultsIntro', 'defStep1', 'defStep2', 'defStep3', 'defStep4', 'chips', 'defaultsMissing', 'btnDefaults', 'btnDefaultsGo', 'btnDefaultsClose', 'rowDefaults'].every((i) => html.indexOf('id="' + i + '"') >= 0)
+  && /id="rowDefaults"[^>]*\bhidden\b/.test(html) && /\$\('rowDefaults'\)\.hidden = d\.platform !== 'win32'/.test(js));
+expect('default apps help: the steps take the program name from the shell ({app}), the chips come from the shell (init.assocTypes) and copy their text',
+  /fillText\(S\.defaultsStep1, \{ app \}\)/.test(js) && /fillText\(S\.defaultsStep4, \{ app \}\)/.test(js) && /init && init\.assocTypes/.test(js) && /api\.copyText\(ext\)/.test(js) && /api\.openDefaultApps\(\)/.test(js));
+expect('default apps help: texts with {app} keep the placeholder in every language',
+  Object.keys(lib.STR).every((l) => ['defaultsIntro', 'defaultsStep1', 'defaultsStep2', 'defaultsStep3', 'defaultsMissing'].every((k) => lib.STR[l][k].includes('{app}'))));
+expect('default apps help: the preload offers openDefaultApps / copyText and the shell answers them (Windows only, only a file type is copied)',
+  /openDefaultApps: \(\) => ipcRenderer\.send\('start:default-apps'\)/.test(pre) && /copyText: \(text\) => ipcRenderer\.send\('start:copy'/.test(pre)
+  && /ipcMain\.on\('start:default-apps'[\s\S]{0,200}process\.platform !== 'win32'/.test(mainJs) && /ipcMain\.on\('start:copy'[\s\S]{0,200}\^\\\.\[a-z0-9\]\{1,8\}\$/.test(mainJs) && /clipboard\.writeText\(text\)/.test(mainJs));
+expect('default apps help: the settings link uses the name of the installer\'s RegisteredApplications and the install mode (user / machine)',
+  /registeredAppMachine=' : 'registeredAppUser='\) \+ encodeURIComponent\(about\.brand\.product\)/.test(mainJs) && /program files/i.test(mainJs));
+
 // ---- security ----
 expect('no innerHTML / outerHTML / insertAdjacentHTML / eval / new Function in the script', !/innerHTML|outerHTML|insertAdjacentHTML|\beval\s*\(|new Function/.test(js));
 expect('CSP present, no inline script, no remote content', /Content-Security-Policy/.test(html) && !/<script(?![^>]*\bsrc=)[^>]*>/i.test(html) && !/https?:\/\//i.test(html.replace(/xmlns="[^"]*"/g, '')) && !/https?:\/\//i.test(css));

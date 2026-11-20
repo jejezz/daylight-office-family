@@ -19,6 +19,8 @@ const FORMAT = {
   xlsx: 0x101, xls: 0x102, ods: 0x103, csv: 0x104,
   pdf: 0x201,
 };
+// file types the installer can register (one task each in tools/installer/daylight2.iss); the "default apps" help of the start page lists them
+const ASSOC_EXTS = ['.docx', '.doc', '.odt', '.rtf', '.xlsx', '.xls', '.ods', '.pptx', '.ppt', '.odp', '.pdf'];
 const KINDS = { // create:new kinds -> template file, extension, default name
   word: { tpl: 'new.docx', ext: 'docx', name: '문서' },
   cell: { tpl: 'new.xlsx', ext: 'xlsx', name: '스프레드시트' },
@@ -253,6 +255,8 @@ function create(opts) {
         effectiveTheme: info.effectiveTheme, // the theme id in use (system resolved)
         themeType: themeType(info.effectiveTheme),
         recents: this.list(),
+        assocTypes: ASSOC_EXTS,
+        platform: process.platform, // the default apps help is for Windows (ms-settings links)
       };
     },
     // message 'addon:status': the AI add-on state. Without it the settings page has no add-on object and its Apply
@@ -289,4 +293,4 @@ function create(opts) {
   };
 }
 
-module.exports = { create, FORMAT, KINDS, LANGS, THEMES, sdkDate, editorLang, hashCode, themeType, THEME_TYPES, sanitizeFont, fontStack, listFonts, NAMSAN, namsanCss, parseSystemFonts, buildFontList, fitBounds };
+module.exports = { create, FORMAT, KINDS, ASSOC_EXTS, LANGS, THEMES, sdkDate, editorLang, hashCode, themeType, THEME_TYPES, sanitizeFont, fontStack, listFonts, NAMSAN, namsanCss, parseSystemFonts, buildFontList, fitBounds };

@@ -35,6 +35,8 @@ Step '1. prerequisites'
 if (Get-Command node -ErrorAction SilentlyContinue) { Ok ('node ' + (& node --version)) } else { Todo 'node not found (run npm run bootstrap)' }
 $electron = Join-Path $root 'app\node_modules\electron\dist\electron.exe'
 if (Test-Path $electron) { Ok 'electron (app\node_modules)' } else { Todo 'Electron is not installed (run npm run bootstrap)' }
+$rcedit = Join-Path $root 'app\node_modules\rcedit\bin\rcedit-x64.exe'
+if (Test-Path $rcedit) { Ok 'rcedit (app\node_modules; brands DaylightOffice.exe)' } else { Todo 'rcedit is not installed (run npm run bootstrap)' }
 $checkTree = if ($OfficeTree -ne '') { $OfficeTree } else { Join-Path $root 'external\upstream-10.0.0.169' }
 if (Test-Path (Join-Path $checkTree 'converter\x2t.exe')) { Ok ('editor tree: ' + $checkTree + $(if ($OfficeTree -eq '') { ' (the installer ships build\app, the branded tree made in step 2)' } else { '' })) }
 else { Todo ('no editor tree at ' + $checkTree + ' (npm run bootstrap -- --prepare-upstream, or -OfficeTree <folder>)') }

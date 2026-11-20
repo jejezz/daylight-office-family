@@ -146,5 +146,19 @@ dialog select, dialog input { font: inherit; padding: 8px 10px; color: var(--fg)
 .dlg-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
 .dlg-actions .btn { min-width: 90px; }
 
+/* "Default apps" help (settings dialog > button): steps, the file types as copy chips */
+.defaults-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 4px 0 10px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+#dlgDefaults { width: min(94vw, 600px); }
+.defaults h3 { margin: 0 0 8px; }
+.defaults-intro { margin: 0 0 14px; color: var(--muted); }
+.defaults > .btn.primary { margin-bottom: 14px; }
+.defaults-steps { margin: 0 0 16px; padding-left: 22px; line-height: 1.55; }
+.defaults-steps li { margin-bottom: 6px; }
+.defaults h4 { margin: 0 0 8px; font-size: 13px; color: var(--muted); font-weight: 600; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.chip { padding: 5px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); font-weight: 600; }
+.chip:hover { border-color: var(--accent); background: var(--card-hover); }
+.chip.copied { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+
 @media (max-width: 640px) { .zone { flex-wrap: wrap; } .zone-actions { width: 100%; } .date { display: none; } }
 @media (max-width: 480px) { .new-cards { grid-template-columns: 1fr; } }

@@ -25,6 +25,18 @@
       recoverDiscardAll: '모두 삭제',
       recoverNone: '복구할 문서가 없습니다.',
       editsCount: '편집 {n}건',
+      defaultsLabel: '기본 앱',
+      defaultsOpen: '기본 앱 설정 안내…',
+      defaultsTitle: '기본 앱',
+      defaultsIntro: 'Windows는 프로그램이 기본 앱을 직접 바꾸지 못하게 막아 둡니다. Windows 설정에서 아래 순서대로 {app}을(를) 고르세요.',
+      defaultsGo: 'Windows 설정 열기',
+      defaultsStep1: '“Windows 설정 열기”를 누르세요. 설정 앱에 {app} 페이지가 열립니다.',
+      defaultsStep2: '그 페이지 맨 위의 “기본값 설정” 단추를 누르면 설치할 때 고른 형식이 한 번에 {app}(으)로 바뀝니다.',
+      defaultsStep3: '형식을 하나씩 바꾸려면 목록에서 형식(예: .docx)을 눌러 {app}을(를) 고르세요.',
+      defaultsStep4: '목록에 형식이 안 보이면 아래 형식을 눌러 복사한 뒤, 설정 앱의 검색 칸(“파일 형식 또는 링크 유형 입력”)에 붙여 넣어 찾으세요.',
+      defaultsTypes: '파일 형식 (눌러서 복사)',
+      defaultsCopied: '복사했습니다',
+      defaultsMissing: '설정 앱에 {app} 페이지가 열리지 않거나 원하는 형식이 없다면, 설치 프로그램을 다시 실행해 “파일 형식 연결”에서 형식을 고르세요. 설정과 문서는 그대로 남습니다.',
     },
     en: {
       settings: 'Settings', about: 'About', subtitle: 'Documents, spreadsheets and presentations in one place',
@@ -48,6 +60,18 @@
       recoverDiscardAll: 'Delete all',
       recoverNone: 'Nothing to recover.',
       editsCount: '{n} edit(s)',
+      defaultsLabel: 'Default apps',
+      defaultsOpen: 'How to set the default app…',
+      defaultsTitle: 'Default apps',
+      defaultsIntro: 'Windows does not let a program change the default apps by itself. Choose {app} in Windows Settings, in this order.',
+      defaultsGo: 'Open Windows Settings',
+      defaultsStep1: 'Press "Open Windows Settings". The page of {app} opens in the Settings app.',
+      defaultsStep2: 'The "Set default" button at the top of that page switches all the file types you chose at the installation to {app} at once.',
+      defaultsStep3: 'To change types one by one, click a type in the list (for example .docx) and choose {app}.',
+      defaultsStep4: 'If a type is not in the list, click it below to copy it, then paste it into the search box of the Settings app ("Enter a file type or link type").',
+      defaultsTypes: 'File types (click to copy)',
+      defaultsCopied: 'Copied',
+      defaultsMissing: 'If the page of {app} does not open, or a type you want is missing, run the installer again and pick the types under "File type associations". Your settings and documents are kept.',
     },
     ja: {
       settings: '設定',
@@ -99,6 +123,18 @@
       recoverDiscardAll: 'すべて削除',
       recoverNone: '復元できる文書はありません。',
       editsCount: '編集 {n} 件',
+      defaultsLabel: '既定のアプリ',
+      defaultsOpen: '既定のアプリの設定方法…',
+      defaultsTitle: '既定のアプリ',
+      defaultsIntro: 'Windows では、プログラムが既定のアプリを自分で変更することはできません。Windows の設定で、次の順に {app} を選んでください。',
+      defaultsGo: 'Windows の設定を開く',
+      defaultsStep1: '「Windows の設定を開く」を押します。設定アプリに {app} のページが開きます。',
+      defaultsStep2: 'そのページの一番上にある「既定値に設定」ボタンを押すと、インストール時に選んだ形式がまとめて {app} に切り替わります。',
+      defaultsStep3: '形式を 1 つずつ変えるには、一覧から形式 (例: .docx) を押して {app} を選びます。',
+      defaultsStep4: '一覧に形式が見つからない場合は、下の形式を押してコピーし、設定アプリの検索欄 (「ファイルの種類またはリンクの種類を入力」) に貼り付けて探します。',
+      defaultsTypes: 'ファイルの種類 (押すとコピー)',
+      defaultsCopied: 'コピーしました',
+      defaultsMissing: '設定アプリに {app} のページが開かない、または目的の形式がない場合は、インストーラーをもう一度実行し、「ファイル形式の関連付け」で形式を選んでください。設定と文書はそのまま残ります。',
     },
     zh: {
       settings: '设置',
@@ -150,6 +186,18 @@
       recoverDiscardAll: '全部删除',
       recoverNone: '没有可恢复的文档。',
       editsCount: '{n} 处编辑',
+      defaultsLabel: '默认应用',
+      defaultsOpen: '默认应用设置说明…',
+      defaultsTitle: '默认应用',
+      defaultsIntro: 'Windows 不允许程序自行更改默认应用。请在 Windows 设置中按以下顺序选择 {app}。',
+      defaultsGo: '打开 Windows 设置',
+      defaultsStep1: '点击“打开 Windows 设置”。设置应用中会打开 {app} 的页面。',
+      defaultsStep2: '点击该页面顶部的“设置默认值”按钮，安装时选择的文件类型会一次性全部改为 {app}。',
+      defaultsStep3: '若要逐个更改，请在列表中点击文件类型（如 .docx）并选择 {app}。',
+      defaultsStep4: '如果列表中没有找到某个类型，请点击下面的类型进行复制，然后粘贴到设置应用的搜索框（“输入文件类型或链接类型”）中查找。',
+      defaultsTypes: '文件类型 (点击复制)',
+      defaultsCopied: '已复制',
+      defaultsMissing: '如果设置应用中没有打开 {app} 的页面，或缺少需要的类型，请重新运行安装程序，在“文件类型关联”中选择类型。设置和文档会保留。',
     },
     de: {
       settings: 'Einstellungen',
@@ -201,6 +249,18 @@
       recoverDiscardAll: 'Alle löschen',
       recoverNone: 'Nichts wiederherzustellen.',
       editsCount: '{n} Änderung(en)',
+      defaultsLabel: 'Standard-Apps',
+      defaultsOpen: 'Standard-App einrichten…',
+      defaultsTitle: 'Standard-Apps',
+      defaultsIntro: 'Windows erlaubt es Programmen nicht, die Standard-Apps selbst zu ändern. Wählen Sie {app} in den Windows-Einstellungen in dieser Reihenfolge aus.',
+      defaultsGo: 'Windows-Einstellungen öffnen',
+      defaultsStep1: 'Klicken Sie auf „Windows-Einstellungen öffnen“. In der Einstellungen-App öffnet sich die Seite von {app}.',
+      defaultsStep2: 'Mit der Schaltfläche „Standard festlegen“ oben auf dieser Seite werden alle bei der Installation gewählten Dateitypen auf einmal auf {app} umgestellt.',
+      defaultsStep3: 'Um Typen einzeln zu ändern, klicken Sie in der Liste auf einen Typ (z. B. .docx) und wählen Sie {app}.',
+      defaultsStep4: 'Fehlt ein Typ in der Liste, klicken Sie ihn unten zum Kopieren an und fügen Sie ihn in das Suchfeld der Einstellungen-App („Dateityp oder Linktyp eingeben“) ein.',
+      defaultsTypes: 'Dateitypen (zum Kopieren anklicken)',
+      defaultsCopied: 'Kopiert',
+      defaultsMissing: 'Öffnet sich die Seite von {app} nicht oder fehlt ein gewünschter Typ, führen Sie das Installationsprogramm erneut aus und wählen Sie die Typen unter „Dateitypzuordnungen“. Einstellungen und Dokumente bleiben erhalten.',
     },
     fr: {
       settings: 'Paramètres',
@@ -252,6 +312,18 @@
       recoverDiscardAll: 'Tout supprimer',
       recoverNone: 'Rien à récupérer.',
       editsCount: '{n} modification(s)',
+      defaultsLabel: 'Applications par défaut',
+      defaultsOpen: 'Comment définir l’application par défaut…',
+      defaultsTitle: 'Applications par défaut',
+      defaultsIntro: 'Windows ne permet pas à un programme de modifier lui-même les applications par défaut. Choisissez {app} dans les Paramètres de Windows, dans cet ordre.',
+      defaultsGo: 'Ouvrir les Paramètres de Windows',
+      defaultsStep1: 'Cliquez sur « Ouvrir les Paramètres de Windows ». La page de {app} s’ouvre dans l’application Paramètres.',
+      defaultsStep2: 'Le bouton « Définir par défaut » en haut de cette page remplace d’un coup tous les types de fichiers choisis à l’installation par {app}.',
+      defaultsStep3: 'Pour changer les types un par un, cliquez sur un type dans la liste (par exemple .docx) et choisissez {app}.',
+      defaultsStep4: 'Si un type n’apparaît pas dans la liste, cliquez dessus ci-dessous pour le copier, puis collez-le dans la zone de recherche de l’application Paramètres (« Saisir un type de fichier ou de lien »).',
+      defaultsTypes: 'Types de fichiers (cliquer pour copier)',
+      defaultsCopied: 'Copié',
+      defaultsMissing: 'Si la page de {app} ne s’ouvre pas ou si un type souhaité manque, relancez le programme d’installation et choisissez les types dans « Associations de fichiers ». Vos réglages et documents sont conservés.',
     },
     es: {
       settings: 'Configuración',
@@ -303,6 +375,18 @@
       recoverDiscardAll: 'Eliminar todo',
       recoverNone: 'Nada que recuperar.',
       editsCount: '{n} edición(es)',
+      defaultsLabel: 'Aplicaciones predeterminadas',
+      defaultsOpen: 'Cómo definir la aplicación predeterminada…',
+      defaultsTitle: 'Aplicaciones predeterminadas',
+      defaultsIntro: 'Windows no permite que un programa cambie por sí mismo las aplicaciones predeterminadas. Elija {app} en la Configuración de Windows siguiendo este orden.',
+      defaultsGo: 'Abrir la Configuración de Windows',
+      defaultsStep1: 'Pulse «Abrir la Configuración de Windows». En la aplicación Configuración se abrirá la página de {app}.',
+      defaultsStep2: 'El botón «Establecer como predeterminada» de la parte superior de esa página cambia a {app} todos los tipos de archivo elegidos durante la instalación de una sola vez.',
+      defaultsStep3: 'Para cambiar los tipos uno por uno, pulse un tipo de la lista (por ejemplo .docx) y elija {app}.',
+      defaultsStep4: 'Si un tipo no aparece en la lista, púlselo abajo para copiarlo y péguelo en el cuadro de búsqueda de la aplicación Configuración («Escriba un tipo de archivo o de vínculo»).',
+      defaultsTypes: 'Tipos de archivo (pulse para copiar)',
+      defaultsCopied: 'Copiado',
+      defaultsMissing: 'Si la página de {app} no se abre o falta un tipo que necesita, ejecute de nuevo el instalador y elija los tipos en «Asociaciones de archivos». Se conservan sus ajustes y documentos.',
     },
     ru: {
       settings: 'Настройки',
@@ -354,6 +438,18 @@
       recoverDiscardAll: 'Удалить все',
       recoverNone: 'Восстанавливать нечего.',
       editsCount: 'Изменений: {n}',
+      defaultsLabel: 'Приложения по умолчанию',
+      defaultsOpen: 'Как выбрать приложение по умолчанию…',
+      defaultsTitle: 'Приложения по умолчанию',
+      defaultsIntro: 'Windows не позволяет программе самой менять приложения по умолчанию. Выберите {app} в Параметрах Windows в таком порядке.',
+      defaultsGo: 'Открыть параметры Windows',
+      defaultsStep1: 'Нажмите «Открыть параметры Windows». В приложении «Параметры» откроется страница {app}.',
+      defaultsStep2: 'Кнопка «Установить по умолчанию» в верхней части этой страницы сразу переключает на {app} все типы файлов, выбранные при установке.',
+      defaultsStep3: 'Чтобы менять типы по одному, нажмите тип в списке (например, .docx) и выберите {app}.',
+      defaultsStep4: 'Если типа нет в списке, нажмите на него ниже, чтобы скопировать, и вставьте в поле поиска приложения «Параметры» («Введите тип файла или ссылки»).',
+      defaultsTypes: 'Типы файлов (нажмите, чтобы скопировать)',
+      defaultsCopied: 'Скопировано',
+      defaultsMissing: 'Если страница {app} не открывается или нужного типа нет, запустите установщик ещё раз и выберите типы в разделе «Сопоставление файлов». Настройки и документы сохраняются.',
     },
   };
   // one dictionary for the UI language, English for anything that is not translated
@@ -445,7 +541,7 @@
     if (location.search.indexOf('few') >= 0) sample.length = 3;
     const noop = () => {};
     return {
-      init: () => Promise.resolve({ product: 'Daylight Office', version: '0.0.1', settings: { lang: 'ko-KR', theme: 'theme-night', username: 'demo' },
+      init: () => Promise.resolve({ product: 'Daylight Office', version: '0.1.0', platform: 'win32', assocTypes: ['.docx', '.doc', '.odt', '.rtf', '.xlsx', '.xls', '.ods', '.pptx', '.ppt', '.odp', '.pdf'], settings: { lang: 'ko-KR', theme: 'theme-night', username: 'demo' },
         langs: [{ code: 'ko-KR', name: '한국어' }, { code: 'en-US', name: 'English' }], fonts: [{ v: 'Seoul Namsan', ko: '서울남산체' }, { v: 'Arial', ko: '' }, { v: 'Malgun Gothic', ko: '맑은 고딕' }, { v: 'Segoe UI', ko: '' }],
         themes: [{ id: 'theme-system', ko: '시스템 설정 따르기', en: 'Follow the system', type: 'system' }, { id: 'theme-night', ko: '어둡게', en: 'Dark', type: 'dark' }, { id: 'theme-white', ko: '밝게', en: 'Light', type: 'light' }],
         effectiveTheme: new URLSearchParams(location.search).get('theme') === 'light' ? 'theme-white' : 'theme-night', themeType: new URLSearchParams(location.search).get('theme') === 'light' ? 'light' : 'dark', recents: new URLSearchParams(location.search).get('empty') ? [] : sample }),
@@ -454,7 +550,7 @@
         { id: 'a-1', title: '분기 보고서.docx', ext: 'docx', doctype: 'word', count: 124, mtime: Date.now() - 3600e3 },
         { id: 'a-2', title: '월간 매출 집계.xlsx', ext: 'xlsx', doctype: 'cell', count: 12, mtime: Date.now() - 26 * 3600e3 },
         { id: 'a-3', title: 'form.pdf', ext: 'pdf', doctype: 'pdf', count: 4, mtime: Date.now() - 50 * 3600e3 }]),
-      onRecovers: noop, restore: noop, discard: noop,
+      onRecovers: noop, restore: noop, discard: noop, openDefaultApps: noop, copyText: noop,
       applySettings: noop, fonts: () => Promise.resolve(null), about: noop, log: noop, pathOf: () => '', openPaths: () => Promise.resolve(0), openUriList: () => Promise.resolve(0),
     };
   }
@@ -584,6 +680,31 @@
     if (dockMode === 'recover') { if (recovers.length) renderDock(); else closeDock(); }
   }
 
+  // ---------------------------------------------------------------- default apps help
+  // Windows does not let a program become the default program by itself; the user does it in Windows Settings. This dialog says how,
+  // opens the page of this program there (the installer registers it) and offers the file types as chips that copy their text.
+  function renderDefaults() {
+    const app = (init && init.product) || 'Daylight Office';
+    $('defaultsIntro').textContent = fillText(S.defaultsIntro, { app });
+    $('defStep1').textContent = fillText(S.defaultsStep1, { app });
+    $('defStep2').textContent = fillText(S.defaultsStep2, { app });
+    $('defStep3').textContent = fillText(S.defaultsStep3, { app });
+    $('defStep4').textContent = fillText(S.defaultsStep4, { app });
+    $('defaultsMissing').textContent = fillText(S.defaultsMissing, { app });
+    const box = $('chips');
+    box.textContent = '';
+    for (const ext of ((init && init.assocTypes) || [])) {
+      const b = el('button', 'chip', ext); b.type = 'button'; b.title = ext;
+      b.addEventListener('click', () => {
+        api.copyText(ext);
+        b.classList.add('copied'); b.textContent = S.defaultsCopied;
+        setTimeout(() => { b.classList.remove('copied'); b.textContent = ext; }, 1200);
+      });
+      box.appendChild(b);
+    }
+  }
+  function openDefaults() { renderDefaults(); $('dlgDefaults').showModal(); }
+
   // ---------------------------------------------------------------- settings dialog
   function fillSettings() {
     const lang = $('selLang'), theme = $('selTheme');
@@ -693,6 +814,9 @@
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && dockMode && !document.querySelector('dialog[open]')) { e.preventDefault(); closeDock(); } });
     $('btnRestoreAll').addEventListener('click', () => api.restore('all'));
     $('btnDiscardAll').addEventListener('click', () => api.discard('all'));
+    $('btnDefaults').addEventListener('click', () => { $('dlgSettings').close(); openDefaults(); });
+    $('btnDefaultsGo').addEventListener('click', () => api.openDefaultApps());
+    $('btnDefaultsClose').addEventListener('click', () => $('dlgDefaults').close());
     $('btnClear').addEventListener('click', () => $('dlgClear').showModal());
     $('btnClearNo').addEventListener('click', () => $('dlgClear').close());
     $('btnClearYes').addEventListener('click', () => { api.removeAll(); $('dlgClear').close(); });
@@ -719,8 +843,10 @@
     applyFont(d.settings.uiFont);
     recents = d.recents || [];
     wire(); applyStrings(); renderRecents();
+    $('rowDefaults').hidden = d.platform !== 'win32'; // the help is for Windows (ms-settings links)
     api.recovers().then(setRecovers).catch(() => {});
-    // plain browser preview (no shell): ?dock=recent or ?dock=recover opens the dock at once
+    // plain browser preview (no shell): ?dock=recent / ?dock=recover / ?dialog=defaults / ?dialog=settings opens it at once
     if (!window.startAPI) { const m = /[?&]dock=(recent|recover)/.exec(location.search); if (m) setTimeout(() => openDock(m[1], null), 250); }
+    if (!window.startAPI) { const m = /[?&]dialog=(defaults|settings)/.exec(location.search); if (m) setTimeout(() => (m[1] === 'defaults' ? openDefaults() : openSettings()), 250); }
   });
 })();

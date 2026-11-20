@@ -21,18 +21,32 @@ if (npmv.code === 0) C.ok('npm ' + npmv.out.trim()); else todo('npm (comes with 
 const gitv = C.capture('git', ['--version']);
 if (gitv.code === 0) C.ok(gitv.out.trim()); else C.say('git not found (only needed to clone / commit)');
 
-C.step('2. app/node_modules (Electron)');
+C.step('2. app/node_modules (Electron, and rcedit that brands the installer exe)');
+const rceditExe = path.join(C.APP, 'node_modules', 'rcedit', 'bin', 'rcedit-x64.exe');
+const needRcedit = () => process.platform === 'win32' && !fs.existsSync(rceditExe);
 let electron = C.electronPath();
-if (electron) C.ok('electron: ' + electron);
-else if (check) todo('app/node_modules (run without --check-only)');
+if (electron && !needRcedit()) C.ok('electron: ' + electron + (process.platform === 'win32' ? ', rcedit present' : ''));
+else if (check) todo(electron ? 'rcedit (run without --check-only)' : 'app/node_modules (run without --check-only)');
 else if (npmv.code === 0) {
   C.say('npm ci in app/ ...');
   if (C.run(C.npmCmd(), ['ci', '--no-audit', '--no-fund'], { cwd: C.APP }) !== 0) todo('npm ci failed');
   electron = C.electronPath();
   if (electron) C.ok('electron installed: ' + electron); else todo('electron binary missing after npm ci');
+  if (needRcedit()) todo('rcedit missing after npm ci (app/package.json devDependencies)');
+  else if (process.platform === 'win32') C.ok('rcedit installed');
 } else todo('app/node_modules (needs npm)');
 
-C.step('2b. Python 3 + Pillow + numpy (branded tree steps)');
+C.step('2b. Inno Setup (Windows installer compiler, external/innosetup)');
+const iscc = path.join(C.ROOT, 'external', 'innosetup', 'ISCC.exe');
+if (process.platform !== 'win32') C.ok('not needed on this platform');
+else if (fs.existsSync(iscc)) C.ok('ISCC.exe present');
+else if (check) todo('Inno Setup (run without --check-only; npm run distro would also fetch it)');
+else {
+  const code = C.run(process.execPath, [path.join(__dirname, 'prepare-upstream.js'), '--inno', '--download']);
+  if (code === 0 && fs.existsSync(iscc)) C.ok('Inno Setup installed'); else todo('Inno Setup download failed');
+}
+
+C.step('2c. Python 3 + Pillow + numpy (branded tree steps)');
 const py = C.pythonCmd();
 if (!py) todo('Python 3 (python.org, or brew install python)');
 else if (C.capture(py, ['-c', 'import PIL, numpy']).code === 0) C.ok(C.capture(py, ['--version']).out.trim() + ', Pillow, numpy');

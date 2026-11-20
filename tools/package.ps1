@@ -53,6 +53,10 @@ $keep = @('en-US', 'ko', 'ja', 'zh-CN', 'zh-TW', 'de', 'fr', 'es', 'ru')
 New-Item -ItemType Directory -Force (Join-Path $stage 'locales') | Out-Null
 foreach ($l in $keep) { Copy-Item (Join-Path $electron "locales\$l.pak") (Join-Path $stage 'locales') -ErrorAction SilentlyContinue }
 Rename-Item (Join-Path $stage 'electron.exe') 'DaylightOffice.exe'
+# Windows reads the program name from the file description of the exe (Open with, Default apps, Task Manager): brand the COPY (the texts are in tools\brand-exe.js)
+Say 'Branding DaylightOffice.exe (description, product name, version, icon)'
+& node (Join-Path $root 'tools\brand-exe.js') (Join-Path $stage 'DaylightOffice.exe') $Version
+if ($LASTEXITCODE -ne 0) { throw 'branding DaylightOffice.exe failed (npm run bootstrap installs rcedit)' }
 
 # ---- the shell ----
 Say 'resources\app'

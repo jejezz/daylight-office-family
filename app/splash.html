@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src file: data:;">
+<title>Daylight Office</title>
+<style>
+  /* Shown by main.js while the font list is prepared (first start after the install, or after fonts were installed).
+     Same look as the start screen: navy panel, gold accent. Texts and progress arrive from main.js (init / setProgress). */
+  :root { --bg: #0b0f17; --panel: #101722; --line: #2a3446; --fg: #f2f5fa; --muted: #9aa7bb; --accent: #fbbf24; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { display: flex; flex-direction: column; justify-content: center; padding: 22px 26px; background: var(--panel); color: var(--fg); overflow: hidden;
+         border: 1px solid var(--line); font: 14px/1.45 system-ui, "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; user-select: none; }
+  .brand { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
+  .brand img { width: 44px; height: 44px; border-radius: 10px; object-fit: contain; }
+  .brand h1 { margin: 0; font-size: 20px; line-height: 1.2; letter-spacing: .01em; }
+  .title { font-size: 15px; font-weight: 600; margin-bottom: 10px; }
+  .bar { height: 8px; border-radius: 999px; background: var(--bg); border: 1px solid var(--line); overflow: hidden; }
+  .fill { height: 100%; width: 0; border-radius: 999px; background: var(--accent); transition: width .25s ease; }
+  .row { display: flex; justify-content: space-between; gap: 12px; margin-top: 7px; font-size: 12px; color: var(--muted); }
+  .pct { font-variant-numeric: tabular-nums; color: var(--fg); }
+  .note { margin-top: 12px; font-size: 12px; color: var(--muted); }
+  @media (prefers-reduced-motion: reduce) { .fill { transition: none; } }
+</style>
+</head>
+<body>
+<div class="brand"><img src="assets/app.ico" alt=""><h1 id="product">Daylight Office</h1></div>
+<div class="title" id="title"></div>
+<div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="bar"><div class="fill" id="fill"></div></div>
+<div class="row"><span id="stage"></span><span class="pct" id="pct">0%</span></div>
+<div class="note" id="note"></div>
+<script>
+  // init({product, title, note, lang}) once, setProgress(percent 0..100, stage text) as often as needed; everything goes in with textContent
+  function init(o) {
+    document.getElementById('product').textContent = o.product || '';
+    document.title = o.product || '';
+    document.getElementById('title').textContent = o.title || '';
+    document.getElementById('note').textContent = o.note || '';
+    if (o.lang) document.documentElement.lang = o.lang;
+  }
+  function setProgress(p, stage) {
+    var v = Math.max(0, Math.min(100, Math.round(Number(p) || 0)));
+    document.getElementById('fill').style.width = v + '%';
+    document.getElementById('pct').textContent = v + '%';
+    document.getElementById('bar').setAttribute('aria-valuenow', String(v));
+    if (stage !== undefined) document.getElementById('stage').textContent = String(stage);
+  }
+</script>
+</body>
+</html>
