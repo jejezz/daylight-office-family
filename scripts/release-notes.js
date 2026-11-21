@@ -1,5 +1,6 @@
 'use strict';
 // Release notes of a version, made from the git history. Plain text (the update server and the update dialog show plain text only).
+// A file release-notes/<version>.txt, when present, is used as it is instead (hand-written, Korean).
 // Range: after the newest commit whose app/package.json had a DIFFERENT version (= the previous release) up to HEAD, so the commit
 // that raised the version to the one being released is included. --since <ref> sets the start by hand.
 // Usage: node scripts/release-notes.js [--version 0.2.0] [--since <ref>] [--out <file>]   (npm run distro makes it through scripts/release-dir.js)
@@ -34,7 +35,17 @@ function bullets(subjects) {
   return out;
 }
 
+// A hand-written note (release-notes/<version>.txt, Korean) wins over the git history: commit messages are English and a script cannot translate
+function curated(version) {
+  try { return fs.readFileSync(path.join(C.ROOT, 'release-notes', version + '.txt'), 'utf8').split(/\r?\n/).join('\n').trim(); } catch (e) { return ''; }
+}
+
 function make(version, since) {
+  const hand = curated(version);
+  if (hand) {
+    const day0 = new Date().toISOString().slice(0, 10);
+    return { text: 'Daylight Office ' + version + ' (' + day0 + ')\n\n' + hand + '\n', count: hand.split('\n').filter((l) => l.trim()).length, from: '', curated: true };
+  }
   const from = since || previousRelease(version);
   const range = from ? [from + '..HEAD'] : ['-n', '50'];
   const log = git(['log', '--no-merges', '--format=%s'].concat(range));
