@@ -15,6 +15,17 @@ const fail = (m) => { console.error('FAIL: ' + m); process.exit(1); };
 const pkg = JSON.parse(fs.readFileSync(path.join(C.APP, 'package.json'), 'utf8'));
 const version = a.opts.version || pkg.version;
 
+// release notes from the git history, every time a package is made (dist/RELEASE-NOTES-<version>.txt: paste it into the release on the site)
+if (!a.flags.has('check-only')) {
+  try {
+    const rn = require('./release-notes.js').make(version);
+    const f = path.join(C.ROOT, 'dist', 'RELEASE-NOTES-' + version + '.txt');
+    fs.mkdirSync(path.dirname(f), { recursive: true });
+    fs.writeFileSync(f, rn.text);
+    console.log('release notes: ' + f + ' (' + rn.count + ' items)');
+  } catch (e) { console.log('WARNING: release notes were not made: ' + e.message); }
+}
+
 if (C.WIN) {
   // Windows keeps its PowerShell installer pipeline; this only maps the options (--check-only -> -CheckOnly, --office-tree -> -OfficeTree ...)
   const iscc = path.join(C.ROOT, 'external', 'innosetup', 'ISCC.exe');

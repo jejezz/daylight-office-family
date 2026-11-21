@@ -862,7 +862,7 @@ updateCall('release', (s) => s.releasePage());
 updateCall('skip', (s) => { s.skip(); return true; });
 updateCall('later', (s) => { s.later(); return true; });
 updateCall('option', (s, v) => { if (v && typeof v === 'object') s.setOption(String(v.name), v.name === 'auto' ? v.value === true : String(v.value)); return true; });
-// automatic check a few seconds after the start (never blocks the first screen; failures are silent; once a day; a skipped version stays quiet)
+// automatic check 10 seconds after the start (when switched on in the About window; default on) (never blocks the first screen; failures are silent; once a day; a skipped version stays quiet)
 async function autoCheckUpdates() {
   const s = updates();
   if (!s) return;
@@ -1166,7 +1166,7 @@ app.whenReady().then(async () => {
   if (!win) { app.quit(); return; }
   // update check: installed program only (a checkout would offer its own installer); DAYLIGHT_UPDATE_AUTO=1 forces it for tests
   if ((x2t.PACKAGED || process.env.DAYLIGHT_UPDATE_AUTO === '1') && !(parseInt(arg('autoquit', '0'), 10) > 0)) {
-    setTimeout(() => { autoCheckUpdates().catch((e) => mainLog('update: auto check failed: ' + (e && e.stack || e))); }, 8000);
+    setTimeout(() => { autoCheckUpdates().catch((e) => mainLog('update: auto check failed: ' + (e && e.stack || e))); }, 10000);
   }
   // work that was not saved when the program last ended unexpectedly (not in unattended --autoquit runs)
   if (!(parseInt(arg('autoquit', '0'), 10) > 0)) setTimeout(() => { offerRecovery().catch((e) => mainLog('recovery failed: ' + (e && e.stack || e))).finally(pushRecovers); }, 1200);

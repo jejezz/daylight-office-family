@@ -5,7 +5,7 @@
 const EN = {
   uSection: 'Updates',
   uCheck: 'Check for updates',
-  uAuto: 'Check for updates automatically (about once a day)',
+  uAuto: 'Check for updates when the program starts',
   uBeta: 'Also offer test (beta) versions',
   uChecking: 'Checking for updates...',
   uLatest: 'You are up to date (version {cur}).',
@@ -41,7 +41,7 @@ const TEXTS = {
   ko: {
     uSection: '업데이트',
     uCheck: '업데이트 확인',
-    uAuto: '업데이트를 자동으로 확인 (하루에 한 번 정도)',
+    uAuto: '앱 시작 시 업데이트 확인',
     uBeta: '시험판(beta) 버전도 받기',
     uChecking: '업데이트를 확인하는 중...',
     uLatest: '최신 버전입니다. (버전 {cur})',
