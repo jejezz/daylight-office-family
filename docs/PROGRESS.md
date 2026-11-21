@@ -407,3 +407,10 @@
 - 아직 안 한 것: 시스템 글꼴 목록(`main.js` 의 PowerShell 경로), macOS 앱 메뉴(Edit), 맞춤법·인쇄·클립보드의 Mac 시험.
 - (추가) dmg 를 열면 큰 창에 작은 아이콘으로 보이던 문제: `hdiutil create -srcfolder` 만으로는 Finder 창 배치가 저장되지 않는다. `scripts/distro.js` 가 쓰기 가능한 이미지를 만들어 `osascript` 로 Finder 에 창 크기(540x380)·아이콘 크기(128)·아이콘 위치를 지정한 뒤(`.DS_Store` 에 저장) 압축한다. Finder 제어가 막히면 경고만 하고 기본 창의 dmg 를 만든다.
 - (추가) 앱 아이콘의 회색 배경: `app/assets/app.ico` 는 배경이 투명해서 macOS 26 이 자체 회색 판을 깐다. `tools/gen-mac-icon.py` 가 Saturn 팔레트의 파란색(Word 제목 줄 `#1F4E8C` 기준, 위 `#1A3E6E` → 아래 `#102138`) 둥근 사각 타일 위에 고양이를 올린 `assets/brand/app-mac-1024.png` 를 만들고, `scripts/distro.js` 가 이 PNG 로 `daylight.icns`(16~1024 px)를 만든다. PNG 가 없으면 예전처럼 `.ico` 를 쓴다. 색은 `python3 tools/gen-mac-icon.py --top '#RRGGBB' --bottom '#RRGGBB'` 로 바꾼다.
+
+## 2026-11-21 - 한글이 네모 박스로 나옴 (macOS 글꼴 대체)
+- 증상: Windows 글꼴(`Microsoft GothicNeo`)을 쓰는 docx 가 Mac 에서 한글이 전부 `[?]` 박스로 나온다(글꼴 칸에는 엉뚱한 글꼴). 파일은 정상.
+- 원인: `app/fonts-gen.js` 가 만드는 AllFonts.js 의 대체 글꼴 표(`__fonts_ranges`)에서 127 이후 모든 문자가 `.LastResort` 로 잡혀 있었다. 이름이 `.` 으로 시작하는 macOS 숨은 시스템 글꼴이고, 모든 코드 포인트에 박스 글리프가 있어 정렬 맨 앞에서 한글 대체까지 차지했다.
+- 수정: `.` 으로 시작하는 글꼴 가족은 글꼴 목록(`AllFonts.js`·`font_selection.bin`)에서 뺀다. 대체 우선순위(`PREFER`)에 macOS 글꼴(Apple SD Gothic Neo, Hiragino Sans, PingFang SC)을 더했다. 생성기 버전(`GEN_VERSION = 2`, `fonts-source.txt` 에 `<트리>|gen2` 로 기록)을 도입해, 이전 생성기로 만든 목록은 설치된 앱의 첫 실행과 `npm run execute` 에서 다시 만든다.
+- 확인: 재생성한 표에서 한글 → Apple SD Gothic Neo, 한자 → Arial Unicode MS, 이모지 → Apple Color Emoji, `.` 글꼴 0개. `fonts-gen-check` 통과. 문서 화면에서의 모양은 사용자가 확인한다.
+- 알려진 한계: 영문(0-127) 대체가 Arial 이 아니라 Apple SD Gothic Neo 로 잡힌다(`buildRanges` 의 "앞 범위의 글꼴 유지" 규칙 때문; Arial 이 제어 문자 0-31 을 덮지 않아서).

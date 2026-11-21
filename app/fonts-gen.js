@@ -188,8 +188,9 @@ function systemFontDirs() {
 }
 
 // Fallback preference: first covering font in this list wins, then the others (symbol / icon fonts last).
-const PREFER = ['Arial', 'Times New Roman', 'Segoe UI', 'Malgun Gothic', 'Batang', 'SimSun', 'MS Gothic', 'Nirmala UI', 'Segoe UI Historic',
-  'Segoe UI Symbol', 'Ebrima', 'Gadugi', 'Microsoft Yi Baiti', 'DejaVu Sans', 'Asana Math', 'OpenSymbol', 'SimSun-ExtB', 'SimSun-ExtG'];
+// (macOS names: Apple SD Gothic Neo = Korean, Hiragino Sans = Japanese, PingFang SC = Chinese; they sit behind their Windows counterparts)
+const PREFER = ['Arial', 'Times New Roman', 'Segoe UI', 'Malgun Gothic', 'Apple SD Gothic Neo', 'Batang', 'SimSun', 'MS Gothic', 'Hiragino Sans', 'PingFang SC',
+  'Nirmala UI', 'Segoe UI Historic', 'Segoe UI Symbol', 'Ebrima', 'Gadugi', 'Microsoft Yi Baiti', 'DejaVu Sans', 'Asana Math', 'OpenSymbol', 'SimSun-ExtB', 'SimSun-ExtG'];
 
 function buildRanges(infos, covers) {
   const prio = infos.map((x, i) => {
@@ -249,6 +250,9 @@ function generate(opts) {
     let faces;
     try { faces = readFile(f); } catch (e) { bad.push(f + ': ' + e.message); return; }
     faces.forEach((face, idx) => {
+      // macOS keeps hidden system fonts whose family starts with a dot (.LastResort has a glyph, a box, for EVERY code point, so it won the
+      // fallback of all characters above 127 and every Hangul syllable was drawn as a box). They are not for documents: leave them out.
+      if (face && face.family.charAt(0) === '.') return;
       if (face) selRecs.push(Object.assign({ file: f, index: idx, family: face.family, bold: face.bold, italic: face.italic }, face.sel));
       if (!face) return;
       let e = fam.get(face.family);
@@ -297,12 +301,16 @@ function buildInto(outDir, upstream, extraDirs) {
   return writeAllFonts(outDir, { dirs });
 }
 const SOURCE_FILE = 'fonts-source.txt';
+// Raise when the generator changes what it writes (2: macOS hidden fonts left out, Apple fallback fonts): lists made by an older
+// generator are then made again, in a checkout (scripts/run.js) and in an installed app (main.js).
+const GEN_VERSION = 2;
+const sourceTag = (upstream) => upstream + '|gen' + GEN_VERSION;
 // true when outDir holds a complete, current font list for this editor tree
 function isCurrent(outDir, upstream) {
   try {
     const need = ['AllFonts.js', 'font_selection.bin', 'fonts_thumbnail.png.bin', 'fonts_thumbnail_ea@2x.png.bin'];
     if (!need.every((f) => fs.existsSync(path.join(outDir, f)))) return false;
-    return fs.readFileSync(path.join(outDir, SOURCE_FILE), 'utf8').trim() === upstream;
+    return fs.readFileSync(path.join(outDir, SOURCE_FILE), 'utf8').trim() === sourceTag(upstream);
   } catch (e) { return false; }
 }
 // cheap "did the installed fonts change?" test: name, entry count and modification time of each top-level font folder
@@ -311,6 +319,6 @@ function fingerprint() {
     try { const st = fs.statSync(d.dir); return d.dir + '|' + fs.readdirSync(d.dir).length + '|' + Math.round(st.mtimeMs); } catch (e) { return d.dir + '|-'; }
   }).join('\n');
 }
-const markCurrent = (outDir, upstream) => fs.writeFileSync(path.join(outDir, SOURCE_FILE), upstream + '\n');
+const markCurrent = (outDir, upstream) => fs.writeFileSync(path.join(outDir, SOURCE_FILE), sourceTag(upstream) + '\n');
 
-module.exports = { generate, writeAllFonts, buildInto, isCurrent, markCurrent, fingerprint, readFile, systemFontDirs, scanDir };
+module.exports = { generate, writeAllFonts, buildInto, isCurrent, markCurrent, sourceTag, fingerprint, readFile, systemFontDirs, scanDir };
