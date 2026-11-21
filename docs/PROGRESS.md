@@ -390,3 +390,10 @@
 - `scripts/release-notes.js`: git 기록으로 릴리스 노트(일반 텍스트)를 만든다. 범위는 app/package.json 의 version 이 현재와 달랐던 가장 최근 커밋(= 이전 릴리스)부터 HEAD 까지(병합 커밋 제외, "Version x.y.z:" 접두어 제거, 중복 제거). `--since <ref>` 로 시작점 지정. `npm run distro` 가 매번 `dist/RELEASE-NOTES-<version>.txt` 로 만든다(--check-only 제외). 사이트 manager 에 올릴 때 이 내용을 붙여 넣으면 업데이트 창의 "새로운 내용" 에 보인다.
 - (수정) 릴리스 산출물은 `dist/<version>/` 폴더로 모은다: 설치 파일(.exe / .dmg / --zip 의 zip), `release-note.txt`, `SHA256SUMS.txt`(해시 + 파일명). `npm run distro` 가 성공하면 `scripts/release-dir.js` 가 자동으로 만든다(--stage-only·--check-only 제외). 단독 실행: `node scripts/release-dir.js [--version x.y.z]`. 업로드는 토큰이 필요해 자동화하지 않고, 이 폴더를 사이트 manager 에 올린다. 앞 항목의 `dist/RELEASE-NOTES-<version>.txt` 는 이 폴더의 release-note.txt 로 대체됐다.
 - 한글 릴리스 노트: `release-notes/<version>.txt` 가 있으면 release-note.txt 는 이 파일(손으로 쓴 한글)을 그대로 쓰고, 없으면 git 기록(영어 커밋 제목)으로 만든다. 새 버전을 낼 때 이 파일을 먼저 쓴다(0.3.0 은 작성함). 서버의 notes 는 한 덩어리 문자열이라 언어별로 나눌 수 없다.
+
+## 2026-11-21 - macOS 빌드 통과 (정보 화면 라이선스 경로, brand-exe-check)
+- Mac(arm64)에서 `npm run bootstrap` 은 통과했으나 `npm run build` 가 `about-check`·`brand-exe-check` 에서 실패했다. 원인과 수정:
+- macOS 앱(dmg)에는 `LICENSE.txt` 대신 `Contents/Resources/license/LICENSE.html`(AGPL 전문 + 업스트림 추가 조건)만 있고 `3DPARTYLICENSE.txt` 는 없다. `upstream-macos-arm64.txt` 의 `resources` 에 `license` 를 더해 가져오고, `app/about.js` 는 `LICENSE.txt` → `license/LICENSE.html` 순으로 찾는다. `3DPARTYLICENSE.txt` 가 없는 트리에서는 서드파티 단추를 보이지 않고, `about-check` 도 그 경우에만 이 단추를 요구하지 않는다(Windows 트리는 그대로 필수).
+- Electron 의 `LICENSE`·`LICENSES.chromium.html` 은 macOS 에서 `Electron.app` 안이 아니라 옆(`node_modules/electron/dist`)에 있다. `about.electronLicenseDir()` 가 설치본은 `Contents/Resources`, 체크아웃은 `.app` 옆에서 찾고, `scripts/distro.js` 가 두 파일(과 트리의 `license/`)을 앱에 넣는다.
+- `tools/brand-exe-check.js` 는 설치 파일 exe 브랜딩(Windows 전용)을 검사하므로 `scripts/build.js` 가 Windows 가 아니면 건너뛴다.
+- 확인: 이 Mac 에서 `npm run build` BUILD OK(헤드리스 시험 전부 통과, brand-exe-check 만 건너뜀). 아직 안 한 것: `npm run distro`(dmg), 앱 창 실행, 한글 IME, 시스템 글꼴 목록(`main.js` 의 PowerShell 경로), macOS 앱 메뉴(Edit).

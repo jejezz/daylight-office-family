@@ -90,10 +90,17 @@ setP('CFBundleIconFile', 'daylight.icns');
 C.say('resources/app (the shell)');
 fs.cpSync(C.APP, path.join(res, 'app'), { recursive: true, filter: (s) => path.basename(s) !== 'node_modules' });
 C.say('resources/office (editors, converter, dictionaries) - this takes a while');
-for (const d of ['editors', 'converter', 'dictionaries', 'fonts']) {
+for (const d of ['editors', 'converter', 'dictionaries', 'fonts', 'license']) {
   const src = path.join(tree, d);
-  if (!fs.existsSync(src)) { if (d === 'fonts') continue; fail('editor tree has no ' + d + ' folder'); }
+  // license/ (LICENSE.html of the macOS tree) is the licence text the About window opens: without it a LICENSE.txt must be in the tree
+  if (!fs.existsSync(src)) { if (d === 'fonts' || (d === 'license' && fs.existsSync(path.join(tree, 'LICENSE.txt')))) continue; fail('editor tree has no ' + d + ' folder'); }
   must(C.capture('ditto', [src, path.join(res, 'office', d)]), 'ditto ' + d);
+}
+// Electron's licence files sit next to Electron.app in node_modules/electron/dist, not inside it: the About window looks in Contents/Resources
+for (const f of ['LICENSE', 'LICENSES.chromium.html']) {
+  const src = path.join(path.dirname(electronApp), f);
+  if (!fs.existsSync(src)) fail('Electron licence file not found: ' + src);
+  fs.copyFileSync(src, path.join(res, f));
 }
 // Seoul Namsan (assets/fonts/seoul-namsan, free use, no selling) goes into office/fonts: the start page and the font list look there
 {
