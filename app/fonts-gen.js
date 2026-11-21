@@ -132,7 +132,7 @@ function readFace(fd, base) {
   const t = tables(fd, base);
   if (!t) return null;
   const nm = names(fd, t);
-  const family = english(nm[1]) || english(nm[16]);
+  let family = english(nm[1]) || english(nm[16]);
   if (!family) return null;
   let bold = false, italic = false;
   if (t['OS/2'] && t['OS/2'].len >= 64) {
@@ -142,6 +142,15 @@ function readFace(fd, base) {
     const ms = readAt(fd, t.head.off + 44, 2).readUInt16BE(0);
     bold = !!(ms & 1); italic = !!(ms & 2);
   }
+  // Apple's fonts keep ONE family name for all weights (Apple SD Gothic Neo: Thin ... Heavy, nine faces; only the style name differs:
+  // Regular, Medium, SemiBold, Bold, Heavy ...), and the Bold face does not set the bold bit. The editors pick a face by family name and
+  // style, so with nine "Regular" faces of one name x2t took the last one, Heavy, for every Hangul syllable of a PDF. Like Windows does with
+  // "Segoe UI Semibold": a weight other than Regular / Bold becomes its own family name, and Bold is marked as bold (a real bold face).
+  const sub = english(nm[17]) || english(nm[2]) || '';
+  if (/^bold( italic| oblique)?$/i.test(sub)) bold = true;
+  if (/(italic|oblique)$/i.test(sub)) italic = true;
+  const std = /^(regular|italic|oblique|bold|bold italic|bold oblique|book|normal|roman)$/i;
+  if (sub && !std.test(sub) && !family.toLowerCase().endsWith(sub.toLowerCase())) family = family + ' ' + sub;
   // localized family names (win platform): used for the East-Asian preview sheet
   const loc = (ids) => { const l = (nm[1] || []).concat(nm[16] || []).find((r) => r.platform === 3 && ids.includes(r.lang) && r.text); return l ? l.text : ''; };
   const local = { ko: loc([0x412]), ja: loc([0x411]), zh: loc([0x804, 0x404, 0xC04, 0x1004, 0x1404]) };
@@ -303,7 +312,7 @@ function buildInto(outDir, upstream, extraDirs) {
 const SOURCE_FILE = 'fonts-source.txt';
 // Raise when the generator changes what it writes (2: macOS hidden fonts left out, Apple fallback fonts): lists made by an older
 // generator are then made again, in a checkout (scripts/run.js) and in an installed app (main.js).
-const GEN_VERSION = 2;
+const GEN_VERSION = 3; // 3: weights of one family (Apple SD Gothic Neo ...) become their own families
 const sourceTag = (upstream) => upstream + '|gen' + GEN_VERSION;
 // true when outDir holds a complete, current font list for this editor tree
 function isCurrent(outDir, upstream) {

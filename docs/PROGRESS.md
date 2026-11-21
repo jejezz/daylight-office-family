@@ -425,3 +425,10 @@
 - 수정: `app/main.js` 가 시작 직후부터 `open-file` 을 받는다(시작 중에 온 것은 모았다가 시작 화면 없이 연다, 실행 중이면 새 창). 시작이 끝나기 전에는 `window-all-closed` 로 종료하지 않는다 — 글꼴 목록을 만드는 첫 실행에서 안내 창이 닫힌 직후 문서 창이 열리기 전에 앱이 끝나 버리는 것을 시험에서 재현했다. `scripts/distro.js` 가 `Info.plist` 에 문서 형식(Word·Excel·PowerPoint·PDF·HWP, 순위 `Alternate` = 기본 앱을 가로채지 않음)을 넣는다.
 - 확인: 새 dmg 에서 꺼낸 앱 복사본으로 `open -n -a` 시험 — 실행 중이 아닐 때, 실행 중일 때, 글꼴 목록 생성 중일 때 모두 문서가 열렸다. 설치본에서 Finder 의 "다음으로 열기" 후보 표시는 사용자가 확인한다.
 - 같이 점검한 것(예제 11개, x2t 열기·PDF 변환 + 앱 창 캡처): 한글·한자·가나·아랍 문자 표시와 글꼴 대체는 정상. 발견: x2t 의 PDF 내보내기에서 한글이 굵게 나온다(편집 화면은 정상) — 원인 미확정, 아직 안 고침.
+
+## 2026-11-21 - PDF 내보내기에서 한글이 굵게 나옴 (Apple 글꼴의 굵기 변종)
+- 증상: x2t 로 PDF 를 만들면 Apple SD Gothic Neo 로 쓴 글과, 한글이 없는 글꼴(Arial·Calibri·Times New Roman·Courier New, Mac 에 없는 글꼴)의 한글 대체 글꼴이 굵게 나온다(편집 화면은 정상). PDF 의 글꼴 설명에 `FontWeight 900`(Heavy) 이 박혀 있었다.
+- 원인: `AppleSDGothicNeo.ttc` 는 굵기별 9개 글자체(Thin … Heavy)가 모두 같은 글꼴 이름을 쓰고 굵기는 스타일 이름으로만 구분하며, Bold 글자체도 굵은 글씨 표시를 켜지 않는다. 같은 이름의 "보통" 글자체가 9개라 x2t 가 마지막인 Heavy 를 골랐다. Windows 글꼴은 굵기별로 이름이 달라("Segoe UI Semibold") 이런 일이 없다.
+- 수정(`app/fonts-gen.js`): 스타일 이름(name ID 17 / 2)이 Regular·Bold 계열이 아닌 글자체는 `<가족> <스타일>` 이라는 별도 글꼴 가족으로 만든다(Apple SD Gothic Neo Medium 등). Bold 글자체에는 굵은 글씨 표시를 켠다(진짜 Bold 글자체를 쓴다). 생성기 버전 `GEN_VERSION = 3` 으로 올려 설치된 앱의 글꼴 목록을 첫 실행에서 다시 만든다.
+- 확인: 같은 xlsx/pptx 를 다시 PDF 로 변환하면 Apple SD Gothic Neo 의 `FontWeight` 가 400 이고 화면에서도 보통 굵기. `fonts-gen-check` 포함 build 시험 통과. 글꼴 가족 수 386 → 498 (굵기 변종이 목록에 나온다). 앱에서 직접 "PDF 로 저장" 해 본 것은 아니다.
+- 알려진 한계: 맑은 고딕·굴림·바탕 같은 Mac 에 없는 글꼴은 엔진의 대체 규칙이 설치된 `Hakgyoansim Santteutdotum`(도톰한 글꼴)을 고른다. 굵기 문제가 아니라 대체 선택 문제이고, 명시적 대체표(맑은 고딕·굴림·돋움 → Apple SD Gothic Neo, 바탕 → AppleMyungjo)를 두는 방법이 있다.
