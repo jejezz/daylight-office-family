@@ -13,6 +13,7 @@
     "agpl": "https://www.gnu.org/licenses/agpl-3.0.html",
     "patches": "https://github.com/jejezz/daylight-office-family2"
   },
+  "update": { "server": "https://c-a3f19c04.rtc.zoomon.art/repos" },
   "credits": [
     "Icons designed by icons8.com",
     "Phosphor Icons (Duotone), MIT License, (c) 2023 Phosphor Icons (icons of the start screen)",

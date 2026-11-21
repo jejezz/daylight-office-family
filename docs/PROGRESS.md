@@ -376,3 +376,11 @@
 - `tools/hwp-open-check.js`: ALL PASS (hwpx/hwp5 -> Editor.bin, timeout kill, HWP 3 exit 80, wiring). Not done: window test (user to run), file association/installer entries for .hwp/.hwpx (not added: default-program choice is the user's), no progress/cancel UI for very large HWP, editor `filetype` is passed as `hwp` (check in the window that the editor accepts it; fall back to `docx` if not).
 - Fix (build failed in installer-check): the check ties the installer's file types to KINDS in main.js, so adding hwp/hwpx there required them in the installer too. Added optional (unchecked) tasks `assoc\hwp`, `assoc\hwpx` with their "Open with" and Capabilities entries (`tools/installer/daylight2.iss`), `ASSOC_EXTS` in `app/start.js` and the demo list of `start-page.js`; installer-check expects 13 formats. Nothing is registered unless the user ticks it. `npm run build` BUILD OK; installer not rebuilt/installed.
 - Version 0.2.0 (HWP/HWPX import, optional .hwp/.hwpx file types in the installer): app/package.json + lock, installer AppVersion, demo value of the start page. Installer not rebuilt here (user builds it).
+
+## 2026-11-21 - 업데이트 확인·내려받기·설치 (자동/수동)
+- 서버 API 안내서대로 구현: `app/updater.js`(규칙: semver 비교, https 만, 응답 검증, 이어받기 내려받기, size+sha256 검증, 상태 파일), `app/update-service.js`(상태 기계), `app/update-text.js`(ko/en, 나머지 언어는 영어), main.js(IPC, 시작 8초 뒤 자동 확인), 정보 창의 "업데이트" 구역(확인·지금 업데이트/나중에/건너뛰기·진행률·설치 시작).
+- 서버 주소는 `app/brand.json` 의 `update.server`(환경변수 `DAYLIGHT_UPDATE_SERVER` 로 덮어쓸 수 있음, https 만). 버전은 `app.getVersion()`(= app/package.json).
+- 자동 확인: 설치본(`x2t.PACKAGED`)에서만, 시작 8초 뒤, 마지막 확인 24시간 뒤, 건너뛴 버전·오류는 조용히 무시, 정보 창의 체크 상자로 끌 수 있다. `DAYLIGHT_UPDATE_AUTO=1` 이면 설치본이 아니어도 확인(시험용). 수동 확인(정보 창)은 간격·건너뛰기를 무시하고 결과를 항상 보여 준다. 시험판은 정보 창에서 beta 를 고른 사용자만(`channel=beta`).
+- 사용자 동의 전에는 내려받지 않는다. 받은 파일은 `%TEMP%daylight-office-update`, 검증(size AND sha256)을 통과해야 "설치 프로그램 시작" 이 나타난다. Windows: `shell.openPath` 로 열고 종료(오류 740 회피), macOS: DMG 만 열고 앱은 닫지 않는다. sha256 이 없거나 이 OS 용 파일이 없으면 릴리스 페이지만 연다.
+- 시험: `node tools/update-check.js`(가짜 fetch 로 규칙·이어받기·상태 기계 전부 + 실서버 확인 2건, 빌드의 헤드리스 시험에 포함). 실서버 확인: 0.0.1 은 0.2.0 안내(asset 303,145,308 바이트), 99.0.0 은 안내 없음. 300MB 설치 파일 실제 내려받기와 정보 창 화면은 아직 창에서 확인하지 않았다(창은 사용자 요청 시에만 띄움).
+- 한계(안내서와 같음): 체크섬은 같은 서버를 거치므로 방어선은 TLS 이다. 파일 서명은 범위 밖.

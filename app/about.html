@@ -31,6 +31,13 @@
   button:hover { border-color: var(--accent); }
   button.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-weight: 600; }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .upd-msg { margin: 4px 0; }
+  .upd-err { color: #f87171; }
+  .upd-notes { white-space: pre-wrap; color: var(--muted); font-size: 13px; max-height: 120px; overflow-y: auto; margin: 6px 0; }
+  .upd-bar { height: 8px; border-radius: 999px; background: var(--line); overflow: hidden; margin: 8px 0; }
+  .upd-bar > div { height: 100%; width: 0; background: var(--accent); }
+  .opt { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 13px; color: var(--muted); }
+  [hidden] { display: none !important; }
   footer { padding: 10px 24px 18px; display: flex; justify-content: flex-end; }
 </style>
 </head>
@@ -41,6 +48,17 @@
     <div><h1 id="product"></h1><div class="ver" id="version"></div></div>
   </div>
   <p class="tag" id="tagline"></p>
+
+  <section id="updates">
+    <h2 id="uSection"></h2>
+    <p class="upd-msg" id="uMsg"></p>
+    <div class="upd-notes" id="uNotes" hidden></div>
+    <div class="upd-bar" id="uBar" hidden><div id="uFill"></div></div>
+    <p class="legal" id="uHint" hidden></p>
+    <div class="buttons" id="uButtons"></div>
+    <label class="opt"><input type="checkbox" id="uAuto"><span id="uAutoLabel"></span></label>
+    <label class="opt"><input type="checkbox" id="uBeta"><span id="uBetaLabel"></span></label>
+  </section>
 
   <section id="origin">
     <h2 id="sOrigin"></h2>
@@ -110,6 +128,66 @@
     }
     for (const c of i.credits) { const li = document.createElement('li'); li.textContent = c; $('credits').appendChild(li); }
   });
+  // ---- updates: the main process owns the state, this only draws it ----
+  const fmt = (s, v) => String(s).replace(/\{([a-zA-Z]+)\}/g, (m, k) => (k in v ? v[k] : m));
+  const mb = (n) => (n / 1048576).toFixed(1) + ' MB';
+  const ERR = { network: 'uErrNetwork', server: 'uErrServer', busy: 'uErrBusy', verify: 'uErrVerify', host: 'uErrHost', client: 'uErrClient', open: 'uErrOpen' };
+  let U = null; // {texts, state}
+  function ubtn(label, fn, primary) {
+    const el = document.createElement('button');
+    el.textContent = label; if (primary) el.className = 'primary';
+    el.addEventListener('click', fn);
+    $('uButtons').appendChild(el);
+  }
+  function drawUpdate() {
+    const { texts: x, state: s } = U;
+    const v = { cur: s.current, ver: s.latest || '', pct: s.total ? Math.floor(100 * (s.got || 0) / s.total) : 0, got: mb(s.got || 0), total: mb(s.total || 0) };
+    const mac = s.platform === 'darwin';
+    let msg = '', err = false, notes = '', bar = false, hint = '';
+    $('uButtons').textContent = '';
+    const api = window.aboutAPI.update;
+    const busy = s.phase === 'checking' || s.phase === 'downloading' || s.phase === 'verifying';
+    switch (s.phase) {
+      case 'checking': msg = x.uChecking; break;
+      case 'latest': msg = fmt(x.uLatest, v); break;
+      case 'none': msg = x.uNone; break;
+      case 'prerelease': msg = x.uPrerelease; break;
+      case 'available':
+        msg = fmt(x.uAvailable, v); notes = s.info && s.info.notes ? x.uNotes + '\n' + s.info.notes : '';
+        break;
+      case 'noasset': msg = fmt(x.uNoAsset, v); break;
+      case 'downloading': msg = fmt(x.uDownloading, v); bar = true; break;
+      case 'verifying': msg = x.uVerifying; bar = true; break;
+      case 'ready': msg = fmt(x.uAvailable, v); hint = mac ? x.uReadyMac : x.uReadyWin; break;
+      case 'error': {
+        err = true; const e = s.error || {}; const key = ERR[e.code];
+        msg = key ? fmt(x[key], { err: e.message || '' }) : fmt(x.uErrOther, { err: e.message || '' });
+        break;
+      }
+      default: msg = '';
+    }
+    $('uMsg').textContent = msg; $('uMsg').className = 'upd-msg' + (err ? ' upd-err' : '');
+    $('uNotes').textContent = notes; $('uNotes').hidden = !notes;
+    $('uBar').hidden = !bar; $('uFill').style.width = (s.phase === 'verifying' ? 100 : v.pct) + '%';
+    $('uHint').textContent = hint; $('uHint').hidden = !hint;
+    if (s.phase === 'available') {
+      ubtn(x.uNow, () => api.download(), true); ubtn(x.uLater, () => api.later()); ubtn(x.uSkip, () => api.skip());
+    } else if (s.phase === 'downloading') {
+      ubtn(x.uCancel, () => api.cancel());
+    } else if (s.phase === 'ready') {
+      ubtn(mac ? x.uInstallMac : x.uInstallWin, () => api.install(), true);
+    } else if (s.phase === 'noasset') {
+      ubtn(x.uReleasePage, () => api.release(), true);
+    }
+    if (!busy && s.phase !== 'available' && s.phase !== 'ready') ubtn(x.uCheck, () => api.check(), s.phase === 'idle' || s.phase === 'latest' || s.phase === 'none' || s.phase === 'prerelease');
+    if (s.phase === 'available' && s.info && s.info.releaseUrl) ubtn(x.uReleasePage, () => api.release());
+    $('uSection').textContent = x.uSection; $('uAutoLabel').textContent = x.uAuto; $('uBetaLabel').textContent = x.uBeta;
+    $('uAuto').checked = !!s.options.auto; $('uBeta').checked = s.options.channel === 'beta';
+  }
+  window.aboutAPI.update.get().then((r) => { U = r; drawUpdate(); });
+  window.aboutAPI.update.onState((s) => { if (U) { U.state = s; drawUpdate(); } });
+  $('uAuto').addEventListener('change', (e) => window.aboutAPI.update.option('auto', e.target.checked));
+  $('uBeta').addEventListener('change', (e) => window.aboutAPI.update.option('channel', e.target.checked ? 'beta' : 'stable'));
   $('close').addEventListener('click', () => window.aboutAPI.close());
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') window.aboutAPI.close(); });
 </script>

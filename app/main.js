@@ -826,6 +826,61 @@ ipcMain.handle('about:open', async (e, kind) => {
 });
 ipcMain.on('about:close', () => { if (aboutWin && !aboutWin.isDestroyed()) aboutWin.close(); });
 
+// ---- updates (app/updater.js = rules, app/update-service.js = state; the server only announces, this program downloads, verifies, installs) ----
+const updateText = require('./update-text.js');
+let updateSvc = null;
+let updateInitError = '';
+function updates() {
+  if (updateSvc || updateInitError) return updateSvc;
+  try {
+    const U = require('./updater.js');
+    updateSvc = require('./update-service.js').createService({
+      server: U.serverFrom(about.brand, process.env), version: app.getVersion(), platform: process.platform, arch: process.arch,
+      stateFile: path.join(app.getPath('userData'), 'update.json'),
+      dir: path.join(app.getPath('temp'), 'daylight-office-update'), // an own folder of this program; the file gets no execute right until the user starts it
+      openPath: (f) => shell.openPath(f), // the shell opens the installer: it asks for administrator rights itself (spawn would fail with error 740)
+      openExternal: (u) => shell.openExternal(u).catch((e) => mainLog('update: cannot open ' + u + ': ' + e.message)),
+      quit: () => setTimeout(() => app.quit(), 300),
+      log: mainLog,
+      onState: (s) => { if (aboutWin && !aboutWin.isDestroyed()) aboutWin.webContents.send('update:state', s); },
+    });
+  } catch (e) { updateInitError = e.message; mainLog('update: not available: ' + e.message); }
+  return updateSvc;
+}
+const updateTexts = () => updateText.textsFor(startSvc ? startSvc.settings.lang : 'ko-KR');
+ipcMain.handle('update:get', () => {
+  const s = updates();
+  return { texts: updateTexts(), state: s ? s.getState() : { phase: 'error', error: { code: 'other', message: updateInitError }, options: { auto: false, channel: 'stable' } } };
+});
+// every handler tolerates a missing service (bad server setting): the About window then shows the error state of update:get
+const updateCall = (name, fn) => ipcMain.handle('update:' + name, async (e, v) => { const s = updates(); return s ? fn(s, v) : false; });
+updateCall('check', (s) => s.check().then(() => true));
+updateCall('download', (s) => s.startDownload());
+updateCall('cancel', (s) => { s.cancel(); return true; });
+updateCall('install', (s) => s.install());
+updateCall('release', (s) => s.releasePage());
+updateCall('skip', (s) => { s.skip(); return true; });
+updateCall('later', (s) => { s.later(); return true; });
+updateCall('option', (s, v) => { if (v && typeof v === 'object') s.setOption(String(v.name), v.name === 'auto' ? v.value === true : String(v.value)); return true; });
+// automatic check a few seconds after the start (never blocks the first screen; failures are silent; once a day; a skipped version stays quiet)
+async function autoCheckUpdates() {
+  const s = updates();
+  if (!s) return;
+  const info = await s.autoCheck();
+  if (!info) return;
+  const tx = updateTexts();
+  const parent = BrowserWindow.getFocusedWindow() || (startWin && !startWin.isDestroyed() ? startWin : null);
+  const c = await themedDialog(parent, {
+    title: about.brand.product, message: updateText.fill(tx.uAskMessage, { ver: info.latest }),
+    detail: updateText.fill(tx.uAskDetail, { cur: app.getVersion() }) + (info.notes ? '\n\n' + info.notes : ''),
+    buttons: [{ label: tx.uLater, kind: 'link' }, { label: tx.uSkip, kind: 'secondary' }, { label: tx.uNow, kind: 'primary' }], defaultId: 2, cancelId: 0,
+  });
+  mainLog('update: asked -> ' + ['later', 'skip', 'now'][c]);
+  if (c === 1) s.skip();
+  else if (c === 2) { showAbout(); s.startDownload(); } // the About window shows the progress and the install button
+  else s.later();
+}
+
 // ---- clipboard / pictures ----
 // Ribbon Copy / Cut / Paste: run the editing command on the focused frame (fires the clipboard events sdkjs listens to)
 ipcMain.on('proto:edit', (e, cmd) => {
@@ -1109,6 +1164,10 @@ app.whenReady().then(async () => {
     else for (const f of (files.length ? files : [LEGACY_DOCX])) win = (await openFile(path.resolve(f))) || win;
   }
   if (!win) { app.quit(); return; }
+  // update check: installed program only (a checkout would offer its own installer); DAYLIGHT_UPDATE_AUTO=1 forces it for tests
+  if ((x2t.PACKAGED || process.env.DAYLIGHT_UPDATE_AUTO === '1') && !(parseInt(arg('autoquit', '0'), 10) > 0)) {
+    setTimeout(() => { autoCheckUpdates().catch((e) => mainLog('update: auto check failed: ' + (e && e.stack || e))); }, 8000);
+  }
   // work that was not saved when the program last ended unexpectedly (not in unattended --autoquit runs)
   if (!(parseInt(arg('autoquit', '0'), 10) > 0)) setTimeout(() => { offerRecovery().catch((e) => mainLog('recovery failed: ' + (e && e.stack || e))).finally(pushRecovers); }, 1200);
 
