@@ -144,7 +144,47 @@ fs.renameSync(appDir, path.join(dmgDir, APP_NAME + '.app'));
 fs.symlinkSync('/Applications', path.join(dmgDir, 'Applications'));
 const dmg = path.join(dist, 'DaylightOffice-' + version + '-mac-arm64.dmg');
 fs.rmSync(dmg, { force: true });
-must(C.capture('hdiutil', ['create', '-quiet', '-volname', APP_NAME, '-srcfolder', dmgDir, '-format', 'UDZO', '-ov', dmg]), 'hdiutil create');
+// The window of the opened dmg: without a stored layout Finder shows a big window with small icons. So: make a writable image, let Finder
+// lay it out (one app icon + the Applications link, big icons, no toolbar; Finder keeps this in the volume's .DS_Store), then compress.
+// Finder is driven with osascript (macOS asks once to allow it); when that fails the dmg is still made, only with the default window.
+const rw = path.join(stage, 'layout.dmg');
+must(C.capture('hdiutil', ['create', '-quiet', '-volname', APP_NAME, '-srcfolder', dmgDir, '-format', 'UDRW', '-fs', 'HFS+', '-ov', rw]), 'hdiutil create');
+const att = C.capture('hdiutil', ['attach', '-readwrite', '-noverify', '-noautoopen', rw]);
+must(att, 'hdiutil attach');
+const mline = att.out.split('\n').find((l) => l.includes('/Volumes/')) || '';
+const mnt = mline ? mline.slice(mline.indexOf('/Volumes/')).trim() : '';
+if (!mnt) fail('could not find the mount point of ' + rw);
+try {
+  const vol = path.basename(mnt); // "Daylight Office", or "Daylight Office 1" when another volume of that name is already mounted
+  const L = { x: 200, y: 120, w: 540, h: 380, icon: 128, appX: 150, linkX: 390, iconY: 170 }; // window outer size 540 x 380 pt
+  const script = [
+    'tell application "Finder"',
+    '  tell disk "' + vol.replace(/"/g, '\\"') + '"',
+    '    open',
+    '    set current view of container window to icon view',
+    '    set toolbar visible of container window to false',
+    '    set statusbar visible of container window to false',
+    '    set the bounds of container window to {' + [L.x, L.y, L.x + L.w, L.y + L.h].join(', ') + '}',
+    '    set opts to the icon view options of container window',
+    '    set arrangement of opts to not arranged',
+    '    set icon size of opts to ' + L.icon,
+    '    set text size of opts to 13',
+    '    set position of item "' + APP_NAME + '.app" of container window to {' + L.appX + ', ' + L.iconY + '}',
+    '    set position of item "Applications" of container window to {' + L.linkX + ', ' + L.iconY + '}',
+    '    update without registering applications',
+    '    delay 2',
+    '    close',
+    '  end tell',
+    'end tell',
+  ];
+  const r = C.capture('osascript', [].concat(...script.map((l) => ['-e', l])));
+  if (r.code !== 0) C.say('WARNING: Finder could not lay out the dmg window (' + r.out.trim().slice(0, 200) + '); the dmg opens with the default window. Allow the controlling app to automate Finder (System Settings > Privacy & Security > Automation) and run again.');
+  else C.ok('dmg window layout stored (' + L.w + ' x ' + L.h + ', icons ' + L.icon + ')');
+  C.capture('sync', []);
+} finally {
+  for (let i = 0; i < 5; i++) { if (C.capture('hdiutil', ['detach', mnt]).code === 0) break; C.capture('sleep', ['2']); if (i === 3) C.capture('hdiutil', ['detach', '-force', mnt]); }
+}
+must(C.capture('hdiutil', ['convert', rw, '-quiet', '-format', 'UDZO', '-imagekey', 'zlib-level=9', '-ov', '-o', dmg]), 'hdiutil convert');
 const h = crypto.createHash('sha256').update(fs.readFileSync(dmg)).digest('hex');
 if (!a.flags.has('keep-stage')) { fs.rmSync(stage, { recursive: true, force: true }); C.say('(dist/stage deleted; --keep-stage keeps it)'); }
 C.step('done in ' + ((Date.now() - t0) / 60000).toFixed(1) + ' min');
