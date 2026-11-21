@@ -872,7 +872,7 @@ async function autoCheckUpdates() {
   const parent = BrowserWindow.getFocusedWindow() || (startWin && !startWin.isDestroyed() ? startWin : null);
   const c = await themedDialog(parent, {
     title: about.brand.product, message: updateText.fill(tx.uAskMessage, { ver: info.latest }),
-    detail: updateText.fill(tx.uAskDetail, { cur: app.getVersion() }) + (info.notes ? '\n\n' + info.notes : ''),
+    detail: updateText.fill(tx.uAskDetail, { cur: app.getVersion() }), notes: info.notes, notesTitle: tx.uNotes, // the notes scroll in their own box
     buttons: [{ label: tx.uLater, kind: 'link' }, { label: tx.uSkip, kind: 'secondary' }, { label: tx.uNow, kind: 'primary' }], defaultId: 2, cancelId: 0,
   });
   mainLog('update: asked -> ' + ['later', 'skip', 'now'][c]);

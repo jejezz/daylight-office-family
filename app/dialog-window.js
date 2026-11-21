@@ -1,6 +1,6 @@
 'use strict';
 // Themed dialogs (Tabler modal inside a small modal window) in place of dialog.showMessageBox.
-//   show(parent, {title, message, detail, buttons:[{label, kind: 'primary'|'danger'|'secondary'|'link'}], defaultId, cancelId, dark, lang}) -> Promise<index>
+//   show(parent, {title, message, detail, notes (scrolling box), notesTitle, buttons:[{label, kind: 'primary'|'danger'|'secondary'|'link'}], defaultId, cancelId, dark, lang}) -> Promise<index>
 // Closing the window any other way (Alt+F4) answers cancelId. The system open / save dialogs stay native on purpose.
 const { BrowserWindow, ipcMain } = require('electron');
 const path = require('path');
