@@ -27,11 +27,17 @@ ipcMain.on('dlg:size', (e, h) => {
   const st = states.get(e.sender.id);
   if (!st || st.win.isDestroyed() || st.finished) return;
   const height = Math.max(120, Math.min(600, Math.round(Number(h) || 240)));
-  st.win.setContentSize(WIDTH, height);
-  const pb = st.parent && !st.parent.isDestroyed() ? st.parent.getBounds() : null;
-  if (pb) st.win.setPosition(Math.round(pb.x + (pb.width - WIDTH) / 2), Math.round(pb.y + (pb.height - height) / 2));
-  else st.win.center();
+  const place = () => {
+    st.win.setContentSize(WIDTH, height);
+    const pb = st.parent && !st.parent.isDestroyed() ? st.parent.getBounds() : null;
+    if (pb) st.win.setPosition(Math.round(pb.x + (pb.width - WIDTH) / 2), Math.round(pb.y + (pb.height - height) / 2));
+    else st.win.center();
+  };
+  place();
   st.win.show();
+  // macOS: the size set on a modal child window that is not shown yet does not stick (measured: asked 232 px, got 200 px, so the card was
+  // cut off at the bottom). Setting it again once the window is shown works.
+  if (st.win.getContentSize()[1] !== height) place();
 });
 
 function show(parent, o) {
