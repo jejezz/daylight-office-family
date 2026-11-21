@@ -397,3 +397,11 @@
 - Electron 의 `LICENSE`·`LICENSES.chromium.html` 은 macOS 에서 `Electron.app` 안이 아니라 옆(`node_modules/electron/dist`)에 있다. `about.electronLicenseDir()` 가 설치본은 `Contents/Resources`, 체크아웃은 `.app` 옆에서 찾고, `scripts/distro.js` 가 두 파일(과 트리의 `license/`)을 앱에 넣는다.
 - `tools/brand-exe-check.js` 는 설치 파일 exe 브랜딩(Windows 전용)을 검사하므로 `scripts/build.js` 가 Windows 가 아니면 건너뛴다.
 - 확인: 이 Mac 에서 `npm run build` BUILD OK(헤드리스 시험 전부 통과, brand-exe-check 만 건너뜀). 아직 안 한 것: `npm run distro`(dmg), 앱 창 실행, 한글 IME, 시스템 글꼴 목록(`main.js` 의 PowerShell 경로), macOS 앱 메뉴(Edit).
+
+## 2026-11-21 - macOS 설치본(dmg) 시험에서 나온 문제 4건
+- Mac 에서 `npm run distro` 로 dmg 를 만들어 설치·실행해 본 결과를 고쳤다. 로그는 `~/Library/Application Support/Daylight Office/data/bridge-log/`.
+- **codesign 실패(심볼릭 링크)**: `scripts/make-branded.js` 의 `fs.cpSync` 가 `.framework` 의 상대 링크를 이 PC 의 절대 경로로 바꿔 `codesign --verify` 가 "invalid destination for symbolic link" 로 실패했다(다른 PC 에서도 동작 불가). `verbatimSymlinks: true` 로 해결.
+- **모든 편집기가 "파일을 여는 동안 오류"**: x2t 변환은 성공(`exit=0`)했고, `app/main.js` 의 글꼴 허용 목록(`loadFontAllowList`)이 `C:\...` 형태만 읽어 macOS 경로(`/System/Library/Fonts/...`)가 전부 거부(`ascdesktop font refused`)돼 엔진이 글꼴을 못 받았다(`cellGetMetrics` of null). 정규식이 `/` 로 시작하는 경로도 받도록 고쳤다.
+- **다이얼로그 아래쪽이 잘림**: 보이기 전의 모달 자식 창에 준 `setContentSize` 가 macOS 에서 적용되지 않아(요청 232 px, 실제 200 px) 버튼 줄이 잘렸다. `app/dialog-window.js` 가 `show()` 뒤 크기를 확인해 다시 지정한다(임시 Electron 하네스로 재현·확인).
+- **한글 조합이 끊김(원인 미확정)**: 다음 글자의 첫 자음이 사라지고 모음이 낱자모로 남는 현상(로그의 맞춤법 요청에 `엔ㅣ디아` 등). 다시 설치한 빌드에서는 정상이었고, 원인은 확정하지 못했다(첫 실행, 모달 다이얼로그 뒤의 입력 상태, 부하 등 추정). 재발에 대비해 진단 기능을 넣었다: `<data>/ime-log.flag` 파일이 있으면 편집기 입력창의 key·composition·input 이벤트를 bridge-log 에 `IME ...` 줄로 남긴다(입력한 글자가 기록되므로 기본은 꺼짐).
+- 아직 안 한 것: 시스템 글꼴 목록(`main.js` 의 PowerShell 경로), macOS 앱 메뉴(Edit), 맞춤법·인쇄·클립보드의 Mac 시험.

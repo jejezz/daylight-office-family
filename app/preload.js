@@ -107,6 +107,25 @@ function log(s) {
   try { fs.appendFileSync(LOGFILE, (++seq) + ' ' + new Date().toISOString().slice(11, 23) + ' [' + FRAME + '] ' + s + '\n'); } catch (e) { /* ignore */ }
 }
 
+// Diagnosis of broken IME input (Korean composition): when the file <data folder>/ime-log.flag exists, every key / composition / input
+// event of the editor's input field is written to the bridge log (with the text of the field). Off by default: the log then holds
+// what was typed. Turn on:  touch "<data folder>/ime-log.flag"   (installed: ~/Library/Application Support/Daylight Office/data)
+if (!IS_START) {
+  try {
+    if (fs.existsSync(path.join(path.dirname(path.dirname(LOGFILE)), 'ime-log.flag'))) {
+      for (const t of ['keydown', 'keyup', 'beforeinput', 'compositionstart', 'compositionupdate', 'compositionend', 'input']) {
+        window.addEventListener(t, (e) => {
+          const a = e.target;
+          if (!a || a.id !== 'area_id') return;
+          const v = a.value !== undefined ? a.value : a.textContent;
+          log('IME ' + t + ' data=' + JSON.stringify(e.data === undefined ? null : e.data) + (e.key ? ' key=' + e.key + '/' + e.keyCode : '') +
+            (e.inputType ? ' type=' + e.inputType : '') + ' composing=' + !!e.isComposing + ' field=' + JSON.stringify(v));
+        }, true);
+      }
+    }
+  } catch (e) { /* diagnosis only */ }
+}
+
 
 const CHANGES = path.join(path.dirname(BIN), 'changes', 'changes0.json');
 const state = { openChanges: 0, curChanges: 0, saved: true, source: DOCX };
