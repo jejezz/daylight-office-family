@@ -2,7 +2,7 @@
 // Release notes of a version, made from the git history. Plain text (the update server and the update dialog show plain text only).
 // Range: after the newest commit whose app/package.json had a DIFFERENT version (= the previous release) up to HEAD, so the commit
 // that raised the version to the one being released is included. --since <ref> sets the start by hand.
-// Usage: node scripts/release-notes.js [--version 0.2.0] [--since <ref>] [--out <file>]   (npm run distro calls it every time)
+// Usage: node scripts/release-notes.js [--version 0.2.0] [--since <ref>] [--out <file>]   (npm run distro makes it through scripts/release-dir.js)
 const path = require('path');
 const fs = require('fs');
 const C = require('./lib/common.js');
@@ -52,7 +52,7 @@ if (require.main === module) {
   const a = C.parseArgs(process.argv.slice(2), ['version', 'since', 'out']);
   const version = a.opts.version || JSON.parse(fs.readFileSync(path.join(C.APP, 'package.json'), 'utf8')).version;
   const r = make(version, a.opts.since);
-  const out = path.resolve(a.opts.out || path.join(C.ROOT, 'dist', 'RELEASE-NOTES-' + version + '.txt'));
+  const out = path.resolve(a.opts.out || path.join(C.ROOT, 'dist', version, 'release-note.txt'));
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(out, r.text);
   console.log(r.text);

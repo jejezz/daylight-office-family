@@ -388,3 +388,4 @@
 ## 2026-11-21 - 시작 시 업데이트 확인 문구 변경, 릴리스 노트 자동 생성
 - 정보 창의 체크 상자 문구를 "앱 시작 시 업데이트 확인" 으로 바꿨다(기본 켜짐). 확인은 시작 10초 뒤이고, 하루(24시간)에 한 번만 한다(마지막 확인 시각은 userData/update.json).
 - `scripts/release-notes.js`: git 기록으로 릴리스 노트(일반 텍스트)를 만든다. 범위는 app/package.json 의 version 이 현재와 달랐던 가장 최근 커밋(= 이전 릴리스)부터 HEAD 까지(병합 커밋 제외, "Version x.y.z:" 접두어 제거, 중복 제거). `--since <ref>` 로 시작점 지정. `npm run distro` 가 매번 `dist/RELEASE-NOTES-<version>.txt` 로 만든다(--check-only 제외). 사이트 manager 에 올릴 때 이 내용을 붙여 넣으면 업데이트 창의 "새로운 내용" 에 보인다.
+- (수정) 릴리스 산출물은 `dist/<version>/` 폴더로 모은다: 설치 파일(.exe / .dmg / --zip 의 zip), `release-note.txt`, `SHA256SUMS.txt`(해시 + 파일명). `npm run distro` 가 성공하면 `scripts/release-dir.js` 가 자동으로 만든다(--stage-only·--check-only 제외). 단독 실행: `node scripts/release-dir.js [--version x.y.z]`. 업로드는 토큰이 필요해 자동화하지 않고, 이 폴더를 사이트 manager 에 올린다. 앞 항목의 `dist/RELEASE-NOTES-<version>.txt` 는 이 폴더의 release-note.txt 로 대체됐다.

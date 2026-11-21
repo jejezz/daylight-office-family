@@ -15,15 +15,15 @@ const fail = (m) => { console.error('FAIL: ' + m); process.exit(1); };
 const pkg = JSON.parse(fs.readFileSync(path.join(C.APP, 'package.json'), 'utf8'));
 const version = a.opts.version || pkg.version;
 
-// release notes from the git history, every time a package is made (dist/RELEASE-NOTES-<version>.txt: paste it into the release on the site)
-if (!a.flags.has('check-only')) {
-  try {
-    const rn = require('./release-notes.js').make(version);
-    const f = path.join(C.ROOT, 'dist', 'RELEASE-NOTES-' + version + '.txt');
-    fs.mkdirSync(path.dirname(f), { recursive: true });
-    fs.writeFileSync(f, rn.text);
-    console.log('release notes: ' + f + ' (' + rn.count + ' items)');
-  } catch (e) { console.log('WARNING: release notes were not made: ' + e.message); }
+// every successful package ends with dist/<version>/ (installer, release-note.txt, SHA256SUMS.txt): see scripts/release-dir.js
+function finish(code) {
+  if (code === 0 && !a.flags.has('stage-only') && !a.flags.has('check-only')) {
+    try {
+      const r = require('./release-dir.js').make(version);
+      console.log('\nrelease folder: ' + r.dir + '  (' + r.files.join(', ') + ')');
+    } catch (e) { console.log('WARNING: release folder was not made: ' + e.message); }
+  }
+  process.exit(code);
 }
 
 if (C.WIN) {
@@ -37,7 +37,7 @@ if (C.WIN) {
   const args = ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(C.ROOT, 'tools', 'distro.ps1')];
   for (const f of a.flags) args.push('-' + cap(f));
   for (const [k, v] of Object.entries(a.opts)) args.push('-' + cap(k), v);
-  process.exit(C.run('powershell.exe', args));
+  finish(C.run('powershell.exe', args));
 }
 if (!C.MAC) fail('unsupported OS: ' + process.platform);
 if (process.arch !== 'arm64') fail('only Apple Silicon (arm64) is packaged so far');
@@ -140,8 +140,8 @@ fs.rmSync(dmg, { force: true });
 must(C.capture('hdiutil', ['create', '-quiet', '-volname', APP_NAME, '-srcfolder', dmgDir, '-format', 'UDZO', '-ov', dmg]), 'hdiutil create');
 const h = crypto.createHash('sha256').update(fs.readFileSync(dmg)).digest('hex');
 if (!a.flags.has('keep-stage')) { fs.rmSync(stage, { recursive: true, force: true }); C.say('(dist/stage deleted; --keep-stage keeps it)'); }
-fs.writeFileSync(path.join(dist, 'SHA256SUMS.txt'), fs.readdirSync(dist).filter((n) => /\.dmg$/.test(n)).map((n) => crypto.createHash('sha256').update(fs.readFileSync(path.join(dist, n))).digest('hex') + '  ' + n).join('\n') + '\n');
 C.step('done in ' + ((Date.now() - t0) / 60000).toFixed(1) + ' min');
 console.log('dmg:    ' + dmg + '  (' + (fs.statSync(dmg).size / 1048576).toFixed(1) + ' MB)');
 console.log('sha256: ' + h);
 console.log('Not notarized: on another Mac, open it with right-click > Open. Try it first: copy to Applications, start, open a document and a PDF.');
+finish(0);
