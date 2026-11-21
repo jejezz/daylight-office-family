@@ -419,3 +419,9 @@
 - 원인: macOS 에서 Cmd+C/V/X 는 앱 메뉴의 편집 항목을 거쳐 웹 화면에 전달되는데 `app/main.js` 의 메뉴가 File/View/Help 뿐이었다(macOS 는 첫 메뉴를 앱 이름 메뉴로 쓰므로 File 이 그 자리에 들어가 있었다).
 - 수정(macOS 에서만, Windows 메뉴는 그대로): 앱 메뉴(정보/About `Cmd+Shift+F1`, 가리기, 종료), File(열기), Edit(실행 취소·다시 실행·잘라내기·복사·붙여넣기·모두 선택), View, Window. Help 는 About 이 앱 메뉴로 가서 뺐다.
 - 확인: Electron 에서 메뉴 구성이 정상적으로 만들어지는 것까지. 실제 복사·붙여넣기와 편집기의 Cmd+Z 처리는 사용자가 확인한다. Edit 메뉴가 편집기의 Cmd+Z/Cmd+A 를 가로채면 Undo/Redo/Select All 항목만 뺀다.
+
+## 2026-11-21 - macOS: Finder 에서 문서 열기 (open-file, 문서 형식)
+- 증상: Finder 더블클릭·"다음으로 열기"·Dock 에 끌어다 놓기로는 문서가 열리지 않고 시작 화면만 뜬다. macOS 는 문서를 인자가 아니라 `open-file` 이벤트로 보내는데 `app/main.js` 에 처리가 없었고, `Info.plist` 에도 문서 형식이 없어 Finder 가 이 앱을 후보로 보이지도 않았다.
+- 수정: `app/main.js` 가 시작 직후부터 `open-file` 을 받는다(시작 중에 온 것은 모았다가 시작 화면 없이 연다, 실행 중이면 새 창). 시작이 끝나기 전에는 `window-all-closed` 로 종료하지 않는다 — 글꼴 목록을 만드는 첫 실행에서 안내 창이 닫힌 직후 문서 창이 열리기 전에 앱이 끝나 버리는 것을 시험에서 재현했다. `scripts/distro.js` 가 `Info.plist` 에 문서 형식(Word·Excel·PowerPoint·PDF·HWP, 순위 `Alternate` = 기본 앱을 가로채지 않음)을 넣는다.
+- 확인: 새 dmg 에서 꺼낸 앱 복사본으로 `open -n -a` 시험 — 실행 중이 아닐 때, 실행 중일 때, 글꼴 목록 생성 중일 때 모두 문서가 열렸다. 설치본에서 Finder 의 "다음으로 열기" 후보 표시는 사용자가 확인한다.
+- 같이 점검한 것(예제 11개, x2t 열기·PDF 변환 + 앱 창 캡처): 한글·한자·가나·아랍 문자 표시와 글꼴 대체는 정상. 발견: x2t 의 PDF 내보내기에서 한글이 굵게 나온다(편집 화면은 정상) — 원인 미확정, 아직 안 고침.

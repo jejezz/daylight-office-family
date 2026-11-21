@@ -67,6 +67,19 @@ const KINDS = {
   // (SAVE_FORMATS has no hwp entry -> canSaveCurrent is false -> Save As dialog, default docx). tests/hwp-convert.js
   hwp: { doctype: 'word', canvas: 8193, fmt: 65, hwp: true }, hwpx: { doctype: 'word', canvas: 8193, fmt: 65, hwp: true },
 };
+// macOS does not pass a double-clicked / "Open With" / Dock-dropped document as an argument: LaunchServices sends an 'open-file' event, also
+// while the program starts (before 'ready'), so the handler must exist from the first line and keep what comes early until the program is up.
+const usableDoc = (f) => typeof f === 'string' && fs.existsSync(f) && !!KINDS[path.extname(f).slice(1).toLowerCase()];
+const earlyOpen = [];     // files that arrived before the startup finished
+let startupDone = false;  // set at the end of the startup in app.whenReady
+app.on('open-file', (e, file) => {
+  e.preventDefault();
+  if (!startupDone) { earlyOpen.push(file); return; }
+  if (!usableDoc(file)) { mainLog('open-file: not a document this program opens: ' + file); return; }
+  mainLog('open-file: ' + path.basename(file));
+  openFile(path.resolve(file)).catch((err) => mainLog('open-file failed: ' + (err && err.stack || err)));
+});
+
 // HWP 3.0 starts with "HWP Document File"; x2t refuses all of them (exit 80)
 function isHwp3(file) {
   try { const fd = fs.openSync(file, 'r'); const b = Buffer.alloc(17); fs.readSync(fd, b, 0, 17, 0); fs.closeSync(fd); return b.toString('latin1') === 'HWP Document File'; } catch (e) { return false; }
@@ -1161,9 +1174,15 @@ app.whenReady().then(async () => {
 
   let win = null;
   if (START) {
-    win = createStartWindow();
+    // files macOS handed over while starting (double click on a document): no start screen then, the document is what the user wants
+    const early = earlyOpen.filter(usableDoc);
+    if (!early.length) win = createStartWindow();
     // files given on the command line open next to the start screen
-    for (const f of ARGS.filter((a) => !a.startsWith('--') && fs.existsSync(a) && KINDS[path.extname(a).slice(1).toLowerCase()])) await openFile(path.resolve(f));
+    for (const f of ARGS.filter((a) => !a.startsWith('--') && fs.existsSync(a) && KINDS[path.extname(a).slice(1).toLowerCase()]).concat(early)) {
+      win = (await openFile(path.resolve(f))) || win;
+    }
+    if (!win) win = createStartWindow(); // nothing could be opened (for example the conversion failed): never end up with no window
+    earlyOpen.length = 0;
   } else if (LEGACY_BIN) {
     // legacy: bin prepared by scripts/run.js
     const ext = path.extname(LEGACY_DOCX).slice(1).toLowerCase() || 'docx';
@@ -1177,6 +1196,9 @@ app.whenReady().then(async () => {
     else for (const f of (files.length ? files : [LEGACY_DOCX])) win = (await openFile(path.resolve(f))) || win;
   }
   if (!win) { app.quit(); return; }
+  startupDone = true;
+  // files that arrived while the startup was still opening windows
+  for (const f of earlyOpen.splice(0).filter(usableDoc)) openFile(path.resolve(f)).catch((err) => mainLog('open-file failed: ' + (err && err.stack || err)));
   // update check: installed program only (a checkout would offer its own installer); DAYLIGHT_UPDATE_AUTO=1 forces it for tests
   if ((x2t.PACKAGED || process.env.DAYLIGHT_UPDATE_AUTO === '1') && !(parseInt(arg('autoquit', '0'), 10) > 0)) {
     setTimeout(() => { autoCheckUpdates().catch((e) => mainLog('update: auto check failed: ' + (e && e.stack || e))); }, 10000);
@@ -1210,4 +1232,6 @@ app.whenReady().then(async () => {
 });
 
 app.on('before-quit', () => { if (spellSvc) spellSvc.stop(); });
-app.on('window-all-closed', () => app.quit());
+// not while the startup is still running: the font splash is the only window until the first document is converted (about 0.1 s for a
+// file given by Finder), and closing it must not end the program
+app.on('window-all-closed', () => { if (startupDone) app.quit(); });

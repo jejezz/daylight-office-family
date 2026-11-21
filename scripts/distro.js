@@ -87,6 +87,19 @@ const setP = (k, v) => must(C.capture('plutil', ['-replace', k, '-string', v, pl
 setP('CFBundleExecutable', APP_NAME); setP('CFBundleName', APP_NAME); setP('CFBundleDisplayName', APP_NAME);
 setP('CFBundleIdentifier', 'com.daylight.office2'); setP('CFBundleShortVersionString', version); setP('CFBundleVersion', version);
 setP('CFBundleIconFile', 'daylight.icns');
+// Document types: Finder offers the program for these files (double click, "Open With") and sends them to it as an 'open-file' event
+// (app/main.js). LSHandlerRank Alternate = offered, but never takes over the default application of a type. Same list as KINDS in main.js.
+{
+  const T = (name, role, utis, exts) => ({ CFBundleTypeName: name, CFBundleTypeRole: role, LSHandlerRank: 'Alternate', LSItemContentTypes: utis, CFBundleTypeExtensions: exts });
+  const docTypes = [
+    T('Word', 'Editor', ['org.openxmlformats.wordprocessingml.document', 'com.microsoft.word.doc', 'org.oasis-open.opendocument.text', 'public.rtf'], ['docx', 'doc', 'odt', 'rtf']),
+    T('Excel', 'Editor', ['org.openxmlformats.spreadsheetml.sheet', 'com.microsoft.excel.xls', 'org.oasis-open.opendocument.spreadsheet'], ['xlsx', 'xls', 'ods']),
+    T('PowerPoint', 'Editor', ['org.openxmlformats.presentationml.presentation', 'com.microsoft.powerpoint.ppt', 'org.oasis-open.opendocument.presentation'], ['pptx', 'ppt', 'odp']),
+    T('PDF', 'Viewer', ['com.adobe.pdf'], ['pdf']),
+    T('HWP', 'Viewer', [], ['hwp', 'hwpx']), // import only; no system type, so by extension
+  ];
+  must(C.capture('plutil', ['-replace', 'CFBundleDocumentTypes', '-json', JSON.stringify(docTypes), plist]), 'plutil CFBundleDocumentTypes');
+}
 C.say('resources/app (the shell)');
 fs.cpSync(C.APP, path.join(res, 'app'), { recursive: true, filter: (s) => path.basename(s) !== 'node_modules' });
 C.say('resources/office (editors, converter, dictionaries) - this takes a while');
