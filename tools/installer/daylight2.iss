@@ -2,7 +2,7 @@
 ; Per-user install by default (no administrator rights needed). Settings, recent files, the generated font list and logs live in
 ; %APPDATA%\Daylight Office and are never touched by install, upgrade or uninstall (nothing is written into the install folder).
 #ifndef AppVersion
-  #define AppVersion "0.2.0"
+  #define AppVersion "0.3.0"
 #endif
 #ifndef SourceDir
   #define SourceDir "..\..\dist\stage\DaylightOffice"
