@@ -112,9 +112,14 @@ for (const f of ['LICENSE.txt', '3DPARTYLICENSE.txt', 'daylight-user.css', 'BUIL
 // icon: app.ico (256 px PNG inside) -> daylight.icns; without it the app simply keeps Electron's icon name missing, so fail loudly
 {
   const tmp = path.join(stage, 'icon.iconset'); fs.mkdirSync(tmp);
-  const png = path.join(stage, 'icon-256.png');
-  must(C.capture('sips', ['-s', 'format', 'png', path.join(C.APP, 'assets', 'app.ico'), '--out', png]), 'sips ico');
-  for (const [n, px] of [['16x16', 16], ['16x16@2x', 32], ['32x32', 32], ['32x32@2x', 64], ['128x128', 128], ['128x128@2x', 256], ['256x256', 256]]) {
+  // assets/brand/app-mac-1024.png (tools/gen-mac-icon.py): the cat on the deep blue tile of the Saturn theme. The .ico has a transparent
+  // background and macOS 26 puts such an icon on its own gray plate, so the tile is part of the picture.
+  const tile = path.join(C.ROOT, 'assets', 'brand', 'app-mac-1024.png');
+  const png = path.join(stage, 'icon-src.png');
+  if (fs.existsSync(tile)) fs.copyFileSync(tile, png);
+  else must(C.capture('sips', ['-s', 'format', 'png', path.join(C.APP, 'assets', 'app.ico'), '--out', png]), 'sips ico');
+  for (const [n, px] of [['16x16', 16], ['16x16@2x', 32], ['32x32', 32], ['32x32@2x', 64], ['128x128', 128], ['128x128@2x', 256], ['256x256', 256], ['256x256@2x', 512], ['512x512', 512], ['512x512@2x', 1024]]) {
+    if (px > 256 && !fs.existsSync(tile)) continue; // the .ico only holds 256 px
     must(C.capture('sips', ['-z', px, px, png, '--out', path.join(tmp, 'icon_' + n + '.png')]), 'sips ' + n);
   }
   must(C.capture('iconutil', ['-c', 'icns', tmp, '-o', path.join(res, 'daylight.icns')]), 'iconutil');
