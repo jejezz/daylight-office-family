@@ -414,3 +414,8 @@
 - 수정: `.` 으로 시작하는 글꼴 가족은 글꼴 목록(`AllFonts.js`·`font_selection.bin`)에서 뺀다. 대체 우선순위(`PREFER`)에 macOS 글꼴(Apple SD Gothic Neo, Hiragino Sans, PingFang SC)을 더했다. 생성기 버전(`GEN_VERSION = 2`, `fonts-source.txt` 에 `<트리>|gen2` 로 기록)을 도입해, 이전 생성기로 만든 목록은 설치된 앱의 첫 실행과 `npm run execute` 에서 다시 만든다.
 - 확인: 재생성한 표에서 한글 → Apple SD Gothic Neo, 한자 → Arial Unicode MS, 이모지 → Apple Color Emoji, `.` 글꼴 0개. `fonts-gen-check` 통과. 문서 화면에서의 모양은 사용자가 확인한다.
 - 알려진 한계: 영문(0-127) 대체가 Arial 이 아니라 Apple SD Gothic Neo 로 잡힌다(`buildRanges` 의 "앞 범위의 글꼴 유지" 규칙 때문; Arial 이 제어 문자 0-31 을 덮지 않아서).
+
+## 2026-11-21 - macOS: Cmd+C / Cmd+V 가 안 먹음 (앱 메뉴)
+- 원인: macOS 에서 Cmd+C/V/X 는 앱 메뉴의 편집 항목을 거쳐 웹 화면에 전달되는데 `app/main.js` 의 메뉴가 File/View/Help 뿐이었다(macOS 는 첫 메뉴를 앱 이름 메뉴로 쓰므로 File 이 그 자리에 들어가 있었다).
+- 수정(macOS 에서만, Windows 메뉴는 그대로): 앱 메뉴(정보/About `Cmd+Shift+F1`, 가리기, 종료), File(열기), Edit(실행 취소·다시 실행·잘라내기·복사·붙여넣기·모두 선택), View, Window. Help 는 About 이 앱 메뉴로 가서 뺐다.
+- 확인: Electron 에서 메뉴 구성이 정상적으로 만들어지는 것까지. 실제 복사·붙여넣기와 편집기의 Cmd+Z 처리는 사용자가 확인한다. Edit 메뉴가 편집기의 Cmd+Z/Cmd+A 를 가로채면 Undo/Redo/Select All 항목만 뺀다.

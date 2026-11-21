@@ -1136,16 +1136,27 @@ app.whenReady().then(async () => {
     return net.fetch(pathToFileURL(f || req.url).toString(), { bypassCustomProtocolHandlers: true });
   });
 
+  const MAC = process.platform === 'darwin';
+  // the About screen must stay easy to find (licence condition of the upstream project): the menu bar is hidden in document windows,
+  // so the shortcut (works while the bar is hidden; F1 itself belongs to the editor's help) and the start screen are the ways in
+  const aboutItem = { label: '정보 / About ' + about.brand.product + '...', accelerator: 'CmdOrCtrl+Shift+F1', click: () => showAbout() };
   Menu.setApplicationMenu(Menu.buildFromTemplate([
+    // macOS: the first menu is the application menu (its title is the app name), and Cmd+C / Cmd+V / Cmd+X reach the page only through an
+    // Edit menu with the standard roles: without it copy and paste did nothing. The editors handle their own keys first; the menu only
+    // gets what the page leaves unhandled.
+    ...(MAC ? [{ label: about.brand.product, submenu: [
+      aboutItem, { type: 'separator' }, { role: 'hide' }, { role: 'hideOthers' }, { role: 'unhide' }, { type: 'separator' }, { role: 'quit' },
+    ] }] : []),
     { label: 'File', submenu: [
       { label: 'Open...', accelerator: 'CmdOrCtrl+O', click: () => { openViaDialog(); } },
-      { type: 'separator' },
-      { role: 'quit' },
+      ...(MAC ? [] : [{ type: 'separator' }, { role: 'quit' }]),
     ] },
+    ...(MAC ? [{ label: 'Edit', submenu: [
+      { role: 'undo' }, { role: 'redo' }, { type: 'separator' }, { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' },
+    ] }] : []),
     { label: 'View', submenu: [{ role: 'reload' }, { role: 'toggleDevTools' }] },
-    // the About screen must stay easy to find (licence condition of the upstream project): the menu bar is hidden in document windows,
-    // so the shortcut (works while the bar is hidden; F1 itself belongs to the editor's help) and the start screen are the ways in
-    { label: 'Help', submenu: [{ label: '정보 / About ' + about.brand.product + '...', accelerator: 'CmdOrCtrl+Shift+F1', click: () => showAbout() }] },
+    ...(MAC ? [{ label: 'Window', role: 'windowMenu' }] : []),
+    ...(MAC ? [] : [{ label: 'Help', submenu: [aboutItem] }]), // macOS: About is in the application menu
   ]));
 
   let win = null;
