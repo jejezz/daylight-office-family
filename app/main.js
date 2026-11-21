@@ -968,7 +968,9 @@ let FONT_ALLOW = new Set();
 function loadFontAllowList() {
   try {
     const t = fs.readFileSync(path.join(FONTS, 'AllFonts.js'), 'utf8');
-    for (const m of t.matchAll(/"([A-Za-z]:[^"]+)"/g)) FONT_ALLOW.add(norm(m[1]));
+    // Windows paths start with a drive letter (C:\...), macOS / Linux paths with a slash: without the second form every system font
+    // was refused on macOS, the engine got no font at all and the editors stopped with "cellGetMetrics of null"
+    for (const m of t.matchAll(/"((?:[A-Za-z]:|\/)[^"]+)"/g)) FONT_ALLOW.add(norm(m[1]));
     mainLog('font allow-list entries: ' + FONT_ALLOW.size);
   } catch (e) { mainLog('no AllFonts.js allow-list: ' + e.message); }
 }
