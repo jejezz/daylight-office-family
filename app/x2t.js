@@ -30,7 +30,7 @@ function esc(s) {
   return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-// o: {from, to, format, upstream, fontsDir, tempDir, fromChanges, jsonParams, password, savePassword}
+// o: {from, to, format, upstream, fontsDir, tempDir, fromChanges, jsonParams, password, savePassword, timeoutMs (kills x2t, code 'TIMEOUT')}
 function buildParams(o) {
   const up = o.upstream || UPSTREAM_DEFAULT;
   const themes = path.join(up, 'editors', 'sdkjs', 'slide', 'themes');
@@ -63,10 +63,12 @@ function runX2t(o) {
   return new Promise((resolve) => {
     let out = '', err = '';
     const p = spawn(exe, [xmlPath], { windowsHide: true });
+    let timer = null, timedOut = false;
+    if (o.timeoutMs) timer = setTimeout(() => { timedOut = true; try { p.kill(); } catch (e) { /* ignore */ } }, o.timeoutMs);
     p.stdout.on('data', (d) => { out += d; });
     p.stderr.on('data', (d) => { err += d; });
-    p.on('error', (e) => resolve({ code: -1, stdout: out, stderr: String(e) }));
-    p.on('close', (code) => resolve({ code, stdout: out, stderr: err }));
+    p.on('error', (e) => { clearTimeout(timer); resolve({ code: -1, stdout: out, stderr: String(e) }); });
+    p.on('close', (code) => { clearTimeout(timer); resolve({ code: timedOut ? 'TIMEOUT' : code, stdout: out, stderr: err, timedOut }); });
   });
 }
 

@@ -32,11 +32,12 @@ if (!a.flags.has('skip-tests')) {
   C.step('3. headless checks (no window)');
   const needTree = new Set(['spell-check.js', 'frozen-check.js', 'pdf-password-check.js']); // these load x2t / the spell engine of an editor tree
   const py = C.capture(C.WIN ? 'python' : 'python3', ['--version']).code === 0; // frozen-check makes its test workbook with Python
-  const checks = ['start-check.js', 'start-page-check.js', 'about-check.js', 'spell-check.js', 'frozen-check.js', 'fonts-gen-check.js', 'dialog-text-check.js', 'backup-check.js', 'recovery-check.js', 'pdf-password-check.js', 'filename-check.js', 'splash-check.js', 'installer-check.js', 'brand-exe-check.js'];
+  const checks = ['start-check.js', 'start-page-check.js', 'about-check.js', 'update-check.js', 'spell-check.js', 'frozen-check.js', 'fonts-gen-check.js', 'dialog-text-check.js', 'backup-check.js', 'recovery-check.js', 'pdf-password-check.js', 'filename-check.js', 'splash-check.js', 'installer-check.js', 'brand-exe-check.js'];
   const failed = [];
   for (const c of checks) {
     process.stdout.write('  ' + c);
-    if (needTree.has(c) && !C.hasTree(tree)) { console.log('  SKIPPED (no editor tree; run npm run bootstrap -- --prepare-upstream)'); continue; }
+    if (needTree.has(c) && !C.hasTree(tree)) { console.log('  SKIPPED (no editor tree; run npm run bootstrap)'); continue; }
+    if (c === 'brand-exe-check.js' && !C.WIN) { console.log('  SKIPPED (Windows only: it checks the branding of the installer exe)'); continue; }
     if (c === 'frozen-check.js' && !py) { console.log('  SKIPPED (Python not found; only this check needs it)'); continue; }
     const r = C.capture(process.execPath, [path.join(C.ROOT, 'tools', c)], { maxBuffer: 64 << 20 });
     const lines = r.out.split(/\r?\n/).filter(Boolean);
@@ -51,7 +52,7 @@ if (!a.flags.has('skip-tests')) {
 
 if (!a.flags.has('skip-brand')) {
   C.step('4. branded editor tree (patches, theme, icons, engine -> build/app)');
-  if (!C.hasTree(tree)) fail('no editor tree to brand (run: npm run bootstrap -- --prepare-upstream)');
+  if (!C.hasTree(tree)) fail('no editor tree to brand (run: npm run bootstrap)');
   const margs = [path.join(__dirname, 'make-branded.js')];
   if (!a.flags.has('force-brand')) margs.push('--if-stale');
   if (C.run(process.execPath, margs) !== 0) fail('branded tree failed');

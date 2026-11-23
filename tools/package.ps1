@@ -38,7 +38,7 @@ if ($OfficeTree -eq '') {
   $OfficeTree = Join-Path $root 'build\app'
   if (-not (Test-Path (Join-Path $OfficeTree 'converter\x2t.exe'))) { $OfficeTree = Join-Path $root 'external\upstream-10.0.0.169' }
 }
-if (-not $OfficeTree -or -not (Test-Path (Join-Path $OfficeTree 'converter\x2t.exe'))) { throw 'no editor tree found (run npm run bootstrap -- --prepare-upstream, or pass -OfficeTree)' }
+if (-not $OfficeTree -or -not (Test-Path (Join-Path $OfficeTree 'converter\x2t.exe'))) { throw 'no editor tree found (run npm run bootstrap, or pass -OfficeTree)' }
 Say ('version ' + $Version + ', editor tree ' + $OfficeTree)
 
 $dist = Join-Path $root 'dist'

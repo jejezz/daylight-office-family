@@ -12,7 +12,7 @@ const { UPSTREAM_DEFAULT } = require('../app/x2t.js');
 let fail = 0;
 function expect(name, cond, extra) { console.log((cond ? 'PASS ' : 'FAIL ') + name + (extra ? '  ' + extra : '')); if (!cond) fail++; }
 
-const electronDir = path.dirname(require('../app/node_modules/electron'));
+const electronDir = about.electronLicenseDir(require('../app/node_modules/electron'));
 const trees = process.argv[2] ? [process.argv[2]] : [UPSTREAM_DEFAULT, path.join(UPSTREAM_DEFAULT, '..', '..', 'build', 'app')];
 const ctx0 = { logDir: __dirname, appVersion: '0.0.1', versions: { electron: '39.8.10', chrome: '142', node: '22' }, electronDir, lang: 'ko-KR', themeType: 'dark' };
 
@@ -58,12 +58,16 @@ for (const up of trees) {
   if (!fs.existsSync(up)) { console.log('SKIP tree not found: ' + up); continue; }
   console.log('-- tree: ' + up);
   const ctx = Object.assign({}, ctx0, { upstream: up });
+  // the macOS tree of the upstream app has no 3DPARTYLICENSE.txt (only license/LICENSE.html): there the button is simply not offered
+  const hasThird = fs.existsSync(path.join(up, '3DPARTYLICENSE.txt'));
+  const needButtons = hasThird ? ['license', 'thirdparty', 'notice'] : ['license', 'notice'];
+  if (!hasThird) console.log('NOTE no 3DPARTYLICENSE.txt in this tree: the third-party button is not required');
   for (const code of ['ko-KR', 'en-US', 'ja-JP', 'zh-CN', 'de-DE', 'fr-FR', 'es-ES', 'ru-RU', 'pt-BR']) {
     const info = about.getInfo(Object.assign({}, ctx, { lang: code }));
     const all = Object.values(info.texts).join('\n') + '\n' + info.buttons.map((x) => x.label).join('\n') + '\n' + info.components.map((c) => c.join(' ')).join('\n');
     const ok = /Ascensio System SIA/.test(info.texts.developer) && /ONLYOFFICE/.test(info.texts.developer)       // (i) original developer
       && info.texts.modified.indexOf(b.modified) >= 0                                                                // (ii) modified + date
-      && /AGPL/.test(info.texts.licenseText) && ['license', 'thirdparty', 'notice'].every((k) => info.buttons.some((x) => x.id === k)) // (iii) licence access
+      && /AGPL/.test(info.texts.licenseText) && needButtons.every((k) => info.buttons.some((x) => x.id === k))                   // (iii) licence access
       && info.trademark === b.trademark                                                                                // trademark line, untranslated
       && info.texts.notEndorsed.indexOf('Ascensio System SIA') >= 0 && !/\{[a-z]+\}/.test(all)
       && info.buttons.every((x) => x.label && x.label.trim()) && info.texts.close.trim() && info.texts.warranty.trim();
@@ -72,7 +76,7 @@ for (const up of trees) {
   const info = about.getInfo(ctx);
   expect('interface font: none chosen = default (empty), chosen = quoted stack, unsafe name = default', info.uiFont === '' && about.getInfo(Object.assign({}, ctx, { uiFont: '맑은 고딕' })).uiFont.indexOf('"맑은 고딕", ') === 0 && about.getInfo(Object.assign({}, ctx, { uiFont: 'x";}' })).uiFont === '');
   expect('theme type follows the application (dark / light)', info.themeType === 'dark' && about.getInfo(Object.assign({}, ctx, { themeType: 'light' })).themeType === 'light' && about.getInfo(Object.assign({}, ctx, { themeType: 'x' })).themeType === 'dark');
-  for (const k of ['license', 'thirdparty', 'notice', 'electron', 'chromium', 'logs']) {
+  for (const k of needButtons.concat(['electron', 'chromium', 'logs'])) {
     const r = about.resolveTarget(k, ctx);
     expect('target ' + k + ' resolves to an existing file', !!r && r.type === 'file' && fs.existsSync(r.path), r && r.path ? path.basename(r.path) : String(r));
   }

@@ -2,7 +2,7 @@
 // Headless check of how x2t treats a password-protected PDF, the facts main.js relies on (app/main.js proto:save / proto:print):
 //   print copy: password only -> an UNPROTECTED copy (the hidden PDF viewer that prints cannot ask for a password);
 //               no / wrong password, or password + save password -> the copy stays encrypted
-// Usage: node tools/pdf-password-check.js   (needs the editor tree with x2t: npm run bootstrap -- --prepare-upstream; skips without it)
+// Usage: node tools/pdf-password-check.js   (needs the editor tree with x2t: npm run bootstrap; skips without it)
 // "Unprotected" is told apart by the document information string /ModDate (D:...): readable in the clear only when the strings
 // are not encrypted. (A reader such as pypdf shows the same; the repository has no PDF library.)
 const fs = require('fs');

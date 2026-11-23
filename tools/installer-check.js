@@ -15,7 +15,7 @@ const lines = (t) => t.split('\n').filter((l) => l.trim() && !l.trim().startsWit
 // extensions the shell opens (KINDS in app/main.js)
 const kinds = /const KINDS = \{([\s\S]*?)\n\};/.exec(main)[1];
 const exts = [...new Set([...kinds.matchAll(/\b([a-z]{2,4}): \{ doctype/g)].map((m) => m[1]))];
-expect('the shell opens 11 formats (docx doc odt rtf xlsx xls ods pptx ppt odp pdf)', exts.length === 11 && ['docx', 'xlsx', 'pptx', 'pdf'].every((e) => exts.includes(e)), exts.join(' '));
+expect('the shell opens 13 formats (docx doc odt rtf xlsx xls ods pptx ppt odp pdf hwp hwpx)', exts.length === 13 && ['docx', 'xlsx', 'pptx', 'pdf'].every((e) => exts.includes(e)), exts.join(' '));
 
 const tasks = lines(section('Tasks'));
 const taskNames = tasks.map((l) => /Name: "([^"]+)"/.exec(l)[1]);

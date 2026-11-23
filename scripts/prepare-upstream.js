@@ -69,7 +69,7 @@ async function mac() {
   const m = C.readKV(manifest);
   for (const k of ['version', 'dmg_file', 'dmg_size', 'dmg_sha256', 'dmg_url', 'resources']) if (!m[k]) fail('manifest has no ' + k + ': ' + manifest);
   if (C.hasTree(dst)) { C.ok('editor tree already present: ' + dst); return; }
-  if (a.flags.has('check-only')) { console.log('  missing: editor tree ' + dst + ' (run: npm run bootstrap -- --prepare-upstream)'); process.exit(1); }
+  if (a.flags.has('check-only')) { console.log('  missing: editor tree ' + dst + ' (run: npm run bootstrap)'); process.exit(1); }
   fs.mkdirSync(ext, { recursive: true });
   const work = path.join(ext, '_prepare'); // fresh empty folder for download, mount point and partial copy
   rmUnderExternal(work); fs.mkdirSync(work, { recursive: true });
@@ -164,7 +164,7 @@ async function win() {
   const m = C.readKV(manifest);
   for (const k of ['version', 'installer_file', 'installer_size', 'installer_sha256', 'installer_url', 'installer_signer']) if (!m[k]) fail('manifest has no ' + k + ': ' + manifest);
   if (C.hasTree(dst)) { C.ok('editor tree already present: ' + dst); return; }
-  if (a.flags.has('check-only')) { console.log('  missing: editor tree ' + dst + ' (run: npm run bootstrap -- --prepare-upstream)'); process.exit(1); }
+  if (a.flags.has('check-only')) { console.log('  missing: editor tree ' + dst + ' (run: npm run bootstrap)'); process.exit(1); }
   if (process.arch !== 'x64' && !process.env.PROCESSOR_ARCHITEW6432) fail('Windows x64 is required (the pinned build is x64)');
   fs.mkdirSync(ext, { recursive: true });
   const part = dst + '.partial';

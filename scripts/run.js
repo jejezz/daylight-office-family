@@ -18,7 +18,7 @@ if (!up) {
   const stock = C.stockTree(), branded = C.brandedTree();
   if (!a.flags.has('stock') && C.hasTree(branded)) up = branded;
   else if (fs.existsSync(path.join(stock, 'editors', 'web-apps'))) up = stock;
-  else fail('no editor tree found (run: npm run bootstrap -- --prepare-upstream)');
+  else fail('no editor tree found (run: npm run bootstrap)');
 }
 if (!fs.existsSync(path.join(up, 'editors', 'web-apps'))) fail('not an upstream-shaped tree: ' + up);
 console.log('editor tree: ' + up);
@@ -27,7 +27,7 @@ console.log('editor tree: ' + up);
 const own = path.join(C.ROOT, 'build', 'fonts-own');
 const srcFile = path.join(own, 'fonts-source.txt');
 const need = !['AllFonts.js', 'fonts_thumbnail.png.bin', 'font_selection.bin'].every((f) => fs.existsSync(path.join(own, f))) ||
-  !fs.existsSync(srcFile) || fs.readFileSync(srcFile, 'utf8').trim() !== up;
+  !fs.existsSync(srcFile) || fs.readFileSync(srcFile, 'utf8').trim() !== require('../app/fonts-gen.js').sourceTag(up);
 if (need && !a.flags.has('no-font-gen')) {
   console.log('fonts: generating build/fonts-own ...');
   if (C.run(process.execPath, [path.join(C.ROOT, 'tools', 'gen-allfonts.js'), '--out', own, '--upstream', up, '--thumbs']) !== 0) console.log('  font generation failed; build/fonts-cache is used if present');

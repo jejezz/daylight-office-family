@@ -346,6 +346,91 @@
 - `docs/images/` 에 `start.png`(시작 화면), `editor.png`(문서 편집), `settings.png`(설정), `about.png`(정보)를 넣고 README 의 자리표시 SVG 4개를 지웠다.
 - 방법: 앱을 `--remote-debugging-port` 로 띄워 CDP `Page.captureScreenshot` 으로 찍었다(시작 화면에서 설정·정보 단추를 눌러 대화상자까지). 개인 경로·사용자 이름이 나오지 않게 `--user-data-dir` 로 빈 프로필을 쓰고(최근 문서는 시험 문서 3개, 사용자 이름 "Daylight"), 테마는 밝게(Daylight). 편집 화면은 `tests/data/hello.docx`.
 - 주의: Electron 은 `APPDATA` 환경 변수를 바꿔도 사용자 폴더를 바꾸지 않는다. `--user-data-dir` 를 써야 한다.
+- bootstrap now makes the editor tree by default (`--skip-upstream` to skip). Reason: in Windows PowerShell npm can swallow the `--`, so `--prepare-upstream` never reached the script and the tree was reported missing on a fresh clone. The old flag is still accepted. Checked: `--check-only` and syntax only; the full download was not re-run on a clean clone.
+
+## 2026-11-21 - HWP/HWPX support test (x2t headless, DOCX output; no window)
+- Method: `tests/hwp-convert.js` runs `converter/x2t.exe` of the editor tree (HWPFile.dll) on every sample -> DOCX (format 65), 4 jobs, 120 s timeout. `tests/hwp-analyze.py` opens each DOCX and counts tables/pictures/equations/footnotes/headers/columns/text boxes; for HWPX it also counts the same things in the source XML. Samples: 486 files re-downloaded (the earlier 563 were deleted with the sibling folder; rhwp gave 357 instead of 434) into `external/hwp-samples/` (git-ignored, copyright stays with each source repo). Results: `build/hwp-test/results.json`, `analysis.json`.
+- NOT done: no window test. The current Electron app has no hwp/hwpx entry in its open-kind table (`app/main.js` KINDS), so it cannot open them yet; "display quality" and "edit" are therefore unverified. Counts below are structural (not a visual comparison); source counts for HWPX are rough (shapes are counted as pictures in the DOCX).
+- Result 419 / 486 produced a DOCX. Median 0.12 s, almost all < 1.6 s.
+
+| group | files | DOCX made | failed |
+|---|---|---|---|
+| hwplib (HWP 5) | 44 | 43 | 1 timeout (the 10 MB `big_file.hwp`, > 120 s) |
+| hwpxlib (HWPX) | 49 | 49 | 0 |
+| pyhwp (HWP 5) | 36 | 30 | 5 timeouts (small 8-30 KB files: aligns, multicolumns x2, shapecomponent-rect-fill, shapeline), 1 exit 80 (password) |
+| rhwp HWP | 194 | 136 | 58 exit 80 = all HWP 3.0 files (magic "HWP Document File"); every one of the 58 fails, 0 succeed |
+| rhwp HWPX | 163 | 161 | 1 exit 80 (hostile row/col fuzz), 1 crash 0xC0000005 (fuzz `zone_switch_ladder`) |
+
+- Works: HWP 5.x (CFB) and HWPX, including a 7 MB real document (110 tables, 567 pictures, 38 text boxes, 72 media, 50k chars, 1.0 s). In the 210 HWPX with comparable counts, table counts equal the source in all 210; text volume equals the source in the median (ratio 1.0), 44 files < 0.5 (many are tiny or contain shapes/fields; e.g. `sample1.hwpx` 1034 -> 43 chars, `issue2439` 12111 -> 193 chars: suspects of lost text, to check visually).
+- Totals in produced DOCX: 721 tables, 759 drawings, 25 equations, 6 footnote refs, 95 text boxes, 3 header files, 5 multi-column sections. 72 DOCX have ~no text (blank or tiny feature samples; `blank.hwp` is truly empty; the others could not be judged without a source reference).
+- Fails: HWP 3.0 (old format) unsupported; password-protected HWP -> exit 80 (no password path); a few small HWP files hang x2t (timeout, risk: the app must kill it and say so); one HWPX crashes x2t; 10 MB HWP did not finish in 120 s (re-run with 500 s, see below).
+- Save: x2t has no HWP/HWPX writer (no save symbols), so editing means "open -> converted to DOCX -> save as DOCX/PDF"; original HWP is never rewritten.
+- Recommendation (choice 1 first): (1) wire `hwp`/`hwpx` into the open path as import-only (convert to DOCX in memory, title with .docx on save, tell the user once that HWP is not written back), with a timeout+kill and clear messages for password / HWP 3 / failure. Then do the window pass (tables, pictures, text boxes, equations, footnotes, headers, columns) on the suspect files above. (2) HWPX writing (hwpxlib/python-hwpx) and (3) rhwp as viewer: only decide after the window pass shows how much is lost; they cost much more and the user must choose the direction first.
+- Re-run of the 10 MB `big_file.hwp` with a 500 s timeout: exit 0 after 331 s, DOCX 4.5 MB. So it is not a hang but very slow (5.5 min); the app needs progress display / cancel for big HWP. The 5 small pyhwp timeouts were not re-run with a longer limit (may be slow or real hangs).
+
+## 2026-11-21 - HWP/HWPX wired into the app as import-only (headless checked, window NOT tried)
+- `app/main.js`: `hwp`/`hwpx` added to KINDS (word editor, `hwp: true`). Open = x2t -> Editor.bin like doc/odt. No save format for hwp, so Ctrl+S falls into the Save As dialog with DOCX as default (PDF/ODT/RTF also offered); after saving, the document becomes the new file. The original HWP is never written. Open dialog filters, drag and drop, command-line files use KINDS, so they accept .hwp/.hwpx now. Start page: recent-list icon of hwp/hwpx = Word.
+- `app/x2t.js`: `timeoutMs` kills x2t and returns code `'TIMEOUT'`. HWP timeout = 60 s + 40 s per MB (measured 331 s for 10 MB; small hanging files end after 60 s).
+- HWP 3.0 (magic "HWP Document File") is refused before x2t with a clear message; other failures (password, damaged, timeout, crash) show one hint text plus the x2t code. Once per run an info dialog says the HWP is opened as a converted copy and saving writes DOCX/PDF. 3 new texts in all 8 languages (`dialog-text-check` ALL PASS; only Korean/English wording is mine, others unreviewed).
+- `tools/hwp-open-check.js`: ALL PASS (hwpx/hwp5 -> Editor.bin, timeout kill, HWP 3 exit 80, wiring). Not done: window test (user to run), file association/installer entries for .hwp/.hwpx (not added: default-program choice is the user's), no progress/cancel UI for very large HWP, editor `filetype` is passed as `hwp` (check in the window that the editor accepts it; fall back to `docx` if not).
+- Fix (build failed in installer-check): the check ties the installer's file types to KINDS in main.js, so adding hwp/hwpx there required them in the installer too. Added optional (unchecked) tasks `assoc\hwp`, `assoc\hwpx` with their "Open with" and Capabilities entries (`tools/installer/daylight2.iss`), `ASSOC_EXTS` in `app/start.js` and the demo list of `start-page.js`; installer-check expects 13 formats. Nothing is registered unless the user ticks it. `npm run build` BUILD OK; installer not rebuilt/installed.
+- Version 0.2.0 (HWP/HWPX import, optional .hwp/.hwpx file types in the installer): app/package.json + lock, installer AppVersion, demo value of the start page. Installer not rebuilt here (user builds it).
+
+## 2026-11-21 - 업데이트 확인·내려받기·설치 (자동/수동)
+- 서버 API 안내서대로 구현: `app/updater.js`(규칙: semver 비교, https 만, 응답 검증, 이어받기 내려받기, size+sha256 검증, 상태 파일), `app/update-service.js`(상태 기계), `app/update-text.js`(ko/en, 나머지 언어는 영어), main.js(IPC, 시작 8초 뒤 자동 확인), 정보 창의 "업데이트" 구역(확인·지금 업데이트/나중에/건너뛰기·진행률·설치 시작).
+- 서버 주소는 `app/brand.json` 의 `update.server`(환경변수 `DAYLIGHT_UPDATE_SERVER` 로 덮어쓸 수 있음, https 만). 버전은 `app.getVersion()`(= app/package.json).
+- 자동 확인: 설치본(`x2t.PACKAGED`)에서만, 시작 8초 뒤, 마지막 확인 24시간 뒤, 건너뛴 버전·오류는 조용히 무시, 정보 창의 체크 상자로 끌 수 있다. `DAYLIGHT_UPDATE_AUTO=1` 이면 설치본이 아니어도 확인(시험용). 수동 확인(정보 창)은 간격·건너뛰기를 무시하고 결과를 항상 보여 준다. 시험판은 정보 창에서 beta 를 고른 사용자만(`channel=beta`).
+- 사용자 동의 전에는 내려받지 않는다. 받은 파일은 `%TEMP%daylight-office-update`, 검증(size AND sha256)을 통과해야 "설치 프로그램 시작" 이 나타난다. Windows: `shell.openPath` 로 열고 종료(오류 740 회피), macOS: DMG 만 열고 앱은 닫지 않는다. sha256 이 없거나 이 OS 용 파일이 없으면 릴리스 페이지만 연다.
+- 시험: `node tools/update-check.js`(가짜 fetch 로 규칙·이어받기·상태 기계 전부 + 실서버 확인 2건, 빌드의 헤드리스 시험에 포함). 실서버 확인: 0.0.1 은 0.2.0 안내(asset 303,145,308 바이트), 99.0.0 은 안내 없음. 300MB 설치 파일 실제 내려받기와 정보 창 화면은 아직 창에서 확인하지 않았다(창은 사용자 요청 시에만 띄움).
+- 한계(안내서와 같음): 체크섬은 같은 서버를 거치므로 방어선은 TLS 이다. 파일 서명은 범위 밖.
+
+## 2026-11-21 - 시작 시 업데이트 확인 문구 변경, 릴리스 노트 자동 생성
+- 정보 창의 체크 상자 문구를 "앱 시작 시 업데이트 확인" 으로 바꿨다(기본 켜짐). 확인은 시작 10초 뒤이고, 하루(24시간)에 한 번만 한다(마지막 확인 시각은 userData/update.json).
+- `scripts/release-notes.js`: git 기록으로 릴리스 노트(일반 텍스트)를 만든다. 범위는 app/package.json 의 version 이 현재와 달랐던 가장 최근 커밋(= 이전 릴리스)부터 HEAD 까지(병합 커밋 제외, "Version x.y.z:" 접두어 제거, 중복 제거). `--since <ref>` 로 시작점 지정. `npm run distro` 가 매번 `dist/RELEASE-NOTES-<version>.txt` 로 만든다(--check-only 제외). 사이트 manager 에 올릴 때 이 내용을 붙여 넣으면 업데이트 창의 "새로운 내용" 에 보인다.
+- (수정) 릴리스 산출물은 `dist/<version>/` 폴더로 모은다: 설치 파일(.exe / .dmg / --zip 의 zip), `release-note.txt`, `SHA256SUMS.txt`(해시 + 파일명). `npm run distro` 가 성공하면 `scripts/release-dir.js` 가 자동으로 만든다(--stage-only·--check-only 제외). 단독 실행: `node scripts/release-dir.js [--version x.y.z]`. 업로드는 토큰이 필요해 자동화하지 않고, 이 폴더를 사이트 manager 에 올린다. 앞 항목의 `dist/RELEASE-NOTES-<version>.txt` 는 이 폴더의 release-note.txt 로 대체됐다.
+- 한글 릴리스 노트: `release-notes/<version>.txt` 가 있으면 release-note.txt 는 이 파일(손으로 쓴 한글)을 그대로 쓰고, 없으면 git 기록(영어 커밋 제목)으로 만든다. 새 버전을 낼 때 이 파일을 먼저 쓴다(0.3.0 은 작성함). 서버의 notes 는 한 덩어리 문자열이라 언어별로 나눌 수 없다.
+
+## 2026-11-21 - macOS 빌드 통과 (정보 화면 라이선스 경로, brand-exe-check)
+- Mac(arm64)에서 `npm run bootstrap` 은 통과했으나 `npm run build` 가 `about-check`·`brand-exe-check` 에서 실패했다. 원인과 수정:
+- macOS 앱(dmg)에는 `LICENSE.txt` 대신 `Contents/Resources/license/LICENSE.html`(AGPL 전문 + 업스트림 추가 조건)만 있고 `3DPARTYLICENSE.txt` 는 없다. `upstream-macos-arm64.txt` 의 `resources` 에 `license` 를 더해 가져오고, `app/about.js` 는 `LICENSE.txt` → `license/LICENSE.html` 순으로 찾는다. `3DPARTYLICENSE.txt` 가 없는 트리에서는 서드파티 단추를 보이지 않고, `about-check` 도 그 경우에만 이 단추를 요구하지 않는다(Windows 트리는 그대로 필수).
+- Electron 의 `LICENSE`·`LICENSES.chromium.html` 은 macOS 에서 `Electron.app` 안이 아니라 옆(`node_modules/electron/dist`)에 있다. `about.electronLicenseDir()` 가 설치본은 `Contents/Resources`, 체크아웃은 `.app` 옆에서 찾고, `scripts/distro.js` 가 두 파일(과 트리의 `license/`)을 앱에 넣는다.
+- `tools/brand-exe-check.js` 는 설치 파일 exe 브랜딩(Windows 전용)을 검사하므로 `scripts/build.js` 가 Windows 가 아니면 건너뛴다.
+- 확인: 이 Mac 에서 `npm run build` BUILD OK(헤드리스 시험 전부 통과, brand-exe-check 만 건너뜀). 아직 안 한 것: `npm run distro`(dmg), 앱 창 실행, 한글 IME, 시스템 글꼴 목록(`main.js` 의 PowerShell 경로), macOS 앱 메뉴(Edit).
+
+## 2026-11-21 - macOS 설치본(dmg) 시험에서 나온 문제 4건
+- Mac 에서 `npm run distro` 로 dmg 를 만들어 설치·실행해 본 결과를 고쳤다. 로그는 `~/Library/Application Support/Daylight Office/data/bridge-log/`.
+- **codesign 실패(심볼릭 링크)**: `scripts/make-branded.js` 의 `fs.cpSync` 가 `.framework` 의 상대 링크를 이 PC 의 절대 경로로 바꿔 `codesign --verify` 가 "invalid destination for symbolic link" 로 실패했다(다른 PC 에서도 동작 불가). `verbatimSymlinks: true` 로 해결.
+- **모든 편집기가 "파일을 여는 동안 오류"**: x2t 변환은 성공(`exit=0`)했고, `app/main.js` 의 글꼴 허용 목록(`loadFontAllowList`)이 `C:\...` 형태만 읽어 macOS 경로(`/System/Library/Fonts/...`)가 전부 거부(`ascdesktop font refused`)돼 엔진이 글꼴을 못 받았다(`cellGetMetrics` of null). 정규식이 `/` 로 시작하는 경로도 받도록 고쳤다.
+- **다이얼로그 아래쪽이 잘림**: 보이기 전의 모달 자식 창에 준 `setContentSize` 가 macOS 에서 적용되지 않아(요청 232 px, 실제 200 px) 버튼 줄이 잘렸다. `app/dialog-window.js` 가 `show()` 뒤 크기를 확인해 다시 지정한다(임시 Electron 하네스로 재현·확인).
+- **한글 조합이 끊김(원인 미확정)**: 다음 글자의 첫 자음이 사라지고 모음이 낱자모로 남는 현상(로그의 맞춤법 요청에 `엔ㅣ디아` 등). 다시 설치한 빌드에서는 정상이었고, 원인은 확정하지 못했다(첫 실행, 모달 다이얼로그 뒤의 입력 상태, 부하 등 추정). 재발에 대비해 진단 기능을 넣었다: `<data>/ime-log.flag` 파일이 있으면 편집기 입력창의 key·composition·input 이벤트를 bridge-log 에 `IME ...` 줄로 남긴다(입력한 글자가 기록되므로 기본은 꺼짐).
+- 아직 안 한 것: 시스템 글꼴 목록(`main.js` 의 PowerShell 경로), macOS 앱 메뉴(Edit), 맞춤법·인쇄·클립보드의 Mac 시험.
+- (추가) dmg 를 열면 큰 창에 작은 아이콘으로 보이던 문제: `hdiutil create -srcfolder` 만으로는 Finder 창 배치가 저장되지 않는다. `scripts/distro.js` 가 쓰기 가능한 이미지를 만들어 `osascript` 로 Finder 에 창 크기(540x380)·아이콘 크기(128)·아이콘 위치를 지정한 뒤(`.DS_Store` 에 저장) 압축한다. Finder 제어가 막히면 경고만 하고 기본 창의 dmg 를 만든다.
+- (추가) 앱 아이콘의 회색 배경: `app/assets/app.ico` 는 배경이 투명해서 macOS 26 이 자체 회색 판을 깐다. `tools/gen-mac-icon.py` 가 Saturn 팔레트의 파란색(Word 제목 줄 `#1F4E8C` 기준, 위 `#1A3E6E` → 아래 `#102138`) 둥근 사각 타일 위에 고양이를 올린 `assets/brand/app-mac-1024.png` 를 만들고, `scripts/distro.js` 가 이 PNG 로 `daylight.icns`(16~1024 px)를 만든다. PNG 가 없으면 예전처럼 `.ico` 를 쓴다. 색은 `python3 tools/gen-mac-icon.py --top '#RRGGBB' --bottom '#RRGGBB'` 로 바꾼다.
+
+## 2026-11-21 - 한글이 네모 박스로 나옴 (macOS 글꼴 대체)
+- 증상: Windows 글꼴(`Microsoft GothicNeo`)을 쓰는 docx 가 Mac 에서 한글이 전부 `[?]` 박스로 나온다(글꼴 칸에는 엉뚱한 글꼴). 파일은 정상.
+- 원인: `app/fonts-gen.js` 가 만드는 AllFonts.js 의 대체 글꼴 표(`__fonts_ranges`)에서 127 이후 모든 문자가 `.LastResort` 로 잡혀 있었다. 이름이 `.` 으로 시작하는 macOS 숨은 시스템 글꼴이고, 모든 코드 포인트에 박스 글리프가 있어 정렬 맨 앞에서 한글 대체까지 차지했다.
+- 수정: `.` 으로 시작하는 글꼴 가족은 글꼴 목록(`AllFonts.js`·`font_selection.bin`)에서 뺀다. 대체 우선순위(`PREFER`)에 macOS 글꼴(Apple SD Gothic Neo, Hiragino Sans, PingFang SC)을 더했다. 생성기 버전(`GEN_VERSION = 2`, `fonts-source.txt` 에 `<트리>|gen2` 로 기록)을 도입해, 이전 생성기로 만든 목록은 설치된 앱의 첫 실행과 `npm run execute` 에서 다시 만든다.
+- 확인: 재생성한 표에서 한글 → Apple SD Gothic Neo, 한자 → Arial Unicode MS, 이모지 → Apple Color Emoji, `.` 글꼴 0개. `fonts-gen-check` 통과. 문서 화면에서의 모양은 사용자가 확인한다.
+- 알려진 한계: 영문(0-127) 대체가 Arial 이 아니라 Apple SD Gothic Neo 로 잡힌다(`buildRanges` 의 "앞 범위의 글꼴 유지" 규칙 때문; Arial 이 제어 문자 0-31 을 덮지 않아서).
+
+## 2026-11-21 - macOS: Cmd+C / Cmd+V 가 안 먹음 (앱 메뉴)
+- 원인: macOS 에서 Cmd+C/V/X 는 앱 메뉴의 편집 항목을 거쳐 웹 화면에 전달되는데 `app/main.js` 의 메뉴가 File/View/Help 뿐이었다(macOS 는 첫 메뉴를 앱 이름 메뉴로 쓰므로 File 이 그 자리에 들어가 있었다).
+- 수정(macOS 에서만, Windows 메뉴는 그대로): 앱 메뉴(정보/About `Cmd+Shift+F1`, 가리기, 종료), File(열기), Edit(실행 취소·다시 실행·잘라내기·복사·붙여넣기·모두 선택), View, Window. Help 는 About 이 앱 메뉴로 가서 뺐다.
+- 확인: Electron 에서 메뉴 구성이 정상적으로 만들어지는 것까지. 실제 복사·붙여넣기와 편집기의 Cmd+Z 처리는 사용자가 확인한다. Edit 메뉴가 편집기의 Cmd+Z/Cmd+A 를 가로채면 Undo/Redo/Select All 항목만 뺀다.
+
+## 2026-11-21 - macOS: Finder 에서 문서 열기 (open-file, 문서 형식)
+- 증상: Finder 더블클릭·"다음으로 열기"·Dock 에 끌어다 놓기로는 문서가 열리지 않고 시작 화면만 뜬다. macOS 는 문서를 인자가 아니라 `open-file` 이벤트로 보내는데 `app/main.js` 에 처리가 없었고, `Info.plist` 에도 문서 형식이 없어 Finder 가 이 앱을 후보로 보이지도 않았다.
+- 수정: `app/main.js` 가 시작 직후부터 `open-file` 을 받는다(시작 중에 온 것은 모았다가 시작 화면 없이 연다, 실행 중이면 새 창). 시작이 끝나기 전에는 `window-all-closed` 로 종료하지 않는다 — 글꼴 목록을 만드는 첫 실행에서 안내 창이 닫힌 직후 문서 창이 열리기 전에 앱이 끝나 버리는 것을 시험에서 재현했다. `scripts/distro.js` 가 `Info.plist` 에 문서 형식(Word·Excel·PowerPoint·PDF·HWP, 순위 `Alternate` = 기본 앱을 가로채지 않음)을 넣는다.
+- 확인: 새 dmg 에서 꺼낸 앱 복사본으로 `open -n -a` 시험 — 실행 중이 아닐 때, 실행 중일 때, 글꼴 목록 생성 중일 때 모두 문서가 열렸다. 설치본에서 Finder 의 "다음으로 열기" 후보 표시는 사용자가 확인한다.
+- 같이 점검한 것(예제 11개, x2t 열기·PDF 변환 + 앱 창 캡처): 한글·한자·가나·아랍 문자 표시와 글꼴 대체는 정상. 발견: x2t 의 PDF 내보내기에서 한글이 굵게 나온다(편집 화면은 정상) — 원인 미확정, 아직 안 고침.
+
+## 2026-11-21 - PDF 내보내기에서 한글이 굵게 나옴 (Apple 글꼴의 굵기 변종)
+- 증상: x2t 로 PDF 를 만들면 Apple SD Gothic Neo 로 쓴 글과, 한글이 없는 글꼴(Arial·Calibri·Times New Roman·Courier New, Mac 에 없는 글꼴)의 한글 대체 글꼴이 굵게 나온다(편집 화면은 정상). PDF 의 글꼴 설명에 `FontWeight 900`(Heavy) 이 박혀 있었다.
+- 원인: `AppleSDGothicNeo.ttc` 는 굵기별 9개 글자체(Thin … Heavy)가 모두 같은 글꼴 이름을 쓰고 굵기는 스타일 이름으로만 구분하며, Bold 글자체도 굵은 글씨 표시를 켜지 않는다. 같은 이름의 "보통" 글자체가 9개라 x2t 가 마지막인 Heavy 를 골랐다. Windows 글꼴은 굵기별로 이름이 달라("Segoe UI Semibold") 이런 일이 없다.
+- 수정(`app/fonts-gen.js`): 스타일 이름(name ID 17 / 2)이 Regular·Bold 계열이 아닌 글자체는 `<가족> <스타일>` 이라는 별도 글꼴 가족으로 만든다(Apple SD Gothic Neo Medium 등). Bold 글자체에는 굵은 글씨 표시를 켠다(진짜 Bold 글자체를 쓴다). 생성기 버전 `GEN_VERSION = 3` 으로 올려 설치된 앱의 글꼴 목록을 첫 실행에서 다시 만든다.
+- 확인: 같은 xlsx/pptx 를 다시 PDF 로 변환하면 Apple SD Gothic Neo 의 `FontWeight` 가 400 이고 화면에서도 보통 굵기. `fonts-gen-check` 포함 build 시험 통과. 글꼴 가족 수 386 → 498 (굵기 변종이 목록에 나온다). 앱에서 직접 "PDF 로 저장" 해 본 것은 아니다.
+- 알려진 한계: 맑은 고딕·굴림·바탕 같은 Mac 에 없는 글꼴은 엔진의 대체 규칙이 설치된 `Hakgyoansim Santteutdotum`(도톰한 글꼴)을 고른다. 굵기 문제가 아니라 대체 선택 문제이고, 명시적 대체표(맑은 고딕·굴림·돋움 → Apple SD Gothic Neo, 바탕 → AppleMyungjo)를 두는 방법이 있다.
 
 ## 2026-11-23 — 쪽 나누기 미리보기에서 스크롤하면 화면이 깨지는 문제
 

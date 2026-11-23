@@ -20,7 +20,7 @@ const FORMAT = {
   pdf: 0x201,
 };
 // file types the installer can register (one task each in tools/installer/daylight2.iss); the "default apps" help of the start page lists them
-const ASSOC_EXTS = ['.docx', '.doc', '.odt', '.rtf', '.xlsx', '.xls', '.ods', '.pptx', '.ppt', '.odp', '.pdf'];
+const ASSOC_EXTS = ['.docx', '.doc', '.odt', '.rtf', '.xlsx', '.xls', '.ods', '.pptx', '.ppt', '.odp', '.pdf', '.hwp', '.hwpx'];
 const KINDS = { // create:new kinds -> template file, extension, default name
   word: { tpl: 'new.docx', ext: 'docx', name: '문서' },
   cell: { tpl: 'new.xlsx', ext: 'xlsx', name: '스프레드시트' },

@@ -63,7 +63,30 @@ const KINDS = {
   // PDF (experiment, open only): x2t has no PDF -> Editor.bin target (every canvas code except 8193 = a reflowed Word document gives exit 88),
   // so the PDF editor gets the PDF bytes themselves as Editor.bin (the sdk opens a '%PDF' signature with its own viewer).
   pdf: { doctype: 'pdf', canvas: 0, fmt: 513, raw: true },
+  // HWP / HWPX: import only. x2t (HWPFile.dll) reads them, there is no writer, so Save always asks for a new DOCX / PDF
+  // (SAVE_FORMATS has no hwp entry -> canSaveCurrent is false -> Save As dialog, default docx). tests/hwp-convert.js
+  hwp: { doctype: 'word', canvas: 8193, fmt: 65, hwp: true }, hwpx: { doctype: 'word', canvas: 8193, fmt: 65, hwp: true },
 };
+// macOS does not pass a double-clicked / "Open With" / Dock-dropped document as an argument: LaunchServices sends an 'open-file' event, also
+// while the program starts (before 'ready'), so the handler must exist from the first line and keep what comes early until the program is up.
+const usableDoc = (f) => typeof f === 'string' && fs.existsSync(f) && !!KINDS[path.extname(f).slice(1).toLowerCase()];
+const earlyOpen = [];     // files that arrived before the startup finished
+let startupDone = false;  // set at the end of the startup in app.whenReady
+app.on('open-file', (e, file) => {
+  e.preventDefault();
+  if (!startupDone) { earlyOpen.push(file); return; }
+  if (!usableDoc(file)) { mainLog('open-file: not a document this program opens: ' + file); return; }
+  mainLog('open-file: ' + path.basename(file));
+  openFile(path.resolve(file)).catch((err) => mainLog('open-file failed: ' + (err && err.stack || err)));
+});
+
+// HWP 3.0 starts with "HWP Document File"; x2t refuses all of them (exit 80)
+function isHwp3(file) {
+  try { const fd = fs.openSync(file, 'r'); const b = Buffer.alloc(17); fs.readSync(fd, b, 0, 17, 0); fs.closeSync(fd); return b.toString('latin1') === 'HWP Document File'; } catch (e) { return false; }
+}
+// measured (docs/PROGRESS.md 2026-11-21): 10 MB took 331 s, some small files never end -> 60 s + 40 s per MB, then x2t is killed
+function hwpTimeoutMs(file) { try { return 60000 + Math.ceil(fs.statSync(file).size / 1048576) * 40000; } catch (e) { return 120000; } }
+let hwpNoteShown = false;
 const sessions = new Map(); // webContents.id -> session
 let docSeq = 0;
 
@@ -72,6 +95,7 @@ async function convertToBin(file) {
   const ext = path.extname(file).slice(1).toLowerCase();
   const kind = KINDS[ext];
   if (!kind) return { ok: false, msg: 'unsupported extension .' + ext };
+  if (kind.hwp && isHwp3(file)) return { ok: false, msg: dialogTexts().hwp3Detail };
   const work = path.join(x2t.dataDir(), 'docs', Date.now() + '-' + (++docSeq));
   fs.mkdirSync(work, { recursive: true });
   const bin = path.join(work, 'Editor.bin');
@@ -80,10 +104,10 @@ async function convertToBin(file) {
   let r;
   if (kind.raw) { // no conversion: the file itself is the document data
     try { fs.copyFileSync(file, bin); r = { code: 0, stdout: '', stderr: '' }; } catch (e) { r = { code: 1, stdout: '', stderr: String(e.message) }; }
-  } else r = await x2t.runX2t({ from: file, to: bin, format: kind.canvas, tempDir: path.join(work, 'tmp'), fontsDir: FONTS, upstream: UPSTREAM });
+  } else r = await x2t.runX2t({ from: file, to: bin, format: kind.canvas, tempDir: path.join(work, 'tmp'), fontsDir: FONTS, upstream: UPSTREAM, timeoutMs: kind.hwp ? hwpTimeoutMs(file) : 0 });
   const ok = r.code === 0 && fs.existsSync(bin);
   mainLog('convert ' + file + ' -> exit=' + r.code + ' bin=' + ok + (ok ? '' : ' ' + (r.stdout + r.stderr).slice(0, 300)));
-  return { ok, work, bin, kind, ext, msg: ok ? '' : 'x2t exit ' + r.code };
+  return { ok, work, bin, kind, ext, msg: ok ? '' : (kind.hwp ? dialogTexts().hwpFailedDetail + '\n\n' : '') + 'x2t exit ' + r.code };
 }
 
 // Pages of this app never open windows, navigate away or download by themselves: documents are opened by the shell.
@@ -212,6 +236,10 @@ async function openFile(file, opts) {
   const w = createDocWindow({
     work: c.work, bin: c.bin, kind: c.kind, ext: c.ext, source: file, title: path.basename(file), saving: false, isNew,
   });
+  if (c.kind.hwp && !hwpNoteShown) { // once per run: HWP is import only
+    hwpNoteShown = true;
+    noticeDialog(w, path.basename(file), dialogTexts().hwpImportNote).catch(() => {});
+  }
   if (!isNew) recentAdd(file); // a new document joins the list when it is saved for the first time
   return w;
 }
@@ -779,7 +807,7 @@ function aboutCtx() {
   return {
     upstream: UPSTREAM, appVersion: app.getVersion(),
     versions: { electron: process.versions.electron, chrome: process.versions.chrome, node: process.versions.node },
-    logDir: LOGDIR, electronDir: path.dirname(process.execPath), // LICENSE and LICENSES.chromium.html sit next to electron.exe
+    logDir: LOGDIR, electronDir: about.electronLicenseDir(process.execPath), // LICENSE and LICENSES.chromium.html (next to electron.exe; see about.js for macOS)
     uiFont: startSvc ? startSvc.settings.uiFont : '', fontCss: namsanCss(),
     lang: startSvc ? startSvc.settings.lang : 'ko-KR',   // the UI language of the settings: the About texts follow it
     themeType: startMod.themeType(editorTheme()),         // dark / light like the rest of the application
@@ -810,6 +838,61 @@ ipcMain.handle('about:open', async (e, kind) => {
   return err === '';
 });
 ipcMain.on('about:close', () => { if (aboutWin && !aboutWin.isDestroyed()) aboutWin.close(); });
+
+// ---- updates (app/updater.js = rules, app/update-service.js = state; the server only announces, this program downloads, verifies, installs) ----
+const updateText = require('./update-text.js');
+let updateSvc = null;
+let updateInitError = '';
+function updates() {
+  if (updateSvc || updateInitError) return updateSvc;
+  try {
+    const U = require('./updater.js');
+    updateSvc = require('./update-service.js').createService({
+      server: U.serverFrom(about.brand, process.env), version: app.getVersion(), platform: process.platform, arch: process.arch,
+      stateFile: path.join(app.getPath('userData'), 'update.json'),
+      dir: path.join(app.getPath('temp'), 'daylight-office-update'), // an own folder of this program; the file gets no execute right until the user starts it
+      openPath: (f) => shell.openPath(f), // the shell opens the installer: it asks for administrator rights itself (spawn would fail with error 740)
+      openExternal: (u) => shell.openExternal(u).catch((e) => mainLog('update: cannot open ' + u + ': ' + e.message)),
+      quit: () => setTimeout(() => app.quit(), 300),
+      log: mainLog,
+      onState: (s) => { if (aboutWin && !aboutWin.isDestroyed()) aboutWin.webContents.send('update:state', s); },
+    });
+  } catch (e) { updateInitError = e.message; mainLog('update: not available: ' + e.message); }
+  return updateSvc;
+}
+const updateTexts = () => updateText.textsFor(startSvc ? startSvc.settings.lang : 'ko-KR');
+ipcMain.handle('update:get', () => {
+  const s = updates();
+  return { texts: updateTexts(), state: s ? s.getState() : { phase: 'error', error: { code: 'other', message: updateInitError }, options: { auto: false, channel: 'stable' } } };
+});
+// every handler tolerates a missing service (bad server setting): the About window then shows the error state of update:get
+const updateCall = (name, fn) => ipcMain.handle('update:' + name, async (e, v) => { const s = updates(); return s ? fn(s, v) : false; });
+updateCall('check', (s) => s.check().then(() => true));
+updateCall('download', (s) => s.startDownload());
+updateCall('cancel', (s) => { s.cancel(); return true; });
+updateCall('install', (s) => s.install());
+updateCall('release', (s) => s.releasePage());
+updateCall('skip', (s) => { s.skip(); return true; });
+updateCall('later', (s) => { s.later(); return true; });
+updateCall('option', (s, v) => { if (v && typeof v === 'object') s.setOption(String(v.name), v.name === 'auto' ? v.value === true : String(v.value)); return true; });
+// automatic check 10 seconds after the start (when switched on in the About window; default on) (never blocks the first screen; failures are silent; once a day; a skipped version stays quiet)
+async function autoCheckUpdates() {
+  const s = updates();
+  if (!s) return;
+  const info = await s.autoCheck();
+  if (!info) return;
+  const tx = updateTexts();
+  const parent = BrowserWindow.getFocusedWindow() || (startWin && !startWin.isDestroyed() ? startWin : null);
+  const c = await themedDialog(parent, {
+    title: about.brand.product, message: updateText.fill(tx.uAskMessage, { ver: info.latest }),
+    detail: updateText.fill(tx.uAskDetail, { cur: app.getVersion() }), notes: info.notes, notesTitle: tx.uNotes, // the notes scroll in their own box
+    buttons: [{ label: tx.uLater, kind: 'link' }, { label: tx.uSkip, kind: 'secondary' }, { label: tx.uNow, kind: 'primary' }], defaultId: 2, cancelId: 0,
+  });
+  mainLog('update: asked -> ' + ['later', 'skip', 'now'][c]);
+  if (c === 1) s.skip();
+  else if (c === 2) { showAbout(); s.startDownload(); } // the About window shows the progress and the install button
+  else s.later();
+}
 
 // ---- clipboard / pictures ----
 // Ribbon Copy / Cut / Paste: run the editing command on the focused frame (fires the clipboard events sdkjs listens to)
@@ -898,7 +981,9 @@ let FONT_ALLOW = new Set();
 function loadFontAllowList() {
   try {
     const t = fs.readFileSync(path.join(FONTS, 'AllFonts.js'), 'utf8');
-    for (const m of t.matchAll(/"([A-Za-z]:[^"]+)"/g)) FONT_ALLOW.add(norm(m[1]));
+    // Windows paths start with a drive letter (C:\...), macOS / Linux paths with a slash: without the second form every system font
+    // was refused on macOS, the engine got no font at all and the editors stopped with "cellGetMetrics of null"
+    for (const m of t.matchAll(/"((?:[A-Za-z]:|\/)[^"]+)"/g)) FONT_ALLOW.add(norm(m[1]));
     mainLog('font allow-list entries: ' + FONT_ALLOW.size);
   } catch (e) { mainLog('no AllFonts.js allow-list: ' + e.message); }
 }
@@ -1064,23 +1149,40 @@ app.whenReady().then(async () => {
     return net.fetch(pathToFileURL(f || req.url).toString(), { bypassCustomProtocolHandlers: true });
   });
 
+  const MAC = process.platform === 'darwin';
+  // the About screen must stay easy to find (licence condition of the upstream project): the menu bar is hidden in document windows,
+  // so the shortcut (works while the bar is hidden; F1 itself belongs to the editor's help) and the start screen are the ways in
+  const aboutItem = { label: '정보 / About ' + about.brand.product + '...', accelerator: 'CmdOrCtrl+Shift+F1', click: () => showAbout() };
   Menu.setApplicationMenu(Menu.buildFromTemplate([
+    // macOS: the first menu is the application menu (its title is the app name), and Cmd+C / Cmd+V / Cmd+X reach the page only through an
+    // Edit menu with the standard roles: without it copy and paste did nothing. The editors handle their own keys first; the menu only
+    // gets what the page leaves unhandled.
+    ...(MAC ? [{ label: about.brand.product, submenu: [
+      aboutItem, { type: 'separator' }, { role: 'hide' }, { role: 'hideOthers' }, { role: 'unhide' }, { type: 'separator' }, { role: 'quit' },
+    ] }] : []),
     { label: 'File', submenu: [
       { label: 'Open...', accelerator: 'CmdOrCtrl+O', click: () => { openViaDialog(); } },
-      { type: 'separator' },
-      { role: 'quit' },
+      ...(MAC ? [] : [{ type: 'separator' }, { role: 'quit' }]),
     ] },
+    ...(MAC ? [{ label: 'Edit', submenu: [
+      { role: 'undo' }, { role: 'redo' }, { type: 'separator' }, { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' },
+    ] }] : []),
     { label: 'View', submenu: [{ role: 'reload' }, { role: 'toggleDevTools' }] },
-    // the About screen must stay easy to find (licence condition of the upstream project): the menu bar is hidden in document windows,
-    // so the shortcut (works while the bar is hidden; F1 itself belongs to the editor's help) and the start screen are the ways in
-    { label: 'Help', submenu: [{ label: '정보 / About ' + about.brand.product + '...', accelerator: 'CmdOrCtrl+Shift+F1', click: () => showAbout() }] },
+    ...(MAC ? [{ label: 'Window', role: 'windowMenu' }] : []),
+    ...(MAC ? [] : [{ label: 'Help', submenu: [aboutItem] }]), // macOS: About is in the application menu
   ]));
 
   let win = null;
   if (START) {
-    win = createStartWindow();
+    // files macOS handed over while starting (double click on a document): no start screen then, the document is what the user wants
+    const early = earlyOpen.filter(usableDoc);
+    if (!early.length) win = createStartWindow();
     // files given on the command line open next to the start screen
-    for (const f of ARGS.filter((a) => !a.startsWith('--') && fs.existsSync(a) && KINDS[path.extname(a).slice(1).toLowerCase()])) await openFile(path.resolve(f));
+    for (const f of ARGS.filter((a) => !a.startsWith('--') && fs.existsSync(a) && KINDS[path.extname(a).slice(1).toLowerCase()]).concat(early)) {
+      win = (await openFile(path.resolve(f))) || win;
+    }
+    if (!win) win = createStartWindow(); // nothing could be opened (for example the conversion failed): never end up with no window
+    earlyOpen.length = 0;
   } else if (LEGACY_BIN) {
     // legacy: bin prepared by scripts/run.js
     const ext = path.extname(LEGACY_DOCX).slice(1).toLowerCase() || 'docx';
@@ -1094,6 +1196,13 @@ app.whenReady().then(async () => {
     else for (const f of (files.length ? files : [LEGACY_DOCX])) win = (await openFile(path.resolve(f))) || win;
   }
   if (!win) { app.quit(); return; }
+  startupDone = true;
+  // files that arrived while the startup was still opening windows
+  for (const f of earlyOpen.splice(0).filter(usableDoc)) openFile(path.resolve(f)).catch((err) => mainLog('open-file failed: ' + (err && err.stack || err)));
+  // update check: installed program only (a checkout would offer its own installer); DAYLIGHT_UPDATE_AUTO=1 forces it for tests
+  if ((x2t.PACKAGED || process.env.DAYLIGHT_UPDATE_AUTO === '1') && !(parseInt(arg('autoquit', '0'), 10) > 0)) {
+    setTimeout(() => { autoCheckUpdates().catch((e) => mainLog('update: auto check failed: ' + (e && e.stack || e))); }, 10000);
+  }
   // work that was not saved when the program last ended unexpectedly (not in unattended --autoquit runs)
   if (!(parseInt(arg('autoquit', '0'), 10) > 0)) setTimeout(() => { offerRecovery().catch((e) => mainLog('recovery failed: ' + (e && e.stack || e))).finally(pushRecovers); }, 1200);
 
@@ -1123,4 +1232,6 @@ app.whenReady().then(async () => {
 });
 
 app.on('before-quit', () => { if (spellSvc) spellSvc.stop(); });
-app.on('window-all-closed', () => app.quit());
+// not while the startup is still running: the font splash is the only window until the first document is converted (about 0.1 s for a
+// file given by Finder), and closing it must not end the program
+app.on('window-all-closed', () => { if (startupDone) app.quit(); });

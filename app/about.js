@@ -10,10 +10,24 @@ const T = require('./about-text.js');
 
 const brand = JSON.parse(fs.readFileSync(path.join(__dirname, 'brand.json'), 'utf8'));
 
+// first existing file of the list (the first one when none exists, so the target is reported as missing)
+const firstExisting = (list) => list.find((f) => fs.existsSync(f)) || list[0];
+
+// Folder with Electron's LICENSE and LICENSES.chromium.html.
+// Windows: next to electron.exe. macOS: they are not inside Electron.app/Contents/MacOS; a checkout has them next to the .app
+// (node_modules/electron/dist), a package has them in Contents/Resources (scripts/distro.js copies them there).
+function electronLicenseDir(execPath) {
+  const m = /^(.*\.app)\/Contents\/MacOS\//.exec(String(execPath));
+  const dirs = m ? [path.join(m[1], 'Contents', 'Resources'), path.dirname(m[1]), path.dirname(execPath)] : [path.dirname(execPath)];
+  return dirs.find((d) => fs.existsSync(path.join(d, 'LICENSE'))) || dirs[dirs.length - 1];
+}
+
 // ctx: {upstream, appVersion, versions:{electron, chrome, node}, electronDir, lang, themeType, logDir}
 function targets(ctx) {
   const t = {
-    license: { file: path.join(ctx.upstream, 'LICENSE.txt') },
+    // Windows tree: LICENSE.txt at the root. macOS tree: license/LICENSE.html (the AGPL text with the upstream additional terms)
+    license: { file: firstExisting([path.join(ctx.upstream, 'LICENSE.txt'), path.join(ctx.upstream, 'license', 'LICENSE.html')]) },
+    // only the Windows tree has it; without the file the button is not shown (getInfo lists existing files only)
     thirdparty: { file: path.join(ctx.upstream, '3DPARTYLICENSE.txt') },
     notice: { file: path.join(__dirname, 'NOTICE.txt') },
     electron: { file: ctx.electronDir ? path.join(ctx.electronDir, 'LICENSE') : '' },
@@ -72,4 +86,4 @@ function resolveTarget(kind, ctx) {
   return null;
 }
 
-module.exports = { brand, getInfo, resolveTarget, targets };
+module.exports = { brand, getInfo, resolveTarget, targets, electronLicenseDir };

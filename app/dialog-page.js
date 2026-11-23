@@ -1,6 +1,6 @@
 'use strict';
 // Page script of the themed dialog (dialog.html). Options come from the main process (dialog-window.js):
-// {title, message, detail, buttons:[{label, kind}], defaultId, cancelId, dark, lang}; the answer is the index of the chosen button.
+// {title, message, detail, notes, notesTitle, buttons:[{label, kind}], defaultId, cancelId, dark, lang}; the answer is the index of the chosen button.
 (async () => {
   const o = await window.dlg.ready();
   if (!o) return;
@@ -14,6 +14,9 @@
   $('dlg-message').textContent = o.message || '';
   $('dlg-detail').textContent = o.detail || '';
   if (!o.detail) $('dlg-detail').remove();
+  // optional scrolling box (o.notes: plain text, o.notesTitle: its heading)
+  if (o.notes) { $('dlg-notes').textContent = o.notes; $('dlg-notes-title').textContent = o.notesTitle || ''; } else { $('dlg-notes').remove(); }
+  if (!o.notes || !o.notesTitle) $('dlg-notes-title').remove();
   const CLASS = { primary: 'btn btn-primary', danger: 'btn btn-outline-danger', secondary: 'btn btn-outline-secondary', link: 'btn btn-link link-secondary' };
   const foot = $('dlg-footer');
   const btns = (o.buttons || []).map((b, i) => {
