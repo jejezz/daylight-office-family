@@ -346,3 +346,12 @@
 - `docs/images/` 에 `start.png`(시작 화면), `editor.png`(문서 편집), `settings.png`(설정), `about.png`(정보)를 넣고 README 의 자리표시 SVG 4개를 지웠다.
 - 방법: 앱을 `--remote-debugging-port` 로 띄워 CDP `Page.captureScreenshot` 으로 찍었다(시작 화면에서 설정·정보 단추를 눌러 대화상자까지). 개인 경로·사용자 이름이 나오지 않게 `--user-data-dir` 로 빈 프로필을 쓰고(최근 문서는 시험 문서 3개, 사용자 이름 "Daylight"), 테마는 밝게(Daylight). 편집 화면은 `tests/data/hello.docx`.
 - 주의: Electron 은 `APPDATA` 환경 변수를 바꿔도 사용자 폴더를 바꾸지 않는다. `--user-data-dir` 를 써야 한다.
+
+## 2026-11-23 — 쪽 나누기 미리보기에서 스크롤하면 화면이 깨지는 문제
+
+- 증상: xlsx(보기 설정이 쪽 나누기 미리보기)를 휠로 스크롤하면 행 자리에 흰 띠가 생기고 행 번호가 빠지며 틀 고정 행이 잘린다. 세로 스크롤이 멈춘 것처럼 보이는 경우도 있었다(원인은 아래와 별개: 틀 고정 영역이 화면 대부분을 차지해 고정 영역은 스크롤되지 않았을 뿐).
+- 원인: **부드러운 스크롤(`sse-settings-smooth-scroll`, 기본 켜짐)의 픽셀 단위 스크롤 + 쪽 나누기 미리보기 그리기**. 원본(패치 없는) 편집기 트리에서도 같으므로 업스트림 문제. 같은 파일을 일반 보기로 열면 정상, 정수 휠 값(120)으로는 재현되지 않고 세밀한 휠 값(53, 41, 67 ...)에서만 재현됨. 부드러운 스크롤을 끄면 사라짐. 행 높이 변경은 필수 조건이 아니었다(사용자 말은 "높이 조절 후 스크롤"이었으나, 재현은 세밀한 휠 입력이면 충분).
+- 수정: 엔진 패치 `patches/sdkjs/0005-no-smooth-scroll-in-page-break-preview.patch`. `WorkbookView.getSmoothScrolling()` 이 쪽 나누기 미리보기 시트에서는 false 를 돌려주고, `EventsController` 의 휠 처리는 `wb.smoothScroll` 대신 이 함수를 쓰며, 보기 전환 때 픽셀 오프셋을 0 으로 되돌린다. 일반 보기는 그대로 부드럽게 스크롤된다(설정 값은 바뀌지 않음).
+- 확인: `npm run build` OK(엔진 5패치). 같은 파일·같은 휠 입력(CDP `Input.dispatchMouseEvent mouseWheel`)으로 재현이 사라짐을 화면 캡처로 확인. 일반 보기에서 부드러운 스크롤이 그대로인지는 값(`getSmoothScrolling`)으로만 보고 화면으로는 보지 않음. 자동 시험(`tools/*-check.js`)은 추가하지 않음.
+- 시험 파일: 사용자 파일의 복사본(원본 `E:\` 는 건드리지 않음). 저장소에는 넣지 않았다.
+- 남은 것: 틀 고정 경계선이 얇아 구분이 안 된다는 불만(사용자 의견)은 손대지 않음.

@@ -1,0 +1,73 @@
+diff --git a/cell/view/EventsController.js b/cell/view/EventsController.js
+index 0287f3f..fe50adf 100644
+--- a/cell/view/EventsController.js
++++ b/cell/view/EventsController.js
+@@ -2150,7 +2150,7 @@
+ 
+ 			const wb = window["Asc"]["editor"].wb;
+ 			//TODO for mac touchpads. need review
+-			if (wb.smoothScroll && AscCommon.AscBrowser.isMacOs) {
++			if (wb.getSmoothScrolling() && AscCommon.AscBrowser.isMacOs) {
+ 				deltaX = (values.x / wb.getWorksheet().getHScrollStep()) * AscCommon.AscBrowser.retinaPixelRatio;
+ 				deltaY = (values.y / wb.getWorksheet().getVScrollStep()) * AscCommon.AscBrowser.retinaPixelRatio;
+ 			} else {
+@@ -2200,7 +2200,7 @@
+ 				deltaY = 0;
+ 			}
+ 
+-			if (this.smoothWheelCorrector && !wb.smoothScroll) {
++			if (this.smoothWheelCorrector && !wb.getSmoothScrolling()) {
+ 				deltaX = this.smoothWheelCorrector.get_DeltaX(deltaX);
+ 				deltaY = this.smoothWheelCorrector.get_DeltaY(deltaY);
+ 			}
+@@ -2213,13 +2213,13 @@
+ 			this.handlers.trigger("updateWorksheet", /*x*/undefined, /*y*/undefined, /*ctrlKey*/undefined,
+ 				function () {
+ 					if (deltaX && (!self.smoothWheelCorrector || !self.smoothWheelCorrector.isBreakX())) {
+-						if (!wb.smoothScroll) {
++						if (!wb.getSmoothScrolling()) {
+ 							deltaX = Math.sign(deltaX) * Math.ceil(Math.abs(deltaX / 3));
+ 						}
+ 						self.scrollHorizontal(deltaX, event);
+ 					}
+ 					if (deltaY && (!self.smoothWheelCorrector || !self.smoothWheelCorrector.isBreakY())) {
+-						if (!wb.smoothScroll) {
++						if (!wb.getSmoothScrolling()) {
+ 							deltaY = Math.sign(deltaY) * Math.ceil(Math.abs(deltaY * self.settings.wheelScrollLinesV / 3));
+ 						}
+ 						self.scrollVertical(deltaY, event);
+diff --git a/cell/view/WorkbookView.js b/cell/view/WorkbookView.js
+index 8346285..bb51896 100644
+--- a/cell/view/WorkbookView.js
++++ b/cell/view/WorkbookView.js
+@@ -6890,6 +6890,14 @@
+ 	};
+ 
+ 	WorkbookView.prototype.getSmoothScrolling = function() {
++		// Daylight: smooth (pixel offset) scrolling leaves the page break preview half drawn: blank bands in place of
++		// rows, missing row numbers, a cut-off frozen area. The preview scrolls by whole rows instead.
++		if (this.smoothScroll) {
++			var ws = this.wsViews && this.wsViews[this.model.getActive()];
++			if (ws && ws.model && ws.model.getSheetViewType() === AscCommonExcel.ESheetViewType.pageBreakPreview) {
++				return false;
++			}
++		}
+ 		return this.smoothScroll;
+ 	};
+ 
+diff --git a/cell/view/WorksheetView.js b/cell/view/WorksheetView.js
+index d9c6ea8..5af9275 100644
+--- a/cell/view/WorksheetView.js
++++ b/cell/view/WorksheetView.js
+@@ -28691,6 +28691,11 @@ function isAllowPasteLink(pastedWb) {
+ 	WorksheetView.prototype.setSheetViewType = function (val) {
+ 		if (this.model && this.model.setSheetViewType(val, true)) {
+ 			this._cleanPagesModeData();
++			// Daylight: the page break preview does not scroll smoothly (WorkbookView.getSmoothScrolling), so drop the pixel offset
++			this.setScrollCorrect(null);
++			this.setHorizontalScrollCorrect(null);
++			this.scrollType |= AscCommonExcel.c_oAscScrollType.ScrollVertical | AscCommonExcel.c_oAscScrollType.ScrollHorizontal;
++			this._reinitializeScroll();
+ 			this.draw();
+ 		}
+ 	};
