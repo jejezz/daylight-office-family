@@ -440,3 +440,11 @@
 - 확인: `npm run build` OK(엔진 5패치). 같은 파일·같은 휠 입력(CDP `Input.dispatchMouseEvent mouseWheel`)으로 재현이 사라짐을 화면 캡처로 확인. 일반 보기에서 부드러운 스크롤이 그대로인지는 값(`getSmoothScrolling`)으로만 보고 화면으로는 보지 않음. 자동 시험(`tools/*-check.js`)은 추가하지 않음.
 - 시험 파일: 사용자 파일의 복사본(원본 `E:\` 는 건드리지 않음). 저장소에는 넣지 않았다.
 - 남은 것: 틀 고정 경계선이 얇아 구분이 안 된다는 불만(사용자 의견)은 손대지 않음.
+
+## 2026-11-23 — 데이터 > 부분합 (Excel 의 Subtotal)
+- 배경: ONLYOFFICE 에는 피벗 테이블 부분합과 `SUBTOTAL()` 함수만 있고, Excel 의 데이터 > 부분합 명령이 없다(v10.0.0.169 UI 문자열·엔진 API 확인). 표 서식(Format as Table) 은 이미 있어서 대상에서 뺐다.
+- 엔진 `patches/sdkjs/0006-subtotal.patch`: `asc_getSubtotal()`(선택 주변 목록을 찾아 선택하고 머리글 이름·기본값을 돌려줌), `asc_setSubtotal(props)`, `asc_removeSubtotal(props)`. `changeWorksheet("subtotal")` 경로를 타서 잠금·다시 그리기·**실행 취소 한 번**이 기존 행 삽입과 같다. 행은 아래에서 위로 행 전체를 넣는다(옆 열·목록 아래 내용·메모·데이터 유효성·그림이 함께 내려감). 수식은 UI 언어와 상관없이 영어 함수명·A1(`=SUBTOTAL(9,C2:C3)`), 이름은 UI 가 넘기는 틀("%1 요약", "총합계"). 윤곽 수준은 Excel 과 같다(데이터 2, 요약 행 1, 총합계 0). "새로운 값으로 대치" 를 끄면 기존 요약 행을 그룹 경계로 보고 한 단계 안쪽을 더한다(중첩, 총합계는 다시 넣지 않음). 표·피벗·다중 선택·보호 시트는 거절.
+- UI `patches/web-apps/0006-data-subtotal.patch`: 데이터 탭 그룹/그룹 해제 옆 "부분합" 단추, 대화상자 `view/SubtotalDialog.js`(새 파일, 처음 쓸 때 require): 그룹화할 항목 / 사용할 함수(합계·개수(COUNTA=3)·평균·최대·최소·곱·숫자 개수·표준 편차·분산) / 부분합 계산 항목(체크 목록) / 새로운 값으로 대치 / 모두 제거. 한국어는 `tools/ko/terms.json` 의 `add.spreadsheeteditor`.
+- 시험 기반: `app/main.js --selftest=<script> --selftest-out=<json>` — 문서 창을 **보이지 않게** 열고, 문서가 다 열리면 편집기 프레임에서 스크립트를 돌린 뒤 필요하면 저장(`saveForClose`)하고 결과를 쓰고 끝낸다(업데이트 확인·복구 질문 없음, 창 위치 저장 안 함). `tools/subtotal-check.js` 가 빈 xlsx 사본과 별도 `--user-data-dir` 로 이것을 돌리고(사용자 최근 문서·설정은 그대로), 저장된 sheet1.xml 의 윤곽 수준과 수식을 읽는다. `npm run build` 의 새 5단계("editor checks on the branded tree")에서 돈다.
+- 확인: `npm run build` BUILD OK(3단계 헤드리스 시험 전부 + 5단계 subtotal-check ALL PASS). subtotal-check 의 항목: 대화상자 기본값, 합계 결과(이름·수식·값), 행 전체 이동, 실행 취소 한 번에 원상복구, 다시 실행, 개수로 대치, 모두 제거, 데이터 탭 단추·대화상자 열림(열 3개, 마지막 열 체크, 모두 제거 단추)·취소, x2t 저장, 저장 파일의 윤곽 수준 `[0,2,2,1,2,2,2,1,2,1,0,-,0]` 과 SUBTOTAL 수식 4개.
+- 아직 안 한 것: 대화상자에서 "확인"을 눌러 적용하는 경로(엔진 호출은 시험됨, 단추 연결은 눈으로 확인 필요), 중첩 부분합(대치 끄기), 표·피벗 오류 메시지, "그룹 사이 페이지 나누기"·"요약을 데이터 위에 표시" 옵션(만들지 않음), Excel 에서 저장 파일 열어 보기. 앱 창은 띄우지 않았다.

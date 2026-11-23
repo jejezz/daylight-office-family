@@ -1,0 +1,358 @@
+diff --git a/editors/web-apps/apps/spreadsheeteditor/main/app/controller/DataTab.js b/editors/web-apps/apps/spreadsheeteditor/main/app/controller/DataTab.js
+index 99c9d94..49b2117 100644
+--- a/editors/web-apps/apps/spreadsheeteditor/main/app/controller/DataTab.js
++++ b/editors/web-apps/apps/spreadsheeteditor/main/app/controller/DataTab.js
+@@ -95,6 +95,7 @@ define([
+                     'data:groupsettings': this.onGroupSettings,
+                     'data:sortcustom': this.onCustomSort,
+                     'data:remduplicates': this.onRemoveDuplicates,
++                    'data:subtotal': this.onSubtotal,
+                     'data:datavalidation': this.onDataValidation,
+                     'data:fromtext': this.onDataFromText,
+                     'data:goalseek': this.onGoalSeek,
+@@ -444,6 +445,42 @@ define([
+             }
+         },
+ 
++        // Daylight: Data > Subtotal. The engine (patch sdkjs/0006) finds the list around the selection and selects it; the dialog
++        // (loaded on first use, after the post-launch code that defines the window classes) returns what asc_setSubtotal takes.
++        onSubtotal: function() {
++            var me = this;
++            if (!this.api || !this.api.asc_getSubtotal) return;
++            var props = this.api.asc_getSubtotal();
++            if (!props) return;
++            if (props.error) {
++                Common.UI.warning({msg: this.subtotalErrorText(props.error), maxwidth: 500});
++                return;
++            }
++            require(['spreadsheeteditor/main/app/view/SubtotalDialog'], function () {
++                (new SSE.Views.SubtotalDialog({
++                    props: props,
++                    handler: function (result, settings) {
++                        if (!me.api || !settings || (result !== 'ok' && result !== 'remove')) return;
++                        var res = result === 'remove' ? me.api.asc_removeSubtotal(settings) : me.api.asc_setSubtotal(settings);
++                        if (res && res.error) {
++                            Common.UI.warning({msg: me.subtotalErrorText(res.error), maxwidth: 500});
++                        }
++                        Common.NotificationCenter.trigger('edit:complete', me.toolbar);
++                    }
++                })).show();
++            });
++        },
++
++        subtotalErrorText: function (code) {
++            switch (code) {
++                case 'table': return this.errSubtotalTable;
++                case 'pivot': return this.errSubtotalPivot;
++                case 'multi': return this.errSubtotalMulti;
++                case 'protected': return this.errSubtotalProtected;
++                default: return this.errSubtotalRange;
++            }
++        },
++
+         onDataValidation: function() {
+             var me = this;
+             if (this.api) {
+@@ -626,6 +663,11 @@ define([
+ 
+         textWizard: 'Text to Columns Wizard',
+         txtRemDuplicates: 'Remove Duplicates',
++        errSubtotalTable: 'Subtotals cannot be added to a table. Convert the table to a range first.',
++        errSubtotalPivot: 'Subtotals cannot be added to a pivot table.',
++        errSubtotalMulti: 'This command cannot be used on multiple selections.',
++        errSubtotalProtected: 'Rows cannot be inserted or deleted on a protected sheet.',
++        errSubtotalRange: 'Select a cell in a list that has a header row and at least one row of data.',
+         txtExpandRemDuplicates: 'The data next to the selection will not be removed. Do you want to expand the selection to include the adjacent data or continue with the currently selected cells only?',
+         txtExpand: 'Expand',
+         txtRemSelected: 'Remove in selected',
+diff --git a/editors/web-apps/apps/spreadsheeteditor/main/app/template/Toolbar.template b/editors/web-apps/apps/spreadsheeteditor/main/app/template/Toolbar.template
+index 88e36a3..f1811fa 100644
+--- a/editors/web-apps/apps/spreadsheeteditor/main/app/template/Toolbar.template
++++ b/editors/web-apps/apps/spreadsheeteditor/main/app/template/Toolbar.template
+@@ -299,6 +299,7 @@
+                 <div class="group">
+                     <span class="btn-slot text x-huge" id="slot-btn-group"></span>
+                     <span class="btn-slot text x-huge" id="slot-btn-ungroup"></span>
++                    <span class="btn-slot text x-huge" id="slot-btn-subtotal"></span>
+                 </div>
+                 <!--<div class="group">-->
+                     <!--<div class="elset">-->
+diff --git a/editors/web-apps/apps/spreadsheeteditor/main/app/view/DataTab.js b/editors/web-apps/apps/spreadsheeteditor/main/app/view/DataTab.js
+index 8f039e0..ba712e7 100644
+--- a/editors/web-apps/apps/spreadsheeteditor/main/app/view/DataTab.js
++++ b/editors/web-apps/apps/spreadsheeteditor/main/app/view/DataTab.js
+@@ -66,6 +66,9 @@ define([
+             me.btnGroup.menu.on('show:before', function (menu, e) {
+                 me.fireEvent('data:groupsettings', [menu]);
+             });
++            me.btnSubtotal.on('click', function (b, e) {
++                me.fireEvent('data:subtotal');
++            });
+             me.btnTextToColumns.on('click', function (b, e) {
+                 me.fireEvent('data:tocolumns');
+             });
+@@ -188,6 +191,20 @@ define([
+                 });
+                 this.lockedControls.push(this.btnUngroup);
+ 
++                // Daylight: Data > Subtotal (dialog SubtotalDialog.js, engine api.asc_setSubtotal)
++                this.btnSubtotal = new Common.UI.Button({
++                    parentEl: $host.find('#slot-btn-subtotal'),
++                    cls: 'btn-toolbar x-huge icon-top',
++                    iconCls: 'toolbar__icon btn-subtotals',
++                    caption: this.capBtnSubtotal,
++                    disabled: true,
++                    lock: [_set.multiselect, _set.editCell, _set.selChart, _set.selChartText, _set.selShape, _set.selShapeText, _set.selImage, _set.selSlicer, _set.sheetLock, _set.lostConnect, _set.coAuth, _set.wsLock, _set.editPivot, _set.userProtected],
++                    dataHint: '1',
++                    dataHintDirection: 'bottom',
++                    dataHintOffset: 'small'
++                });
++                this.lockedControls.push(this.btnSubtotal);
++
+                 this.btnTextToColumns = new Common.UI.Button({
+                     parentEl: $host.find('#slot-btn-text-column'),
+                     cls: 'btn-toolbar x-huge icon-top',
+@@ -363,6 +380,7 @@ define([
+                     }));
+                     me.toolbar.mode.isDesktopApp && me.btnDataFromText.menu.items[1].setVisible(false);
+ 
++                    me.btnSubtotal.updateHint(me.tipSubtotal);
+                     me.btnTextToColumns.updateHint(me.tipToColumns);
+                     me.btnRemoveDuplicates.updateHint(me.tipRemDuplicates);
+                     me.btnDataValidation.updateHint(me.tipDataValidation);
+@@ -422,6 +440,8 @@ define([
+             },
+ 
+             capBtnGroup: 'Group',
++            capBtnSubtotal: 'Subtotal',
++            tipSubtotal: 'Insert subtotal and total rows for groups of related rows',
+             capBtnUngroup: 'Ungroup',
+             textRows: 'Ungroup rows',
+             textColumns: 'Ungroup columns',
+diff --git b/editors/web-apps/apps/spreadsheeteditor/main/app/view/SubtotalDialog.js b/editors/web-apps/apps/spreadsheeteditor/main/app/view/SubtotalDialog.js
+new file mode 100644
+index 0000000..87b607c
+--- /dev/null
++++ b/editors/web-apps/apps/spreadsheeteditor/main/app/view/SubtotalDialog.js
+@@ -0,0 +1,221 @@
++/*
++ * Daylight: Data > Subtotal dialog (the fields of Excel's Subtotal dialog). Loaded on demand by controller/DataTab.js.
++ * props come from api.asc_getSubtotal(): {r1, c1, r2, c2, columns (header texts), groupBy, cols, hasSubtotals}.
++ * handler(result, settings): result is 'ok', 'remove' or 'cancel'; settings is what api.asc_setSubtotal() takes.
++ */
++
++define([], function () {
++    'use strict';
++
++    SSE.Views.SubtotalDialog = Common.UI.Window.extend(_.extend({
++        options: {
++            width: 330,
++            style: 'min-width: 230px;',
++            cls: 'modal-dlg',
++            footerCls: 'right'
++        },
++
++        initialize : function (options) {
++            _.extend(this.options, {
++                title: this.txtTitle,
++                buttons: [{value: 'remove', caption: this.textRemoveAll}, 'ok', 'cancel']
++            }, options || {});
++
++            this.template = [
++                '<div class="box">',
++                    '<div class="input-row"><label>' + this.textGroupBy + '</label></div>',
++                    '<div id="subtotal-dlg-groupby" class="input-row" style="margin-bottom: 10px;"></div>',
++                    '<div class="input-row"><label>' + this.textFunction + '</label></div>',
++                    '<div id="subtotal-dlg-func" class="input-row" style="margin-bottom: 10px;"></div>',
++                    '<div class="input-row"><label>' + this.textAddTo + '</label></div>',
++                    '<div id="subtotal-dlg-columns" style="width: 100%; height: 132px; overflow: hidden; margin-bottom: 10px;"></div>',
++                    '<div id="subtotal-dlg-replace" class="input-row"></div>',
++                '</div>'
++            ].join('');
++
++            this.options.tpl = _.template(this.template)(this.options);
++            this.props = this.options.props;
++            Common.UI.Window.prototype.initialize.call(this, this.options);
++        },
++
++        render: function () {
++            Common.UI.Window.prototype.render.call(this);
++            var me = this, $window = this.getChild(), props = this.props;
++
++            var columns = _.map(props.columns, function (name, i) { return {value: i, displayValue: name}; });
++            this.cmbGroupBy = new Common.UI.ComboBox({
++                el: $window.find('#subtotal-dlg-groupby'),
++                cls: 'input-group-nr',
++                editable: false,
++                data: columns,
++                menuStyle: 'min-width: 100%; max-height: 200px;',
++                takeFocusOnClose: true
++            });
++            this.cmbGroupBy.setValue(props.groupBy || 0);
++
++            // value = function number of SUBTOTAL; Excel's "Count" counts non-empty cells (COUNTA = 3)
++            this.cmbFunc = new Common.UI.ComboBox({
++                el: $window.find('#subtotal-dlg-func'),
++                cls: 'input-group-nr',
++                editable: false,
++                data: [
++                    {value: 9, displayValue: this.txtSum}, {value: 3, displayValue: this.txtCount},
++                    {value: 1, displayValue: this.txtAverage}, {value: 4, displayValue: this.txtMax},
++                    {value: 5, displayValue: this.txtMin}, {value: 6, displayValue: this.txtProduct},
++                    {value: 2, displayValue: this.txtCountNums}, {value: 7, displayValue: this.txtStdDev},
++                    {value: 8, displayValue: this.txtStdDevp}, {value: 10, displayValue: this.txtVar},
++                    {value: 11, displayValue: this.txtVarp}
++                ],
++                menuStyle: 'min-width: 100%; max-height: 200px;',
++                takeFocusOnClose: true
++            });
++            this.cmbFunc.setValue(9);
++
++            var checked = props.cols || [];
++            this.columnsList = new Common.UI.ListView({
++                el: $window.find('#subtotal-dlg-columns'),
++                store: new Common.UI.DataViewStore(),
++                simpleAddMode: true,
++                scrollAlwaysVisible: true,
++                tabindex: 1,
++                template: _.template(['<div class="listview inner" style=""></div>'].join('')),
++                itemTemplate: _.template([
++                    '<div class="has-checkbox">',
++                        Common.UI.CheckBoxTemplate,
++                        '<div class="list-item margin-left-20" style="pointer-events:none; display: flex;">',
++                            '<div style="flex-grow: 1;"><%= Common.Utils.String.htmlEncode(value) %></div>',
++                        '</div>',
++                    '</div>'
++                ].join(''))
++            });
++            this.columnsList.on({
++                'item:change': this.onItemChanged.bind(this),
++                'item:add': this.onItemChanged.bind(this),
++                'item:select': function (listView, itemView, record) {
++                    // a click toggles the check box; moving with the arrow keys only selects (Space toggles, below)
++                    var ev = window.event || window._event;
++                    if (ev && /^(mouse|click|pointer)/.test(ev.type)) me.toggle(record);
++                }
++            });
++            this.columnsList.onKeyDown = function (e, data) {
++                if (e.keyCode == Common.UI.Keys.SPACE) {
++                    e.preventDefault();
++                    e.stopPropagation();
++                    me.toggle(me.columnsList.getSelectedRec());
++                } else {
++                    Common.UI.DataView.prototype.onKeyDown.call(me.columnsList, e, data);
++                }
++            };
++            // filled after the handlers are attached, so that every check box shows its state
++            this.columnsList.store.reset(_.map(props.columns, function (name, i) {
++                return new Common.UI.DataViewModel({id: i, value: name, check: checked.indexOf(i) > -1, selected: false, allowSelected: true});
++            }));
++            this.columnsList.scroller && this.columnsList.scroller.update({minScrollbarLength: this.columnsList.minScrollbarLength, alwaysVisibleY: true, suppressScrollX: true});
++
++            this.chReplace = new Common.UI.CheckBox({
++                el: $window.find('#subtotal-dlg-replace'),
++                labelText: this.textReplace,
++                value: true
++            });
++
++            this.$window.find('.dlg-btn').on('click', function (e) { me._handleInput(e.currentTarget.attributes['result'].value); });
++            // "Remove All" only makes sense when the list already holds subtotal rows
++            !props.hasSubtotals && this.$window.find('.dlg-btn[result=remove]').addClass('disabled').attr('disabled', 'disabled');
++        },
++
++        onItemChanged: function (view, record) {
++            var state = record.model.get('check');
++            $('input[type=checkbox]', record.$el).prop({checked: state, indeterminate: false});
++        },
++
++        toggle: function (record) {
++            if (!record) return;
++            record.set('check', !record.get('check'));
++            var me = this;
++            _.delay(function () { me.columnsList.focus(); }, 100);
++        },
++
++        getFocusedComponents: function () {
++            return [this.cmbGroupBy, this.cmbFunc, this.columnsList, this.chReplace].concat(this.getFooterButtons());
++        },
++
++        getDefaultFocusableComponent: function () {
++            return this.cmbGroupBy;
++        },
++
++        onPrimary: function () {
++            this._handleInput('ok');
++            return false;
++        },
++
++        // labels as Excel writes them: "<group value> Total", "Grand Total" (per function)
++        labels: function (func) {
++            switch (func) {
++                case 3: return [this.lblCount, this.lblGrandCount];
++                case 1: return [this.lblAverage, this.lblGrandAverage];
++                case 4: return [this.lblMax, this.lblGrandMax];
++                case 5: return [this.lblMin, this.lblGrandMin];
++                case 6: return [this.lblProduct, this.lblGrandProduct];
++                case 2: return [this.lblCountNums, this.lblGrandCountNums];
++                case 7: case 8: return [this.lblStdDev, this.lblGrandStdDev];
++                case 10: case 11: return [this.lblVar, this.lblGrandVar];
++                default: return [this.lblSum, this.lblGrandSum];
++            }
++        },
++
++        getSettings: function () {
++            var p = this.props, func = parseInt(this.cmbFunc.getValue(), 10), cols = [], l = this.labels(func);
++            this.columnsList.store.each(function (rec) { rec.get('check') && cols.push(rec.get('id')); });
++            return {r1: p.r1, c1: p.c1, r2: p.r2, c2: p.c2, groupBy: parseInt(this.cmbGroupBy.getValue(), 10), func: func, cols: cols,
++                replace: this.chReplace.getValue() === 'checked', label: l[0], grandLabel: l[1]};
++        },
++
++        _handleInput: function (state) {
++            if (state === 'ok' && !this.getSettings().cols.length) {
++                Common.UI.warning({msg: this.errorNoColumn, maxwidth: 400});
++                return;
++            }
++            if (this.options.handler) {
++                this.options.handler.call(this, state, state === 'cancel' ? null : this.getSettings());
++            }
++            this.close();
++        },
++
++        txtTitle: 'Subtotal',
++        textGroupBy: 'At each change in:',
++        textFunction: 'Use function:',
++        textAddTo: 'Add subtotal to:',
++        textReplace: 'Replace current subtotals',
++        textRemoveAll: 'Remove All',
++        errorNoColumn: 'Select at least one column to add the subtotal to.',
++        txtSum: 'Sum',
++        txtCount: 'Count',
++        txtAverage: 'Average',
++        txtMax: 'Max',
++        txtMin: 'Min',
++        txtProduct: 'Product',
++        txtCountNums: 'Count Numbers',
++        txtStdDev: 'StdDev',
++        txtStdDevp: 'StdDevp',
++        txtVar: 'Var',
++        txtVarp: 'Varp',
++        lblSum: '%1 Total',
++        lblGrandSum: 'Grand Total',
++        lblCount: '%1 Count',
++        lblGrandCount: 'Grand Count',
++        lblAverage: '%1 Average',
++        lblGrandAverage: 'Grand Average',
++        lblMax: '%1 Max',
++        lblGrandMax: 'Grand Max',
++        lblMin: '%1 Min',
++        lblGrandMin: 'Grand Min',
++        lblProduct: '%1 Product',
++        lblGrandProduct: 'Grand Product',
++        lblCountNums: '%1 Count',
++        lblGrandCountNums: 'Grand Count',
++        lblStdDev: '%1 StdDev',
++        lblGrandStdDev: 'Grand StdDev',
++        lblVar: '%1 Var',
++        lblGrandVar: 'Grand Var'
++    }, SSE.Views.SubtotalDialog || {}));
++});

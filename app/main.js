@@ -44,6 +44,12 @@ const LOGDIR = path.resolve(arg('logdir', path.join(x2t.dataDir(), 'bridge-log')
 const LEGACY_BIN = arg('bin', '');
 const LEGACY_TITLE = arg('title', 'hello.docx');
 const LEGACY_DOCX = path.resolve(arg('docx', path.join(ROOT, 'tests', 'data', 'hello.docx')));
+// Automated editor test (tools/*-check.js): --selftest=<script.js> opens the document in a window that is never shown, runs the
+// script in the editor frame once the document is loaded (an async function body; it gets `api` and returns a JSON-able result),
+// saves the document when the result says {save: true}, writes {result, saved} to --selftest-out=<json> and quits.
+const SELFTEST = arg('selftest', '');
+const SELFTEST_OUT = arg('selftest-out', '');
+const UNATTENDED = !!SELFTEST || parseInt(arg('autoquit', '0'), 10) > 0; // no update check, no recovery question
 
 fs.mkdirSync(LOGDIR, { recursive: true });
 const LOGFILE = path.join(LOGDIR, 'bridge-' + new Date().toISOString().replace(/[:.]/g, '-') + '.log');
@@ -151,7 +157,7 @@ function createDocWindow(s) {
     for (let i = 0; i < 10 && at(); i++) { bd.x += 32; bd.y += 32; }
   }
   const win = new BrowserWindow({
-    ...(bd.x !== undefined ? { x: bd.x, y: bd.y } : {}), width: bd.width, height: bd.height, show: true, title: s.title + TITLE_SUFFIX, icon: APP_ICON,
+    ...(bd.x !== undefined ? { x: bd.x, y: bd.y } : {}), width: bd.width, height: bd.height, show: !SELFTEST, title: s.title + TITLE_SUFFIX, icon: APP_ICON,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       // sdkjs reads window["AscDesktopEditor"] directly and uses return values synchronously,
@@ -164,8 +170,8 @@ function createDocWindow(s) {
       additionalArguments: ['--proto-bin=' + s.bin, '--proto-log=' + LOGFILE, '--proto-title=' + s.title, '--proto-docx=' + s.source, '--proto-theme=' + editorTheme(), '--proto-system=' + systemTheme(), '--proto-font=' + (startSvc ? startSvc.settings.uiFont : ''), '--proto-fontcss=' + namsanCss()],
     },
   });
-  if (bd.maximized) win.maximize();
-  trackBounds(win, 'doc');
+  if (bd.maximized && !SELFTEST) win.maximize(); // maximize() would show a self-test window
+  if (!SELFTEST) trackBounds(win, 'doc');
   const id = win.webContents.id;
   lockWindow(win.webContents, 'document window');
   sessions.set(id, s);
@@ -1200,11 +1206,13 @@ app.whenReady().then(async () => {
   // files that arrived while the startup was still opening windows
   for (const f of earlyOpen.splice(0).filter(usableDoc)) openFile(path.resolve(f)).catch((err) => mainLog('open-file failed: ' + (err && err.stack || err)));
   // update check: installed program only (a checkout would offer its own installer); DAYLIGHT_UPDATE_AUTO=1 forces it for tests
-  if ((x2t.PACKAGED || process.env.DAYLIGHT_UPDATE_AUTO === '1') && !(parseInt(arg('autoquit', '0'), 10) > 0)) {
+  if ((x2t.PACKAGED || process.env.DAYLIGHT_UPDATE_AUTO === '1') && !UNATTENDED) {
     setTimeout(() => { autoCheckUpdates().catch((e) => mainLog('update: auto check failed: ' + (e && e.stack || e))); }, 10000);
   }
   // work that was not saved when the program last ended unexpectedly (not in unattended --autoquit runs)
-  if (!(parseInt(arg('autoquit', '0'), 10) > 0)) setTimeout(() => { offerRecovery().catch((e) => mainLog('recovery failed: ' + (e && e.stack || e))).finally(pushRecovers); }, 1200);
+  if (!UNATTENDED) setTimeout(() => { offerRecovery().catch((e) => mainLog('recovery failed: ' + (e && e.stack || e))).finally(pushRecovers); }, 1200);
+
+  if (SELFTEST) runSelfTest(win);
 
   // Optional unattended check: --autoquit=<seconds> -> screenshot + frame/canvas info into the log, then quit.
   const aq = parseInt(arg('autoquit', '0'), 10);
@@ -1230,6 +1238,34 @@ app.whenReady().then(async () => {
     }, aq * 1000);
   }
 });
+
+// --selftest: wait for the editor frame to finish loading the document, run the script there, optionally save, report, quit.
+async function runSelfTest(win) {
+  const out = { result: null, saved: null, error: null };
+  const finish = () => {
+    try { if (SELFTEST_OUT) fs.writeFileSync(SELFTEST_OUT, JSON.stringify(out, null, 1)); } catch (e) { mainLog('selftest: cannot write ' + SELFTEST_OUT); }
+    mainLog('selftest: done ' + JSON.stringify(out).slice(0, 300));
+    app.exit(out.error ? 1 : 0); // no unsaved-changes question, no window events
+  };
+  const timer = setTimeout(() => { out.error = out.error || 'timeout'; finish(); }, 120000);
+  try {
+    const body = fs.readFileSync(path.resolve(SELFTEST), 'utf8');
+    // loaded = the document is open and the builder part of the engine (sdk-all.js, loaded after the document) is there
+    const ready = '(function(){var e=window.Asc&&Asc.editor;return !!(e&&e.isDocumentLoadComplete&&window.AscBuilder&&AscBuilder.Cell&&AscBuilder.Cell.Api);})()';
+    let frame = null;
+    for (let i = 0; i < 240 && !frame; i++) {
+      for (const fr of win.webContents.mainFrame.framesInSubtree) {
+        try { if (await fr.executeJavaScript(ready)) { frame = fr; break; } } catch (e) { /* not the editor frame (yet) */ }
+      }
+      if (!frame) await new Promise((r) => setTimeout(r, 500));
+    }
+    if (!frame) throw new Error('the editor did not finish loading');
+    out.result = await frame.executeJavaScript('(async function(api){' + body + '\n})(Asc.editor)');
+    if (out.result && out.result.save) out.saved = await saveForClose(win, sessions.get(win.webContents.id));
+  } catch (e) { out.error = String(e && e.message || e); }
+  clearTimeout(timer);
+  finish();
+}
 
 app.on('before-quit', () => { if (spellSvc) spellSvc.stop(); });
 // not while the startup is still running: the font splash is the only window until the first document is converted (about 0.1 s for a

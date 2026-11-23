@@ -1,0 +1,336 @@
+diff --git a/cell/api.js b/cell/api.js
+index c4cf71d..9da2d6b 100644
+--- a/cell/api.js
++++ b/cell/api.js
+@@ -8106,6 +8106,28 @@ var editor;
+       }
+     };
+ 
++    // Daylight: Data > Subtotal. asc_getSubtotal() -> {r1, c1, r2, c2, columns, groupBy, cols, hasSubtotals} or {error};
++    // asc_setSubtotal({r1, c1, r2, c2, groupBy, func (SUBTOTAL function number 1-11), cols, replace, label ("%1" = group value), grandLabel})
++    // and asc_removeSubtotal({r1, c1, r2, c2}) return {ok}/{removed} or {error}. Column numbers count from c1.
++    spreadsheet_api.prototype.asc_getSubtotal = function () {
++      var ws = this.wb && this.wb.getWorksheet();
++      return ws ? ws.getSubtotal() : null;
++    };
++    spreadsheet_api.prototype.asc_setSubtotal = function (props) {
++      if (this.collaborativeEditing.getGlobalLock() || !this.canEdit()) {
++        return {"error": "locked"};
++      }
++      var ws = this.wb && this.wb.getWorksheet();
++      return ws ? ws.setSubtotal(props) : null;
++    };
++    spreadsheet_api.prototype.asc_removeSubtotal = function (props) {
++      if (this.collaborativeEditing.getGlobalLock() || !this.canEdit()) {
++        return {"error": "locked"};
++      }
++      var ws = this.wb && this.wb.getWorksheet();
++      return ws ? ws.removeSubtotal(props) : null;
++    };
++
+ 	spreadsheet_api.prototype.asc_getCF = function (type, id) {
+ 		let rules = this.wbModel.getRulesByType(type, id, true);
+ 		let activeSheet = this.wbModel.getActiveWs();
+@@ -10674,6 +10696,9 @@ var editor;
+ 
+   prot["asc_getRemoveDuplicates"] = prot.asc_getRemoveDuplicates;
+   prot["asc_setRemoveDuplicates"] = prot.asc_setRemoveDuplicates;
++  prot["asc_getSubtotal"] = prot.asc_getSubtotal;
++  prot["asc_setSubtotal"] = prot.asc_setSubtotal;
++  prot["asc_removeSubtotal"] = prot.asc_removeSubtotal;
+ 
+   //conditional formatting
+   prot["asc_getCF"]            = prot.asc_getCF;
+diff --git a/cell/view/WorksheetView.js b/cell/view/WorksheetView.js
+index 5af9275..9ae9b1c 100644
+--- a/cell/view/WorksheetView.js
++++ b/cell/view/WorksheetView.js
+@@ -19274,6 +19274,20 @@ function isAllowPasteLink(pastedWb) {
+ 				}
+ 				this.handlers.trigger("selectionNameChanged", t.getSelectionName(/*bRangeText*/false));
+ 				break;
++			case "subtotal":
++				// Daylight: val = {range, action} from setSubtotal/removeSubtotal; rows are inserted and deleted below the list too
++				functionModelAction = function () {
++					oRecalcType = AscCommonExcel.recalcType.full;
++					reinitRanges = true;
++					History.Create_NewPoint();
++					History.StartTransaction();
++					val.action();
++					t._updateGroups();
++					History.EndTransaction();
++				};
++				arrChangedRanges.push(new asc_Range(0, val.range.r1, gc_nMaxCol0, gc_nMaxRow0));
++				this._isLockedAll(onChangeWorksheetCallback);
++				break;
+ 			case "groupRows":
+ 				if (!val && !this.checkSetGroup(arn)) {
+ 					return;
+@@ -27420,6 +27434,267 @@ function isAllowPasteLink(pastedWb) {
+ 		}
+ 	};
+ 
++	// Daylight: Data > Subtotal (as in Excel). getSubtotal finds the list (header row + data) for the dialog, setSubtotal inserts a
++	// SUBTOTAL row under every group of equal values in one column plus a grand total row and groups the rows (outline levels),
++	// removeSubtotal deletes the rows that hold a SUBTOTAL formula and clears the outline. Each is one undo step.
++	// Props are plain objects from the interface, so their fields are read with quoted names (the engine build renames the others).
++	WorksheetView.prototype._getSubtotalList = function (opt_bbox) {
++		var t = this;
++		var range;
++		if (opt_bbox) {
++			range = new Asc.Range(opt_bbox["c1"], opt_bbox["r1"], opt_bbox["c2"], opt_bbox["r2"]);
++		} else {
++			if (!t.model.selectionRange || t.model.selectionRange.ranges.length !== 1) {
++				return {"error": "multi"};
++			}
++			range = t.model.selectionRange.getLast().clone();
++			if (range.isOneCell()) {
++				range = t.model.autoFilters.expandRange(range, true) || range;
++			}
++			range = t.model.autoFilters.cutRangeByDefinedCells(range);
++		}
++		if (!range || range.r2 - range.r1 < 1) {
++			return {"error": "range"};
++		}
++		var tables = t.model.autoFilters.getTablesIntersectionRange(range);
++		if (tables && tables.length) {
++			return {"error": "table"};
++		}
++		if (t.model.inPivotTable(range)) {
++			return {"error": "pivot"};
++		}
++		return {range: range};
++	};
++
++	// the text of a cell as shown, and the key that decides whether two cells hold "the same" value (case is ignored, as in Excel)
++	WorksheetView.prototype._getSubtotalCellText = function (row, col) {
++		var text = "";
++		this.model._getCellNoEmpty(row, col, function (cell) {
++			if (cell) {
++				text = cell.getValue();
++			}
++		});
++		return text;
++	};
++
++	WorksheetView.prototype._isSubtotalRow = function (row, c1, c2) {
++		var res = false;
++		this.model.getRange3(row, c1, row, c2)._foreachNoEmpty(function (cell) {
++			if (!res && cell.isFormula()) {
++				var f = cell.getFormula();
++				if (f && /^\s*=?\s*SUBTOTAL\s*\(/i.test(f)) {
++					res = true;
++				}
++			}
++		});
++		return res;
++	};
++
++	WorksheetView.prototype.getSubtotal = function () {
++		var t = this;
++		var list = this._getSubtotalList();
++		if (list["error"]) {
++			return list;
++		}
++		var range = list.range;
++
++		// select the list, as Excel does, so that the user sees what the command works on
++		t.cleanSelection();
++		t.model.selectionRange.getLast().assign2(range);
++		if (!range.contains(t.model.selectionRange.activeCell.col, t.model.selectionRange.activeCell.row)) {
++			t.model.selectionRange.activeCell = new AscCommon.CellBase(range.r1, range.c1);
++		}
++		t._drawSelection();
++
++		var columns = [];
++		for (var c = range.c1; c <= range.c2; c++) {
++			var name = this._getSubtotalCellText(range.r1, c);
++			columns.push(name !== "" ? name : AscCommon.g_oCellAddressUtils.colnumToColstr(c + 1));
++		}
++		var hasSubtotals = false;
++		for (var r = range.r1 + 1; r <= range.r2 && !hasSubtotals; r++) {
++			hasSubtotals = this._isSubtotalRow(r, range.c1, range.c2);
++		}
++		// Excel's choice: group by the first column, add the subtotal to the last one
++		return {"r1": range.r1, "c1": range.c1, "r2": range.r2, "c2": range.c2, "columns": columns, "groupBy": 0,
++			"cols": [range.c2 - range.c1], "hasSubtotals": hasSubtotals};
++	};
++
++	// whole rows, as the Insert/Delete rows commands do (comments, watches, data validation and drawings follow the rows)
++	WorksheetView.prototype._subtotalInsertRow = function (row) {
++		var arn = new Asc.Range(0, row, gc_nMaxCol0, row);
++		this.model.insertRowsBefore(row, 1);
++		this.cellCommentator.updateCommentsDependencies(true, c_oAscInsertOptions.InsertRows, arn);
++		this.shiftCellWatches(true, c_oAscInsertOptions.InsertRows, arn);
++		this.model.shiftDataValidation(true, c_oAscInsertOptions.InsertRows, arn, true);
++		if (this.objectRender) {
++			this.objectRender.updateDrawingObject(true, c_oAscInsertOptions.InsertRows, arn);
++		}
++	};
++
++	WorksheetView.prototype._subtotalDeleteRow = function (row) {
++		var arn = new Asc.Range(0, row, gc_nMaxCol0, row);
++		this.cellCommentator.updateCommentsDependencies(false, c_oAscDeleteOptions.DeleteRows, arn);
++		this.shiftCellWatches(false, c_oAscDeleteOptions.DeleteRows, arn);
++		this.model.shiftDataValidation(false, c_oAscDeleteOptions.DeleteRows, arn, true);
++		this.model.removeRows(row, row);
++		if (this.objectRender) {
++			this.objectRender.updateDrawingObject(false, c_oAscDeleteOptions.DeleteRows, arn);
++		}
++	};
++
++	// formulas are written in the file's own language (English names, comma, A1), whatever the interface settings are
++	WorksheetView.prototype._subtotalSetFormula = function (row, col, formula) {
++		var r1c1 = AscCommonExcel.g_R1C1Mode;
++		AscCommonExcel.g_R1C1Mode = false;
++		try {
++			this.model.getRange3(row, col, row, col).setValue(formula, null, true);
++		} finally {
++			AscCommonExcel.g_R1C1Mode = r1c1;
++		}
++	};
++
++	WorksheetView.prototype._subtotalRemoveRows = function (range) {
++		// returns the number of deleted rows; the rows of the list lose their outline levels
++		var count = 0;
++		for (var r = range.r2; r > range.r1; r--) {
++			if (this._isSubtotalRow(r, range.c1, range.c2)) {
++				this._subtotalDeleteRow(r);
++				count++;
++			}
++		}
++		if (range.r2 - count > range.r1) {
++			this.model.setOutlineRow(0, range.r1 + 1, range.r2 - count);
++		}
++		return count;
++	};
++
++	WorksheetView.prototype.removeSubtotal = function (props) {
++		var t = this;
++		var list = this._getSubtotalList(props);
++		if (list["error"]) {
++			return list;
++		}
++		var range = list.range;
++		var found = false;
++		for (var r = range.r1 + 1; r <= range.r2 && !found; r++) {
++			found = this._isSubtotalRow(r, range.c1, range.c2);
++		}
++		if (t.model.getSheetProtection(Asc.c_oAscSheetProtectType.deleteRows)) {
++			return {"error": "protected"};
++		}
++		this.changeWorksheet("subtotal", {range: range, action: function () {
++			var count = t._subtotalRemoveRows(range);
++			t.model.selectionRange.getLast().assign2(new Asc.Range(range.c1, range.r1, range.c2, range.r2 - count));
++		}});
++		return {"removed": found};
++	};
++
++	WorksheetView.prototype.setSubtotal = function (props) {
++		var t = this;
++		var list = this._getSubtotalList(props);
++		if (list["error"]) {
++			return list;
++		}
++		var range = list.range;
++		var groupBy = range.c1 + (props["groupBy"] | 0);
++		var func = props["func"] | 0;
++		var cols = [];
++		var aCols = props["cols"] || [];
++		for (var i = 0; i < aCols.length; i++) {
++			var col = range.c1 + (aCols[i] | 0);
++			if (col >= range.c1 && col <= range.c2 && col !== groupBy && cols.indexOf(col) === -1) {
++				cols.push(col);
++			}
++		}
++		cols.sort(function (a, b) { return a - b; });
++		if (groupBy < range.c1 || groupBy > range.c2 || !(func >= 1 && func <= 11) || !cols.length) {
++			return {"error": "props"};
++		}
++		if (t.model.getSheetProtection(Asc.c_oAscSheetProtectType.insertRows) || t.model.getSheetProtection(Asc.c_oAscSheetProtectType.deleteRows)) {
++			return {"error": "protected"};
++		}
++		var replace = props["replace"] !== false;
++		var label = typeof props["label"] === "string" ? props["label"] : "%1 Total";
++		var grandLabel = typeof props["grandLabel"] === "string" ? props["grandLabel"] : "Grand Total";
++		var colName = function (c) {
++			return AscCommon.g_oCellAddressUtils.colnumToColstr(c + 1);
++		};
++
++		this.changeWorksheet("subtotal", {range: range, action: function () {
++			var r1 = range.r1, r2 = range.r2, r;
++			if (replace) {
++				r2 -= t._subtotalRemoveRows(range);
++			}
++
++			// groups of rows with the same value in the group column; a SUBTOTAL row (kept from an earlier run) ends a group
++			var groups = [], cur = null, anySub = false;
++			for (r = r1 + 1; r <= r2; r++) {
++				if (t._isSubtotalRow(r, range.c1, range.c2)) {
++					anySub = true;
++					cur = null;
++					continue;
++				}
++				var text = t._getSubtotalCellText(r, groupBy);
++				var key = text.toUpperCase();
++				if (!cur || cur.key !== key) {
++					var level = 0;
++					t.model._getRowNoEmpty(r, function (row) {
++						level = row && row.getOutlineLevel() || 0;
++					});
++					cur = {first: r, last: r, key: key, text: text, level: level};
++					groups.push(cur);
++				} else {
++					cur.last = r;
++				}
++			}
++			if (!groups.length) {
++				return;
++			}
++			var hasGrand = !anySub;
++
++			// insert from the bottom up so that the rows above keep their numbers; group i then moves down by i rows
++			if (hasGrand) {
++				t._subtotalInsertRow(r2 + 1);
++			}
++			for (i = groups.length - 1; i >= 0; i--) {
++				t._subtotalInsertRow(groups[i].last + 1);
++			}
++
++			for (i = 0; i < groups.length; i++) {
++				var g = groups[i];
++				var first = g.first + i, last = g.last + i, subRow = last + 1;
++				t.model.getRange3(subRow, groupBy, subRow, groupBy).setValue(label.replace("%1", g.text));
++				for (var j = 0; j < cols.length; j++) {
++					t._subtotalSetFormula(subRow, cols[j], "=SUBTOTAL(" + func + "," + colName(cols[j]) + (first + 1) + ":" + colName(cols[j]) + (last + 1) + ")");
++				}
++				t.model.getRange3(subRow, groupBy, subRow, groupBy).setBold(true);
++				for (j = 0; j < cols.length; j++) {
++					t.model.getRange3(subRow, cols[j], subRow, cols[j]).setBold(true);
++				}
++				// the inserted row copied the row above (its outline level too): data one level deeper, the total row in place
++				t.model.setGroupRow(false, first, last);
++				t.model.setOutlineRow(g.level, subRow, subRow);
++			}
++
++			var end = r2 + groups.length; // last row of the list now
++			if (hasGrand) {
++				var grand = end + 1;
++				t.model.getRange3(grand, groupBy, grand, groupBy).setValue(grandLabel);
++				for (j = 0; j < cols.length; j++) {
++					t._subtotalSetFormula(grand, cols[j], "=SUBTOTAL(" + func + "," + colName(cols[j]) + (r1 + 2) + ":" + colName(cols[j]) + (end + 1) + ")");
++					t.model.getRange3(grand, cols[j], grand, cols[j]).setBold(true);
++				}
++				t.model.getRange3(grand, groupBy, grand, groupBy).setBold(true);
++				t.model.setGroupRow(false, r1 + 1, end);
++				t.model.setOutlineRow(0, grand, grand);
++				end = grand;
++			}
++			t.model.selectionRange.getLast().assign2(new Asc.Range(range.c1, r1, range.c2, end));
++		}});
++		return {"ok": true};
++	};
++
+     WorksheetView.prototype.getDrawingDocument = function() {
+         if(this.model) {
+             return this.model.getDrawingDocument();

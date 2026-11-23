@@ -2,6 +2,7 @@
 // "Build" of the Electron shell: nothing to compile, so this makes the checkout ready to run and proves it works.
 // Usage: npm run build -- [--skip-tests] [--skip-brand] [--force-brand]
 // Steps: 1 npm ci when needed  2 node --check of every app/*.js  3 headless checks (tools/*-check.js, no window)
+//        4 branded editor tree (build/app)  5 editor checks on it (hidden window, e.g. tools/subtotal-check.js)
 const path = require('path');
 const fs = require('fs');
 const C = require('./lib/common.js');
@@ -56,6 +57,21 @@ if (!a.flags.has('skip-brand')) {
   const margs = [path.join(__dirname, 'make-branded.js')];
   if (!a.flags.has('force-brand')) margs.push('--if-stale');
   if (C.run(process.execPath, margs) !== 0) fail('branded tree failed');
+}
+
+// checks that drive the editor of the branded tree (a window that is never shown; the app quits by itself)
+if (!a.flags.has('skip-tests') && !a.flags.has('skip-brand')) {
+  C.step('5. editor checks on the branded tree (hidden window)');
+  const failed = [];
+  for (const c of ['subtotal-check.js']) {
+    process.stdout.write('  ' + c);
+    const r = C.capture(process.execPath, [path.join(C.ROOT, 'tools', c)], { maxBuffer: 64 << 20 });
+    const lines = r.out.split(/\r?\n/).filter(Boolean);
+    const skip = lines.find((l) => /^SKIP/.test(l));
+    if (r.code === 0 && /ALL PASS/.test(lines[lines.length - 1] || '')) console.log(skip ? '  SKIPPED (' + skip.slice(6) + ')' : '  ALL PASS');
+    else { console.log('  FAILED'); failed.push(c); lines.filter((l) => /FAIL/.test(l)).slice(0, 8).forEach((l) => console.log('      ' + l)); }
+  }
+  if (failed.length) fail('checks failed: ' + failed.join(', '));
 }
 
 C.step('environment');
