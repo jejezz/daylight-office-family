@@ -331,6 +331,17 @@ function saveForClose(win, s) {
   });
 }
 
+// Turns the editor's "Saving..." overlay off (on=false) or back on, in the frame that asked to save.
+async function saveOverlay(e, on) {
+  const fr = e.senderFrame || (e.sender && e.sender.mainFrame);
+  if (!fr) return;
+  const fn = on ? 'sync_StartAction' : 'sync_EndAction';
+  try {
+    await fr.executeJavaScript('(function(){var a=window.Asc,ed=a&&(a.editor||a["editor"])||window.editor;' +
+      'if(ed&&ed.' + fn + ')ed.' + fn + '(a.c_oAscAsyncActionType.BlockInteraction,a.c_oAscAsyncAction.Save);})()');
+  } catch (err) { mainLog('save: overlay ' + (on ? 'on' : 'off') + ' failed: ' + err.message); }
+}
+
 async function protoSave(e, o) {
   const s = sessions.get(e.sender.id);
   if (!s) return { error: 2, msg: 'no session' };
@@ -349,10 +360,18 @@ async function protoSave(e, o) {
       const offered = forced ? list.filter((f) => f.code === forced) : list;
       const base = path.basename(s.source, path.extname(s.source));
       const startExt = (offered.find((f) => f.ext === s.ext) || offered[0] || { ext: s.ext }).ext;
-      const r = await dialog.showSaveDialog(BrowserWindow.fromWebContents(e.sender), {
-        defaultPath: path.join(s.isNew ? app.getPath('documents') : path.dirname(s.source), base + '.' + startExt),
-        filters: (offered.length ? offered : list).map((f) => ({ name: f.name, extensions: [f.ext] })),
-      });
+      // The editor starts its "Saving..." blocking action (sync_StartAction(BlockInteraction, Save), sdkjs */Local/api.js
+      // DesktopOfflineAppDocumentStartSave) BEFORE it asks us to save, so the overlay showed while the user was still choosing a
+      // file name. End it while the dialog is open and start it again afterwards (also on cancel: DesktopOfflineAppDocumentEndSave
+      // then ends it once, as the editor expects).
+      await saveOverlay(e, false);
+      let r;
+      try {
+        r = await dialog.showSaveDialog(BrowserWindow.fromWebContents(e.sender), {
+          defaultPath: path.join(s.isNew ? app.getPath('documents') : path.dirname(s.source), base + '.' + startExt),
+          filters: (offered.length ? offered : list).map((f) => ({ name: f.name, extensions: [f.ext] })),
+        });
+      } finally { await saveOverlay(e, true); }
       mainLog('save-dialog -> ' + (r.canceled ? 'canceled' : r.filePath));
       if (r.canceled || !r.filePath) return { error: CANCEL_SAVE, canceled: true };
       target = r.filePath;

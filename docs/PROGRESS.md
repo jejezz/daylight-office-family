@@ -476,3 +476,9 @@
 - 원인: 편집기(`app.js`)는 UI 소스 파일을 RequireJS 로 하나씩 읽는다. `common/main/lib/component` 의 8개 부품(AceEditor, ColorPaletteExt, ComboBoxDataView, HSBColorPicker, MaskedField, MonacoEditor, TableStyler, TextareaField)은 `Common.UI.BaseView` 를 상속하는데 의존성을 `define([])` 로 비워 둬서, 읽는 순서에 따라 BaseView 보다 먼저 실행되면 죽는다. 타이밍 문제라 가끔만 재현된다(업스트림 그대로의 결함).
 - 수정: `patches/web-apps/0006-component-baseview-deps.patch` 가 8개 파일에 의존성 `common/main/lib/component/BaseView` 를 적는다.
 - 확인: 새 시험 `node tools\component-deps-check.js` — 원본 트리는 8개 FAIL, `npm run build` 후 build\app 은 ALL PASS. 타이밍 문제라 앱 창에서 "이제 안 멈춘다" 를 재현으로 증명하지는 못했다.
+
+## 2026-12-01 - "다른 이름으로 저장" 창이 열린 동안 "저장 중" 표시가 뜸
+- 증상: PDF 로 저장(다른 이름으로 저장)을 고르면 파일 이름을 고르는 동안 이미 "스프레드시트 저장 중" 표시가 문서 위에 떠 있다.
+- 원인: 엔진(`sdkjs/*/Local/api.js` `DesktopOfflineAppDocumentStartSave`)이 저장을 요청하기 **전에** `sync_StartAction(BlockInteraction, Save)` 를 켠다. 셸은 그 요청 안에서 저장 창을 띄우므로 창이 열린 내내 표시가 남는다.
+- 수정(`app/main.js` `saveOverlay`): 저장 창을 띄우기 직전에 요청한 프레임에서 `sync_EndAction` 으로 끄고, 창이 닫히면(취소 포함) `sync_StartAction` 으로 다시 켠다. 끝나면 엔진의 `DesktopOfflineAppDocumentEndSave` 가 평소대로 한 번 끈다. 문서·스프레드시트·프레젠테이션·PDF 모두 같은 호출이다.
+- 확인: `node --check`, `npm run build` 통과. 앱 창에서 직접 본 것은 아니다(사용자 확인 필요).
