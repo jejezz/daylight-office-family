@@ -16,6 +16,7 @@
       settingsHint: '언어는 이 화면에 바로 적용되고, 문서 창은 새로 여는 문서부터 적용됩니다.',
       uiFont: '인터페이스 글꼴', fontDefault: 'OS 시스템 서체', fontBundled: '고운돋움 (Daylight 기본)', fontSample: '가나다라 ABC abc 123',
       uiFontHint: '이 앱의 모든 화면(시작 화면, 정보, 편집기의 리본과 메뉴)에 적용됩니다. 문서 본문의 글꼴은 문서에서 정합니다.',
+      openPdf: '내보낸 PDF 를 바로 열기 (기본 PDF 앱)',
       moreRecent: '최근 문서 더 보기', recoverBtn: '복구할 문서', dockClose: '닫기',
       recoverTitle: '복구할 수 있는 문서',
       recoverNote: '프로그램이 예기치 않게 종료되어 저장하지 못한 작업입니다. 복구하면 내 문서의 "Daylight Recovered" 폴더에 새 파일로 저장하고 엽니다. 원본 파일은 바뀌지 않습니다.',
@@ -51,6 +52,7 @@
       settingsHint: 'The language applies to this screen at once; document windows use it from the next document you open.',
       uiFont: 'Interface font', fontDefault: 'OS system font', fontBundled: 'Gowun Dodum (Daylight default)', fontSample: 'The quick brown fox 123',
       uiFontHint: 'Applies to every screen of this app (start screen, About, the ribbon and menus of the editors). The fonts inside a document are chosen in the document.',
+      openPdf: 'Open the PDF after exporting (default PDF app)',
       moreRecent: 'More recent documents', recoverBtn: 'Recover documents', dockClose: 'Close',
       recoverTitle: 'Documents that can be recovered',
       recoverNote: 'The program closed unexpectedly before this work was saved. Recovering saves each one as a new file in the "Daylight Recovered" folder of Documents and opens it. The original files are not changed.',
@@ -114,6 +116,7 @@
       fontBundled: 'Gowun Dodum (Daylight 標準)',
       fontSample: 'あいうえお ABC abc 123',
       uiFontHint: 'このアプリのすべての画面 (スタート画面、情報、エディターのリボンとメニュー) に適用されます。文書本文のフォントは文書内で選びます。',
+      openPdf: 'エクスポート後に PDF を開く (既定の PDF アプリ)',
       moreRecent: '最近のドキュメントをもっと見る', recoverBtn: '復元できる文書', dockClose: '閉じる',
       recoverTitle: '復元できる文書',
       recoverNote: 'プログラムが予期せず終了し、保存されていない作業です。復元すると、ドキュメントの「Daylight Recovered」フォルダーに新しいファイルとして保存して開きます。元のファイルは変更されません。',
@@ -177,6 +180,7 @@
       fontBundled: 'Gowun Dodum (Daylight 默认)',
       fontSample: '你好世界 ABC abc 123',
       uiFontHint: '应用于本应用的所有界面 (开始界面、关于、编辑器的功能区和菜单)。文档正文的字体在文档中选择。',
+      openPdf: '导出后打开 PDF (默认 PDF 应用)',
       moreRecent: '查看更多最近文档', recoverBtn: '可恢复的文档', dockClose: '关闭',
       recoverTitle: '可恢复的文档',
       recoverNote: '程序意外关闭，这些工作尚未保存。恢复时会在“文档”的 Daylight Recovered 文件夹中另存为新文件并打开。原文件不会被更改。',
@@ -240,6 +244,7 @@
       fontBundled: 'Gowun Dodum (Daylight-Standard)',
       fontSample: 'Franz jagt im Auto ABC abc 123',
       uiFontHint: 'Gilt für alle Ansichten dieser App (Startseite, Info, Menüband und Menüs der Editoren). Die Schriften im Dokument werden im Dokument gewählt.',
+      openPdf: 'PDF nach dem Export öffnen (Standard-PDF-App)',
       moreRecent: 'Weitere zuletzt verwendete Dokumente', recoverBtn: 'Wiederherstellbare Dokumente', dockClose: 'Schließen',
       recoverTitle: 'Wiederherstellbare Dokumente',
       recoverNote: 'Das Programm wurde unerwartet beendet, bevor diese Arbeit gespeichert war. Beim Wiederherstellen wird jedes Dokument als neue Datei im Ordner „Daylight Recovered“ unter „Dokumente“ gespeichert und geöffnet. Die Originaldateien bleiben unverändert.',
@@ -303,6 +308,7 @@
       fontBundled: 'Gowun Dodum (police Daylight)',
       fontSample: 'Portez ce vieux whisky ABC abc 123',
       uiFontHint: 'S’applique à tous les écrans de cette application (accueil, À propos, ruban et menus des éditeurs). Les polices du document se choisissent dans le document.',
+      openPdf: 'Ouvrir le PDF après l’exportation (application PDF par défaut)',
       moreRecent: 'Plus de documents récents', recoverBtn: 'Documents à récupérer', dockClose: 'Fermer',
       recoverTitle: 'Documents récupérables',
       recoverNote: 'Le programme s’est fermé de façon inattendue avant l’enregistrement de ce travail. La récupération enregistre chaque document comme nouveau fichier dans le dossier « Daylight Recovered » de Documents, puis l’ouvre. Les fichiers d’origine ne sont pas modifiés.',
@@ -366,6 +372,7 @@
       fontBundled: 'Gowun Dodum (fuente de Daylight)',
       fontSample: 'El veloz murciélago ABC abc 123',
       uiFontHint: 'Se aplica a todas las pantallas de esta aplicación (inicio, Acerca de, la cinta y los menús de los editores). Las fuentes dentro de un documento se eligen en el documento.',
+      openPdf: 'Abrir el PDF después de exportar (aplicación PDF predeterminada)',
       moreRecent: 'Más documentos recientes', recoverBtn: 'Documentos por recuperar', dockClose: 'Cerrar',
       recoverTitle: 'Documentos recuperables',
       recoverNote: 'El programa se cerró de forma inesperada antes de guardar este trabajo. Al recuperar, cada documento se guarda como un archivo nuevo en la carpeta «Daylight Recovered» de Documentos y se abre. Los archivos originales no se modifican.',
@@ -429,6 +436,7 @@
       fontBundled: 'Gowun Dodum (шрифт Daylight)',
       fontSample: 'Съешь же ещё этих булок ABC abc 123',
       uiFontHint: 'Применяется ко всем экранам приложения (стартовый экран, О программе, лента и меню редакторов). Шрифты внутри документа выбираются в документе.',
+      openPdf: 'Открывать PDF после экспорта (приложение PDF по умолчанию)',
       moreRecent: 'Больше недавних документов', recoverBtn: 'Документы для восстановления', dockClose: 'Закрыть',
       recoverTitle: 'Документы, доступные для восстановления',
       recoverNote: 'Программа неожиданно завершилась до сохранения этой работы. При восстановлении каждый документ сохраняется как новый файл в папке «Daylight Recovered» в «Документах» и открывается. Исходные файлы не изменяются.',
@@ -715,6 +723,7 @@
     const ko = /^ko/i.test(init.settings.lang);
     for (const t of init.themes) { const o = el('option', null, ko ? t.ko : t.en); o.value = t.id; theme.appendChild(o); }
     lang.value = init.settings.lang; theme.value = init.settings.theme; $('inpUser').value = init.settings.username || '';
+    $('chkOpenPdf').checked = init.settings.openPdf !== false; // on unless turned off (like "Open file after publishing" in Office)
     fillFonts(init.settings.uiFont || '');
   }
   // a select (not an input with a datalist: that one filters its list by the text already in the box, so after a font was
@@ -755,7 +764,7 @@
     }).catch(() => {});
   }
   function applySettings() {
-    const s = { lang: $('selLang').value, theme: $('selTheme').value, username: $('inpUser').value.trim() || init.settings.username, font: sanitizeFont($('selFont').value) };
+    const s = { lang: $('selLang').value, theme: $('selTheme').value, username: $('inpUser').value.trim() || init.settings.username, font: sanitizeFont($('selFont').value), openPdf: $('chkOpenPdf').checked };
     api.applySettings(s);
     init.settings = Object.assign({}, s, { uiFont: s.font });
     applyFont(s.font);

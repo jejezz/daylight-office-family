@@ -65,6 +65,11 @@ expect('settings:apply stores language, theme, user name', st.applySettings(JSON
 expect('unknown language code is ignored', (st.applySettings({ langid: 'xx-XX' }), st.settings.lang === 'en-US'));
 expect('bad json is rejected', st.applySettings('{oops') === false);
 expect('settings persist', start.create({ dir: path.join(tmp, 'set'), upstream: UPSTREAM_DEFAULT }).settings.username === '민수');
+// "open the PDF after exporting": on by default, can be turned off, the off state persists and reaches the page
+expect('open exported PDF: on by default', st.settings.openPdfAfterExport === true);
+expect('open exported PDF: can be turned off', (st.applySettings({ openpdf: false }), st.settings.openPdfAfterExport === false)
+  && start.create({ dir: path.join(tmp, 'set'), upstream: UPSTREAM_DEFAULT }).settings.openPdfAfterExport === false);
+expect('open exported PDF: an apply without the field keeps it', (st.applySettings({ username: '민수' }), st.settings.openPdfAfterExport === false));
 expect('editor language mapping', start.editorLang('zh-TW') === 'zh-tw' && start.editorLang('zh-CN') === 'zh' && start.editorLang('ja-JP') === 'ja' && start.editorLang('') === 'ko');
 // the settings page refuses to apply anything while the user name is empty: the shell must always supply one
 const fresh = start.create({ dir: path.join(tmp, 'fresh'), upstream: UPSTREAM_DEFAULT });

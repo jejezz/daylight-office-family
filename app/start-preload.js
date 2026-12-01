@@ -44,6 +44,7 @@ contextBridge.exposeInMainWorld('startAPI', {
   removeAll: () => ipcRenderer.send('start:removeAll'),
   applySettings: (s) => ipcRenderer.send('start:cmd', 'settings:apply', JSON.stringify({
     langid: String(s.lang || ''), uitheme: String(s.theme || ''), username: String(s.username || ''), uifont: String(s.font || ''),
+    openpdf: s.openPdf !== false,
   })),
   fonts: () => ipcRenderer.invoke('start:fonts'),
   about: () => ipcRenderer.send('about:show'),

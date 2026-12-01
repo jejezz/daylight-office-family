@@ -482,3 +482,8 @@
 - 원인: 엔진(`sdkjs/*/Local/api.js` `DesktopOfflineAppDocumentStartSave`)이 저장을 요청하기 **전에** `sync_StartAction(BlockInteraction, Save)` 를 켠다. 셸은 그 요청 안에서 저장 창을 띄우므로 창이 열린 내내 표시가 남는다.
 - 수정(`app/main.js` `saveOverlay`): 저장 창을 띄우기 직전에 요청한 프레임에서 `sync_EndAction` 으로 끄고, 창이 닫히면(취소 포함) `sync_StartAction` 으로 다시 켠다. 끝나면 엔진의 `DesktopOfflineAppDocumentEndSave` 가 평소대로 한 번 끈다. 문서·스프레드시트·프레젠테이션·PDF 모두 같은 호출이다.
 - 확인: `node --check`, `npm run build` 통과. 앱 창에서 직접 본 것은 아니다(사용자 확인 필요).
+
+## 2026-12-01 - PDF 로 내보낸 뒤 바로 열기 (설정)
+- 요청: MS Office 의 "게시 후 파일 열기" 처럼, PDF 내보내기가 성공하면 그 PDF 를 곧바로 연다.
+- 구현: `app/main.js` `protoSave` 가 문서·스프레드시트·프레젠테이션을 PDF(513)로 저장하는 데 성공하면 `shell.openPath` 로 시스템 기본 PDF 앱에서 연다(PDF 편집기에서 저장한 PDF 는 그 문서 자체라 열지 않는다). 설정 `openPdfAfterExport`(기본 켜짐)를 `app/start.js` 에 저장하고, 설정 창(`start.html`/`start-page.js`)에 체크 상자 "내보낸 PDF 를 바로 열기 (기본 PDF 앱)" 를 8개 언어로 추가.
+- 확인: `tools/start-check.js` 에 기본값·끄기·유지 시험 추가, ALL PASS. `npm run build` 통과. 앱 창에서 직접 본 것은 아니다.

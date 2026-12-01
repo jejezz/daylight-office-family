@@ -417,6 +417,11 @@ async function protoSave(e, o) {
     }
     if (!ok) { try { fs.unlinkSync(part); } catch (e5) { /* ignore */ } }
     mainLog('save: x2t exit=' + r.code + ' ok=' + ok + ' ' + (ok ? '' : (r.stdout + r.stderr).slice(0, 300)));
+    // A document exported to PDF opens in the system's default PDF app, like "Open file after publishing" in Office
+    // (setting "openPdfAfterExport", on by default; a PDF saved from the PDF editor is the document itself and is not opened).
+    if (ok && fmt === 513 && s.kind.doctype !== 'pdf' && !(startSvc && startSvc.settings.openPdfAfterExport === false)) {
+      shell.openPath(target).then((err) => mainLog('save: open exported PDF -> ' + (err || 'ok')));
+    }
     let setSource = null;
     if (ok && (isSaveAs || forced || !canSaveCurrent || s.isNew)) {
       // the saved file becomes the document (a PDF is only an export: the editable document stays as it was)
