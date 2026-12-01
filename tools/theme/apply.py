@@ -295,17 +295,29 @@ FONT_SRC = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file_
 FONT_UI_REL = os.path.join('editors', 'web-apps', 'apps', 'common', 'main', 'resources', 'fonts')
 
 
+def _have_fonts():
+    """The Seoul Namsan files are NOT in the repository (no redistribution, see assets/fonts/seoul-namsan/README.md):
+    only the ones a developer placed there are used."""
+    return [(f, w) for f, w in FONT_FILES if os.path.exists(os.path.join(FONT_SRC, f))]
+
+
 def font_face_css(prefix):
-    return '\n'.join(f"@font-face{{font-family:SeoulNamsan;font-weight:{w};font-style:normal;font-display:swap;src:url('{prefix}{f}') format('truetype')}}" for f, w in FONT_FILES)
+    return '\n'.join(f"@font-face{{font-family:SeoulNamsan;font-weight:{w};font-style:normal;font-display:swap;src:url('{prefix}{f}') format('truetype')}}" for f, w in _have_fonts())
 
 
 def install_fonts(app):
-    """SeoulNamsan: into the UI font folder (@font-face) and into the app's fonts folder (the document engine lists it)."""
+    """SeoulNamsan (only when its files were placed in assets/fonts/seoul-namsan): into the UI font folder (@font-face) and into the app's fonts folder (the document engine lists it)."""
+    have = _have_fonts()
+    if not have:
+        print('note: Seoul Namsan files not found in assets/fonts/seoul-namsan (not redistributed); skipped')
+        return
     for dest in (os.path.join(app, FONT_UI_REL), os.path.join(app, 'fonts')):
         os.makedirs(dest, exist_ok=True)
-        for f, _w in FONT_FILES:
+        for f, _w in have:
             shutil.copy2(os.path.join(FONT_SRC, f), os.path.join(dest, f))
-    shutil.copy2(os.path.join(FONT_SRC, 'LICENSE.txt'), os.path.join(app, 'fonts', 'SeoulNamsan-LICENSE.txt'))
+    lic = os.path.join(FONT_SRC, 'LICENSE.txt')
+    if os.path.exists(lic):
+        shutil.copy2(lic, os.path.join(app, 'fonts', 'SeoulNamsan-LICENSE.txt'))
 
 
 def shell_css(pal):

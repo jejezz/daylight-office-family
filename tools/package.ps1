@@ -70,12 +70,6 @@ foreach ($d in @('editors', 'converter', 'dictionaries', 'fonts')) {
   Copy-Tree (Join-Path $OfficeTree $d) (Join-Path $office $d) @()
 }
 foreach ($f in @('LICENSE.txt', '3DPARTYLICENSE.txt', 'daylight-user.css', 'BUILD-INFO.txt')) { if (Test-Path (Join-Path $OfficeTree $f)) { Copy-Item (Join-Path $OfficeTree $f) $office } }
-$namsan = Join-Path $root 'assets\fonts\seoul-namsan'
-if ((Test-Path $namsan) -and -not (Test-Path (Join-Path $office 'fonts\seoul_namsan_regular.ttf'))) {
-  New-Item -ItemType Directory -Force (Join-Path $office 'fonts') | Out-Null
-  Get-ChildItem $namsan -Filter *.ttf | ForEach-Object { Copy-Item $_.FullName (Join-Path $office 'fonts') }
-  Copy-Item (Join-Path $namsan 'LICENSE.txt') (Join-Path $office 'fonts\SeoulNamsan-LICENSE.txt')
-}
 
 # ---- notices ----
 $commit = ''

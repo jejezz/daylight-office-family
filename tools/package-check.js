@@ -22,7 +22,7 @@ expect('office: sdkjs of word, cell, slide', ['word', 'cell', 'slide'].every((e)
 expect('office: x2t and DoctRenderer.config', has('resources/office/converter/x2t.exe') && has('resources/office/converter/DoctRenderer.config'));
 expect('office: new-document templates', fs.readdirSync(path.join(stage, 'resources/office/converter/empty')).some((l) => has('resources/office/converter/empty/' + l + '/new.docx')));
 expect('office: spell dictionaries (ko-KR or en-US)', has('resources/office/dictionaries/ko_KR/ko_KR.dic') || has('resources/office/dictionaries/en_US/en_US.dic'));
-expect('office: bundled fonts (ASC.ttf, Seoul Namsan)', has('resources/office/fonts/ASC.ttf') && fs.readdirSync(path.join(stage, 'resources/office/fonts')).some((f) => /seoul.?namsan/i.test(f)));
+expect('office: bundled fonts (ASC.ttf); Seoul Namsan is NOT shipped (no redistribution)', has('resources/office/fonts/ASC.ttf') && !fs.readdirSync(path.join(stage, 'resources/office/fonts')).some((f) => /seoul.?namsan/i.test(f)));
 expect('office: licence files', has('resources/office/LICENSE.txt') && has('resources/office/3DPARTYLICENSE.txt'));
 expect('nothing that is generated per PC was shipped', !has('resources/office/fonts/AllFonts.js') && !has('build') && !has('resources/app/build'));
 expect('BUILD-INFO.txt', has('BUILD-INFO.txt'));

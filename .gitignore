@@ -3,3 +3,7 @@ build/
 dist/
 node_modules/
 test/
+
+# Seoul Namsan font files are not redistributed: download them yourself (assets/fonts/seoul-namsan/README.md)
+assets/fonts/seoul-namsan/*.ttf
+assets/fonts/seoul-namsan/*.otf

@@ -115,12 +115,6 @@ for (const f of ['LICENSE', 'LICENSES.chromium.html']) {
   if (!fs.existsSync(src)) fail('Electron licence file not found: ' + src);
   fs.copyFileSync(src, path.join(res, f));
 }
-// Seoul Namsan (assets/fonts/seoul-namsan, free use, no selling) goes into office/fonts: the start page and the font list look there
-{
-  const nd = path.join(C.ROOT, 'assets', 'fonts', 'seoul-namsan'), fd = path.join(res, 'office', 'fonts');
-  fs.mkdirSync(fd, { recursive: true });
-  for (const f of fs.readdirSync(nd)) fs.copyFileSync(path.join(nd, f), path.join(fd, f === 'LICENSE.txt' ? 'SeoulNamsan-LICENSE.txt' : f));
-}
 for (const f of ['LICENSE.txt', '3DPARTYLICENSE.txt', 'daylight-user.css', 'BUILD-INFO.txt']) if (fs.existsSync(path.join(tree, f))) fs.copyFileSync(path.join(tree, f), path.join(res, 'office', f));
 // icon: app.ico (256 px PNG inside) -> daylight.icns; without it the app simply keeps Electron's icon name missing, so fail loudly
 {

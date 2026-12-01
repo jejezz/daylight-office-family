@@ -448,3 +448,9 @@
 - 시험 기반: `app/main.js --selftest=<script> --selftest-out=<json>` — 문서 창을 **보이지 않게** 열고, 문서가 다 열리면 편집기 프레임에서 스크립트를 돌린 뒤 필요하면 저장(`saveForClose`)하고 결과를 쓰고 끝낸다(업데이트 확인·복구 질문 없음, 창 위치 저장 안 함). `tools/subtotal-check.js` 가 빈 xlsx 사본과 별도 `--user-data-dir` 로 이것을 돌리고(사용자 최근 문서·설정은 그대로), 저장된 sheet1.xml 의 윤곽 수준과 수식을 읽는다. `npm run build` 의 새 5단계("editor checks on the branded tree")에서 돈다.
 - 확인: `npm run build` BUILD OK(3단계 헤드리스 시험 전부 + 5단계 subtotal-check ALL PASS). subtotal-check 의 항목: 대화상자 기본값, 합계 결과(이름·수식·값), 행 전체 이동, 실행 취소 한 번에 원상복구, 다시 실행, 개수로 대치, 모두 제거, 데이터 탭 단추·대화상자 열림(열 3개, 마지막 열 체크, 모두 제거 단추)·취소, x2t 저장, 저장 파일의 윤곽 수준 `[0,2,2,1,2,2,2,1,2,1,0,-,0]` 과 SUBTOTAL 수식 4개.
 - 아직 안 한 것: 대화상자에서 "확인"을 눌러 적용하는 경로(엔진 호출은 시험됨, 단추 연결은 눈으로 확인 필요), 중첩 부분합(대치 끄기), 표·피벗 오류 메시지, "그룹 사이 페이지 나누기"·"요약을 데이터 위에 표시" 옵션(만들지 않음), Excel 에서 저장 파일 열어 보기. 앱 창은 띄우지 않았다.
+
+## 2026-12-02 - preparing the repository for public release
+- Added `LICENSE` (GNU AGPL v3, unmodified text from gnu.org); the upstream's additional terms stay in `app/NOTICE.txt` and the About window.
+- Seoul Namsan font files must not be redistributed: removed from the repo, `assets/fonts/seoul-namsan/README.md` keeps the link (https://www.seoul.go.kr/seoul/font.do), `*.ttf`/`*.otf` there are git-ignored. `npm run distro` / `tools/package.ps1` no longer copy it, `tools/theme/apply.py` uses the files only when a developer placed them, NOTICE and brand credits updated. The font list entry appears only when the files exist.
+- Personal paths / user name removed from docs/EXPERIMENTS.md and tools/start-check.js (HEAD only; git history still has them, and the font files stay in history from commit 9aee7e5 until the history is rewritten).
+- `npm run build` on macOS: ALL PASS and branded tree built without the font files.
