@@ -464,3 +464,9 @@
 - 원인: 편집기가 넘기는 인쇄 옵션(`spreadsheetLayout.sheetsProps[i].pageSetup.printArea`)에 인쇄 영역이 정의된 이름의 JSON 복사본(`{name, ref, sheetId, ...}`)으로 들어 있고, x2t 안의 엔진(`asc_nativePrint` -> `setJson` -> `calcPagesPrint`)이 이 평범한 객체를 다루지 못해 죽는다. 인쇄 영역이 있는 시트면 무조건 재현된다(받아 둔 upstream 엔진도, 다시 빌드한 엔진도 같다). 인쇄도 같은 경로라 같은 영향을 받는다.
 - 수정(`app/x2t.js` `fixJsonParams`): x2t 에 넘기기 전에 객체인 `printArea` 만 지운다. 그러면 엔진이 문서 자체의 Print_Area(편집 중 바꾼 것도 변경 내역으로 반영됨)를 쓴다. `printArea: false`(인쇄 영역 없음)는 그대로 둔다. 내보내기와 인쇄 둘 다 `buildParams` 를 거치므로 한 곳에서 고쳤다.
 - 확인: 새 시험 `node tools\print-area-check.js` (`tests\make-print-area-xlsx.py` 로 200행 + 인쇄 영역 A1:C20 문서를 만든다): 원래 옵션은 여전히 exit 80, 고친 옵션은 1쪽(인쇄 영역 유지), 인쇄 영역 무시면 4쪽. 사용자 파일(시트 3개)은 build\app 의 x2t 로 3쪽 PDF 가 나온다. 앱 창에서 직접 내보내 본 것은 아니다(편집기가 보내는 옵션 원문은 로그에서 잘려 비슷하게 재구성했다).
+
+## 2026-12-01 - Excel 에서 열려 있는 파일을 열지 못함 (x2t exit 89)
+- 증상: "파일을 열 수 없습니다 ... x2t exit 89". 같은 파일의 복사본은 열린다.
+- 원인: 그 파일이 Excel 에서 열려 있었다. Excel 은 파일을 쓰기 공유로 잡고 있고, x2t 는 입력을 다른 쓰기 공유 없이 열어서 실패한다(PowerShell 로 확인: 공유 Read 로 열기 실패, 공유 ReadWrite 로 열기 성공).
+- 수정(`app/main.js` `convertToBin`): 원본을 작업 폴더에 `source.<확장자>` 로 복사(Node 의 복사는 공유를 허용해 읽는다)한 뒤 그 복사본을 x2t 로 변환하고, 끝나면 복사본을 지운다.
+- 확인: Excel 이 연 상태의 파일을 Node 로 복사해 build\app 의 x2t 로 변환 -> exit 0. `npm run build` 통과. 앱 창에서 열어 본 것은 아니다. Excel 이 쥐고 있는 동안 같은 파일에 저장(덮어쓰기)하는 것은 여전히 실패한다(Excel 이 쓰기를 막는다).

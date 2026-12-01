@@ -110,7 +110,15 @@ async function convertToBin(file) {
   let r;
   if (kind.raw) { // no conversion: the file itself is the document data
     try { fs.copyFileSync(file, bin); r = { code: 0, stdout: '', stderr: '' }; } catch (e) { r = { code: 1, stdout: '', stderr: String(e.message) }; }
-  } else r = await x2t.runX2t({ from: file, to: bin, format: kind.canvas, tempDir: path.join(work, 'tmp'), fontsDir: FONTS, upstream: UPSTREAM, timeoutMs: kind.hwp ? hwpTimeoutMs(file) : 0 });
+  } else {
+    // x2t converts a copy in the work folder, not the file itself: x2t opens its input without allowing other writers, so a file
+    // that is open in Excel / Word (they keep it open for writing) fails with exit 89. Node's copy reads with sharing allowed and
+    // works on such a file (measured on an xlsx open in Excel). The copy keeps the extension and is removed after the conversion.
+    const src = path.join(work, 'source.' + ext);
+    try { fs.copyFileSync(file, src); } catch (e) { mainLog('convert: cannot copy ' + file + ': ' + e.message); return { ok: false, work, bin, kind, ext, msg: String(e.message) }; }
+    r = await x2t.runX2t({ from: src, to: bin, format: kind.canvas, tempDir: path.join(work, 'tmp'), fontsDir: FONTS, upstream: UPSTREAM, timeoutMs: kind.hwp ? hwpTimeoutMs(file) : 0 });
+    try { fs.unlinkSync(src); } catch (e) { /* x2t still holding it after a timeout: the work folder goes later */ }
+  }
   const ok = r.code === 0 && fs.existsSync(bin);
   mainLog('convert ' + file + ' -> exit=' + r.code + ' bin=' + ok + (ok ? '' : ' ' + (r.stdout + r.stderr).slice(0, 300)));
   return { ok, work, bin, kind, ext, msg: ok ? '' : (kind.hwp ? dialogTexts().hwpFailedDetail + '\n\n' : '') + 'x2t exit ' + r.code };
