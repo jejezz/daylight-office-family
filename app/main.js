@@ -167,7 +167,7 @@ function createDocWindow(s) {
       nodeIntegration: false,
       nodeIntegrationInSubFrames: true, // the editor runs in an iframe created by api.js
       sandbox: false,                   // preload needs fs
-      additionalArguments: ['--proto-bin=' + s.bin, '--proto-log=' + LOGFILE, '--proto-title=' + s.title, '--proto-docx=' + s.source, '--proto-theme=' + editorTheme(), '--proto-system=' + systemTheme(), '--proto-font=' + (startSvc ? startSvc.settings.uiFont : ''), '--proto-fontcss=' + namsanCss()],
+      additionalArguments: ['--proto-bin=' + s.bin, '--proto-log=' + LOGFILE, '--proto-title=' + s.title, '--proto-docx=' + s.source, '--proto-theme=' + editorTheme(), '--proto-system=' + systemTheme(), '--proto-font=' + effectiveUiFont(), '--proto-fontcss=' + bundledFontCss()],
     },
   });
   if (bd.maximized && !SELFTEST) win.maximize(); // maximize() would show a self-test window
@@ -272,7 +272,7 @@ const CANCEL_SAVE = 0x5678; // ASC_CONSTANT_CANCEL_SAVE: sdkjs just resets its s
 function themedDialog(parent, o) {
   return dialogWin.show(parent, Object.assign({
     dark: startMod.themeType(editorTheme()) === 'dark', lang: startSvc ? startSvc.editorLang() : 'ko',
-    uiFont: startMod.fontStack(startSvc ? startSvc.settings.uiFont : ''), fontCss: namsanCss(), // interface font of the settings ('' = default)
+    uiFont: startMod.fontStack(effectiveUiFont()), fontCss: bundledFontCss(), // interface font of the settings ('' = default)
   }, o));
 }
 
@@ -623,7 +623,7 @@ function createStartWindow() {
 }
 
 // Font box of the settings: the families the system really has (Windows: PowerShell + PresentationCore, with the Korean names),
-// cached in the user data folder and refreshed in the background; plus Seoul Namsan from the font files of the tree.
+// cached in the user data folder and refreshed in the background; plus the bundled interface font (Gowun Dodum) from the font files of the tree.
 const SYSFONT_FILE = () => path.join(app.getPath('userData'), 'system-fonts.json');
 const SYSFONT_PS = "[Console]::OutputEncoding=[Text.Encoding]::UTF8; Add-Type -AssemblyName PresentationCore; $r=@(); "
   + "foreach($f in [Windows.Media.Fonts]::SystemFontFamilies){ $h=@{}; foreach($k in $f.FamilyNames.Keys){ $h[$k.IetfLanguageTag.ToLower()]=$f.FamilyNames[$k] }; "
@@ -646,11 +646,13 @@ function refreshSystemFonts() {
   });
   return sysFontsJob;
 }
-// folders that may hold the Seoul Namsan files: the editor tree (a branded tree ships them), then this repo's assets/fonts/seoul-namsan
-const NAMSAN_DIRS = [path.join(UPSTREAM, 'fonts'), path.join(ROOT, 'assets', 'fonts', 'seoul-namsan')];
-const namsanCss = () => startMod.namsanCss(NAMSAN_DIRS);
+// folders that may hold the bundled font: the editor tree (the branded tree / the package ships it), then this repo's assets/fonts/gowun-dodum
+const BUNDLED_DIRS = [path.join(UPSTREAM, 'fonts'), path.join(ROOT, 'assets', 'fonts', 'gowun-dodum')];
+const bundledFontCss = () => startMod.bundledFontCss(BUNDLED_DIRS);
+// the interface font in effect: the chosen one, else (setting empty) the bundled font so every OS looks the same; '' = OS fonts (no bundled files)
+const effectiveUiFont = () => (startSvc && startSvc.settings.uiFont) || (bundledFontCss() ? startMod.BUNDLED : '');
 let editorFontNames = null;
-const fontList = () => startMod.buildFontList(sysFonts, editorFontNames = editorFontNames || startMod.listFonts(path.join(FONTS, 'AllFonts.js')), !!namsanCss());
+const fontList = () => startMod.buildFontList(sysFonts, editorFontNames = editorFontNames || startMod.listFonts(path.join(FONTS, 'AllFonts.js')), !!bundledFontCss());
 function broadcastFont(name) {
   toStart('start:message', 'font:changed', name);
   toEditors('font:changed', name);
@@ -693,7 +695,7 @@ ipcMain.on('start:cmd', async (e, cmd, param) => {
       startSvc.applySettings(p);
       mainLog('start: settings applied');
       if (startSvc.settings.theme && startSvc.settings.theme !== before) broadcastTheme(startSvc.settings.theme);
-      if (startSvc.settings.uiFont !== fontBefore) broadcastFont(startSvc.settings.uiFont);
+      if (startSvc.settings.uiFont !== fontBefore) broadcastFont(effectiveUiFont());
       break;
     }
     default:
@@ -738,7 +740,7 @@ ipcMain.handle('start:init', async () => {
   if (!sysFonts) await Promise.race([refreshSystemFonts(), new Promise((r) => setTimeout(r, 6000))]); // first start: no cache yet
   return Object.assign(startSvc.initData({
     product: about.brand.product, version: app.getVersion(), effectiveTheme: editorTheme(), fonts: fontList(),
-  }), { fontCss: namsanCss() });
+  }), { fontCss: bundledFontCss() });
 });
 // the settings dialog asks again when it opens: a dump older than 30 s is repeated first (about 1 s), so a font installed while the
 // app runs shows up without a restart
@@ -814,7 +816,7 @@ function aboutCtx() {
     upstream: UPSTREAM, appVersion: app.getVersion(),
     versions: { electron: process.versions.electron, chrome: process.versions.chrome, node: process.versions.node },
     logDir: LOGDIR, electronDir: about.electronLicenseDir(process.execPath), // LICENSE and LICENSES.chromium.html (next to electron.exe; see about.js for macOS)
-    uiFont: startSvc ? startSvc.settings.uiFont : '', fontCss: namsanCss(),
+    uiFont: effectiveUiFont(), fontCss: bundledFontCss(),
     lang: startSvc ? startSvc.settings.lang : 'ko-KR',   // the UI language of the settings: the About texts follow it
     themeType: startMod.themeType(editorTheme()),         // dark / light like the rest of the application
   };

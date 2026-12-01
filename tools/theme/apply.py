@@ -230,7 +230,7 @@ def make_css(pal, app_css_text):
     for g in hid['groups']:
         parts.append(f".separator:has(+ .group {g}),.group:has({g}){{display:none!important}}")
     parts.append(','.join(hid['elements']) + '{display:none!important}')
-    fam = common.get('font-family-base-custom', '"Segoe UI"')
+    fam = base_family(common)
     parts.append(f":root{{--font-family-base-custom:var(--dl-font,{fam}) !important}}")
     # dialogs.css: our own rules for dialogs of the editors (password box: taller input, eye icon centred)
     extra = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'dialogs.css')
@@ -286,38 +286,43 @@ def shell_tokens(p, common):
         'border-control-focus': p['accent'],
         'text-normal': t, 'text-normal-pressed': t, 'text-secondary': p['muted'], 'text-tertiary': mix(p['muted'], p['surface'], 0.35),
         'text-link': p['link'], 'text-inverse': p['accentText'], 'icon-normal': t,
-        'font-family-base': common.get('font-family-base-custom', '"Segoe UI"'),
+        'font-family-base': base_family(common),
     }
 
 
-FONT_FILES = [('seoul_namsan_regular.ttf', 400), ('seoul_namsan_bold.ttf', 700), ('seoul_namsan_extra_bold.ttf', 800)]
-FONT_SRC = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'assets', 'fonts', 'seoul-namsan'))
+FONT_FILES = [('GowunDodum-Regular.ttf', 400)]  # one weight: bold is synthesized by the browser
+FONT_SRC = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'assets', 'fonts', 'gowun-dodum'))
 FONT_UI_REL = os.path.join('editors', 'web-apps', 'apps', 'common', 'main', 'resources', 'fonts')
 
 
 def _have_fonts():
-    """The Seoul Namsan files are NOT in the repository (no redistribution, see assets/fonts/seoul-namsan/README.md):
-    only the ones a developer placed there are used."""
+    """The bundled interface font (Gowun Dodum, SIL OFL; assets/fonts/gowun-dodum). Used only when its file is there."""
     return [(f, w) for f, w in FONT_FILES if os.path.exists(os.path.join(FONT_SRC, f))]
 
 
 def font_face_css(prefix):
-    return '\n'.join(f"@font-face{{font-family:SeoulNamsan;font-weight:{w};font-style:normal;font-display:swap;src:url('{prefix}{f}') format('truetype')}}" for f, w in _have_fonts())
+    return '\n'.join(f"@font-face{{font-family:\"Gowun Dodum\";font-weight:{w};font-style:normal;font-display:swap;src:url('{prefix}{f}') format('truetype')}}" for f, w in _have_fonts())
+
+
+def base_family(common):
+    """Interface font stack of the editors: the bundled font first (same look on every OS), then the palette's OS fonts."""
+    fam = common.get('font-family-base-custom', '"Segoe UI"')
+    return ('"Gowun Dodum", ' + fam) if _have_fonts() else fam
 
 
 def install_fonts(app):
-    """SeoulNamsan (only when its files were placed in assets/fonts/seoul-namsan): into the UI font folder (@font-face) and into the app's fonts folder (the document engine lists it)."""
+    """Gowun Dodum: into the UI font folder (@font-face) and into the app's fonts folder (the document engine lists it), with its licence."""
     have = _have_fonts()
     if not have:
-        print('note: Seoul Namsan files not found in assets/fonts/seoul-namsan (not redistributed); skipped')
+        print('note: assets/fonts/gowun-dodum/GowunDodum-Regular.ttf not found; skipped (the OS fonts are used)')
         return
     for dest in (os.path.join(app, FONT_UI_REL), os.path.join(app, 'fonts')):
         os.makedirs(dest, exist_ok=True)
         for f, _w in have:
             shutil.copy2(os.path.join(FONT_SRC, f), os.path.join(dest, f))
-    lic = os.path.join(FONT_SRC, 'LICENSE.txt')
+    lic = os.path.join(FONT_SRC, 'OFL.txt')
     if os.path.exists(lic):
-        shutil.copy2(lic, os.path.join(app, 'fonts', 'SeoulNamsan-LICENSE.txt'))
+        shutil.copy2(lic, os.path.join(app, 'fonts', 'GowunDodum-OFL.txt'))
 
 
 def shell_css(pal):
@@ -327,7 +332,7 @@ def shell_css(pal):
         p = pal[key]
         rules.append(f".{p['theme']}{{{decls(shell_tokens(p, common))}}}")
     # the UI font is fixed: every built-in theme (classic, dark, gray, ...) sets its own --font-family-base, so pin it on all elements
-    fam = common.get('font-family-base-custom', '"Segoe UI"')
+    fam = base_family(common)
     # --dl-font is set on <html> by the user's "Interface font" setting (see tools/brand/apply.py); empty -> the default stack
     uf = f"var(--dl-font,{fam})"
     rules.append(f":root,:root *{{--font-family-base:{uf} !important;--font-family-base-custom:{uf} !important}}")

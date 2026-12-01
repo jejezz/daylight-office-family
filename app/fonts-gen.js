@@ -303,7 +303,7 @@ function writeAllFonts(outDir, opts) {
   return r;
 }
 
-// The fonts of this PC plus the fonts folder of an editor tree (bundled fonts such as Seoul Namsan) -> outDir. The preview sheets
+// The fonts of this PC plus the fonts folder of an editor tree (bundled fonts such as Gowun Dodum) -> outDir. The preview sheets
 // (font-thumbs.js) and the marker file fonts-source.txt are the caller's job: the marker goes last, so an interrupted run is redone.
 function buildInto(outDir, upstream, extraDirs) {
   const dirs = systemFontDirs().concat([{ dir: path.join(upstream, 'fonts'), recursive: true }], extraDirs || []);

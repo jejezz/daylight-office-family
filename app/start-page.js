@@ -14,7 +14,7 @@
       clearAsk: '최근 문서 목록을 모두 지울까요?', clearNote: '목록만 지워지고 파일은 삭제되지 않습니다.', clearYes: '지우기', cancel: '취소',
       settingsTitle: '설정', lang: '인터페이스 언어', theme: '테마', username: '사용자 이름', apply: '적용',
       settingsHint: '언어는 이 화면에 바로 적용되고, 문서 창은 새로 여는 문서부터 적용됩니다.',
-      uiFont: '인터페이스 글꼴', fontDefault: '기본 (OS 시스템 서체)', fontNamsan: '서울남산체 (Daylight 기본)', fontSample: '가나다라 ABC abc 123',
+      uiFont: '인터페이스 글꼴', fontDefault: 'OS 시스템 서체', fontBundled: '고운돋움 (Daylight 기본)', fontSample: '가나다라 ABC abc 123',
       uiFontHint: '이 앱의 모든 화면(시작 화면, 정보, 편집기의 리본과 메뉴)에 적용됩니다. 문서 본문의 글꼴은 문서에서 정합니다.',
       moreRecent: '최근 문서 더 보기', recoverBtn: '복구할 문서', dockClose: '닫기',
       recoverTitle: '복구할 수 있는 문서',
@@ -49,7 +49,7 @@
       clearAsk: 'Clear the whole recent list?', clearNote: 'Only the list is cleared, no file is deleted.', clearYes: 'Clear', cancel: 'Cancel',
       settingsTitle: 'Settings', lang: 'Interface language', theme: 'Theme', username: 'User name', apply: 'Apply',
       settingsHint: 'The language applies to this screen at once; document windows use it from the next document you open.',
-      uiFont: 'Interface font', fontDefault: 'Default (OS system font)', fontNamsan: 'Seoul Namsan (Daylight font)', fontSample: 'The quick brown fox 123',
+      uiFont: 'Interface font', fontDefault: 'OS system font', fontBundled: 'Gowun Dodum (Daylight default)', fontSample: 'The quick brown fox 123',
       uiFontHint: 'Applies to every screen of this app (start screen, About, the ribbon and menus of the editors). The fonts inside a document are chosen in the document.',
       moreRecent: 'More recent documents', recoverBtn: 'Recover documents', dockClose: 'Close',
       recoverTitle: 'Documents that can be recovered',
@@ -111,7 +111,7 @@
       settingsHint: '言語はこの画面にすぐ反映され、文書ウィンドウは次に開く文書から反映されます。',
       uiFont: 'インターフェースのフォント',
       fontDefault: '既定 (OS のシステムフォント)',
-      fontNamsan: 'Seoul Namsan (Daylight 標準)',
+      fontBundled: 'Gowun Dodum (Daylight 標準)',
       fontSample: 'あいうえお ABC abc 123',
       uiFontHint: 'このアプリのすべての画面 (スタート画面、情報、エディターのリボンとメニュー) に適用されます。文書本文のフォントは文書内で選びます。',
       moreRecent: '最近のドキュメントをもっと見る', recoverBtn: '復元できる文書', dockClose: '閉じる',
@@ -174,7 +174,7 @@
       settingsHint: '语言会立即应用到此界面，文档窗口从下一个打开的文档起生效。',
       uiFont: '界面字体',
       fontDefault: '默认 (操作系统系统字体)',
-      fontNamsan: 'Seoul Namsan (Daylight 默认)',
+      fontBundled: 'Gowun Dodum (Daylight 默认)',
       fontSample: '你好世界 ABC abc 123',
       uiFontHint: '应用于本应用的所有界面 (开始界面、关于、编辑器的功能区和菜单)。文档正文的字体在文档中选择。',
       moreRecent: '查看更多最近文档', recoverBtn: '可恢复的文档', dockClose: '关闭',
@@ -237,7 +237,7 @@
       settingsHint: 'Die Sprache gilt sofort für diese Ansicht; Dokumentfenster verwenden sie ab dem nächsten geöffneten Dokument.',
       uiFont: 'Oberflächenschrift',
       fontDefault: 'Standard (Systemschrift des Betriebssystems)',
-      fontNamsan: 'Seoul Namsan (Daylight-Standard)',
+      fontBundled: 'Gowun Dodum (Daylight-Standard)',
       fontSample: 'Franz jagt im Auto ABC abc 123',
       uiFontHint: 'Gilt für alle Ansichten dieser App (Startseite, Info, Menüband und Menüs der Editoren). Die Schriften im Dokument werden im Dokument gewählt.',
       moreRecent: 'Weitere zuletzt verwendete Dokumente', recoverBtn: 'Wiederherstellbare Dokumente', dockClose: 'Schließen',
@@ -300,7 +300,7 @@
       settingsHint: 'La langue s’applique tout de suite à cet écran ; les fenêtres de document l’utilisent à partir du prochain document ouvert.',
       uiFont: 'Police de l’interface',
       fontDefault: 'Par défaut (police système du système d’exploitation)',
-      fontNamsan: 'Seoul Namsan (police Daylight)',
+      fontBundled: 'Gowun Dodum (police Daylight)',
       fontSample: 'Portez ce vieux whisky ABC abc 123',
       uiFontHint: 'S’applique à tous les écrans de cette application (accueil, À propos, ruban et menus des éditeurs). Les polices du document se choisissent dans le document.',
       moreRecent: 'Plus de documents récents', recoverBtn: 'Documents à récupérer', dockClose: 'Fermer',
@@ -363,7 +363,7 @@
       settingsHint: 'El idioma se aplica de inmediato a esta pantalla; las ventanas de documento lo usan desde el próximo documento que abra.',
       uiFont: 'Fuente de la interfaz',
       fontDefault: 'Predeterminada (fuente del sistema operativo)',
-      fontNamsan: 'Seoul Namsan (fuente de Daylight)',
+      fontBundled: 'Gowun Dodum (fuente de Daylight)',
       fontSample: 'El veloz murciélago ABC abc 123',
       uiFontHint: 'Se aplica a todas las pantallas de esta aplicación (inicio, Acerca de, la cinta y los menús de los editores). Las fuentes dentro de un documento se eligen en el documento.',
       moreRecent: 'Más documentos recientes', recoverBtn: 'Documentos por recuperar', dockClose: 'Cerrar',
@@ -426,7 +426,7 @@
       settingsHint: 'Язык сразу применяется к этому экрану; окна документов используют его, начиная со следующего открытого документа.',
       uiFont: 'Шрифт интерфейса',
       fontDefault: 'По умолчанию (системный шрифт ОС)',
-      fontNamsan: 'Seoul Namsan (шрифт Daylight)',
+      fontBundled: 'Gowun Dodum (шрифт Daylight)',
       fontSample: 'Съешь же ещё этих булок ABC abc 123',
       uiFontHint: 'Применяется ко всем экранам приложения (стартовый экран, О программе, лента и меню редакторов). Шрифты внутри документа выбираются в документе.',
       moreRecent: 'Больше недавних документов', recoverBtn: 'Документы для восстановления', dockClose: 'Закрыть',
@@ -542,7 +542,7 @@
     const noop = () => {};
     return {
       init: () => Promise.resolve({ product: 'Daylight Office', version: '0.2.0', platform: 'win32', assocTypes: ['.docx', '.doc', '.odt', '.rtf', '.xlsx', '.xls', '.ods', '.pptx', '.ppt', '.odp', '.pdf', '.hwp', '.hwpx'], settings: { lang: 'ko-KR', theme: 'theme-night', username: 'demo' },
-        langs: [{ code: 'ko-KR', name: '한국어' }, { code: 'en-US', name: 'English' }], fonts: [{ v: 'Seoul Namsan', ko: '서울남산체' }, { v: 'Arial', ko: '' }, { v: 'Malgun Gothic', ko: '맑은 고딕' }, { v: 'Segoe UI', ko: '' }],
+        langs: [{ code: 'ko-KR', name: '한국어' }, { code: 'en-US', name: 'English' }], fonts: [{ v: 'Gowun Dodum', ko: '고운돋움' }, { v: 'Arial', ko: '' }, { v: 'Malgun Gothic', ko: '맑은 고딕' }, { v: 'Segoe UI', ko: '' }],
         themes: [{ id: 'theme-system', ko: '시스템 설정 따르기', en: 'Follow the system', type: 'system' }, { id: 'theme-night', ko: '어둡게', en: 'Dark', type: 'dark' }, { id: 'theme-white', ko: '밝게', en: 'Light', type: 'light' }],
         effectiveTheme: new URLSearchParams(location.search).get('theme') === 'light' ? 'theme-white' : 'theme-night', themeType: new URLSearchParams(location.search).get('theme') === 'light' ? 'light' : 'dark', recents: new URLSearchParams(location.search).get('empty') ? [] : sample }),
       recents: () => Promise.resolve(sample), onRecents: noop, onMessage: noop, create: noop, openDialog: noop, openRecent: noop, explore: noop, pin: noop, remove: noop, removeAll: noop,
@@ -725,16 +725,18 @@
       if (value) { const st = fontStack(value); if (st) o.style.fontFamily = st; }
       sel.appendChild(o);
     };
-    addFont('', S.fontDefault);
+    const BUNDLED = 'Gowun Dodum'; // shipped font: the default whenever it is in the list (same look on every OS); 'system-ui' = the OS font
+    const hasBundled = (init.fonts || []).some((f) => (typeof f === 'string' ? f : f.v) === BUNDLED);
+    addFont(hasBundled ? 'system-ui' : '', S.fontDefault);
     // entries {v, ko}: the value is the family name (what is stored), the text is the Korean name when the UI is Korean
     const entries = (init.fonts || []).map((f) => (typeof f === 'string' ? { v: f, ko: '' } : f));
-    const label = (f) => (f.v === 'Seoul Namsan' ? S.fontNamsan : (isKo && f.ko ? f.ko : f.v));
-    const pinned = entries.filter((f) => f.v === 'Seoul Namsan');
-    const rest = entries.filter((f) => f.v !== 'Seoul Namsan').sort((a, b) => label(a).localeCompare(label(b), langOf(init.settings.lang)));
+    const label = (f) => (f.v === 'Gowun Dodum' ? S.fontBundled : (isKo && f.ko ? f.ko : f.v));
+    const pinned = entries.filter((f) => f.v === 'Gowun Dodum');
+    const rest = entries.filter((f) => f.v !== 'Gowun Dodum').sort((a, b) => label(a).localeCompare(label(b), langOf(init.settings.lang)));
     const all = pinned.concat(rest);
     if (cur && !all.some((f) => f.v === cur)) all.unshift({ v: cur, ko: '' }); // a stored font that is not in the list (not installed here any more)
     for (const f of all) addFont(f.v, label(f));
-    sel.value = cur;
+    sel.value = cur || (hasBundled ? BUNDLED : '');
     previewFont();
   }
   // the sample line shows the typed / chosen font at once
@@ -839,7 +841,7 @@
     document.documentElement.lang = langOf(d.settings.lang);
     $('brand').textContent = d.product; $('product').textContent = d.product; document.title = d.product;
     applyTheme(d.themeType);
-    if (d.fontCss) { const st = document.createElement('style'); st.textContent = d.fontCss; document.head.appendChild(st); } // bundled Seoul Namsan (font-src file:)
+    if (d.fontCss) { const st = document.createElement('style'); st.textContent = d.fontCss; document.head.appendChild(st); } // bundled Gowun Dodum (font-src file:)
     applyFont(d.settings.uiFont);
     recents = d.recents || [];
     wire(); applyStrings(); renderRecents();

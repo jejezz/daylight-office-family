@@ -70,6 +70,11 @@ foreach ($d in @('editors', 'converter', 'dictionaries', 'fonts')) {
   Copy-Tree (Join-Path $OfficeTree $d) (Join-Path $office $d) @()
 }
 foreach ($f in @('LICENSE.txt', '3DPARTYLICENSE.txt', 'daylight-user.css', 'BUILD-INFO.txt')) { if (Test-Path (Join-Path $OfficeTree $f)) { Copy-Item (Join-Path $OfficeTree $f) $office } }
+# bundled interface font (Gowun Dodum, SIL OFL) + its licence: the branded tree has them; a stock tree gets them here
+$gd = Join-Path $root 'assets\fonts\gowun-dodum'
+New-Item -ItemType Directory -Force (Join-Path $office 'fonts') | Out-Null
+if (-not (Test-Path (Join-Path $office 'fonts\GowunDodum-Regular.ttf'))) { Copy-Item (Join-Path $gd 'GowunDodum-Regular.ttf') (Join-Path $office 'fonts') }
+Copy-Item (Join-Path $gd 'OFL.txt') (Join-Path $office 'fonts\GowunDodum-OFL.txt')
 
 # ---- notices ----
 $commit = ''

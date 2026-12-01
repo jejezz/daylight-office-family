@@ -454,3 +454,8 @@
 - Seoul Namsan font files must not be redistributed: removed from the repo, `assets/fonts/seoul-namsan/README.md` keeps the link (https://www.seoul.go.kr/seoul/font.do), `*.ttf`/`*.otf` there are git-ignored. `npm run distro` / `tools/package.ps1` no longer copy it, `tools/theme/apply.py` uses the files only when a developer placed them, NOTICE and brand credits updated. The font list entry appears only when the files exist.
 - Personal paths / user name removed from docs/EXPERIMENTS.md and tools/start-check.js (HEAD only; git history still has them, and the font files stay in history from commit 9aee7e5 until the history is rewritten).
 - `npm run build` on macOS: ALL PASS and branded tree built without the font files.
+
+## 2026-12-02 - bundled interface font: Gowun Dodum (SIL OFL)
+- Seoul Namsan cannot be redistributed, so the interface font is now Gowun Dodum (`assets/fonts/gowun-dodum/`, OFL.txt next to it) for the same look on every OS. It is the default when its file is found (setting empty -> `effectiveUiFont()` in app/main.js); the settings list has "Gowun Dodum (Daylight default)" and "OS system font" (value `system-ui`). The branded editor tree (tools/theme/apply.py) puts it first in the editors' font stack and ships it in `fonts/`; `npm run distro` / tools/package.ps1 copy it (+ licence) into the package for a stock tree too.
+- One weight only: bold text is synthesized by the browser. Compare sheet of candidates: _fontcompare/font-compare.pdf (kept outside the repo).
+- Checked on macOS: `npm run build` ALL PASS with the new font (needs `npm run bootstrap` first for build/fonts-own). NOT checked in a window: how the start page, dialogs and editors look; Windows.

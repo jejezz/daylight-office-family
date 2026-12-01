@@ -120,14 +120,14 @@ Python 3(Pillow, numpy)과 git 이 필요합니다. 설치 파일도 이 트리�
 | `scripts/` | npm 명령의 구현(Node, Windows·macOS 공용) |
 | `patches/` | 편집기(web-apps)·엔진(sdkjs) 패치 |
 | `tools/` | 브랜드 단계(`theme/`, `icons/`, `ko/`), 헤드리스 검사(`*-check.js`), 글꼴 생성, Windows 설치 파일(`distro.ps1`, `package.ps1`, `installer/`) |
-| `assets/`, `tests/` | 서울남산체 안내(글꼴 파일은 없음), 아이콘 원본(`phosphor-duotone`), 사용자 CSS, 시험용 문서 |
+| `assets/`, `tests/` | 인터페이스 글꼴 고운돋움(OFL), 아이콘 원본(`phosphor-duotone`), 사용자 CSS, 시험용 문서 |
 | `docs/` | 브리지 목록, 실험 기록, 비교, 진행 기록, 인수인계 |
 | `upstream-*.txt`, `upstream/` | 편집기 배포본의 고정 정보(크기·SHA-256·파일 매니페스트) |
 | `external/`, `build/`, `dist/`, `node_modules/` | git 에 넣지 않음. 스크립트로 각 PC 에서 다시 만듭니다. |
 
 ## 라이선스
 
-[GNU AGPLv3](LICENSE) + 업스트림의 추가 조건. 정보 화면에 원 개발자 표시, 수정본 표시, 라이선스 열람을 유지해야 합니다. 자세한 내용은 앱의 정보 화면과 [app/NOTICE.txt](app/NOTICE.txt) 를 보세요. 아이콘은 Phosphor Icons(MIT), 서울남산체는 파일을 싣지 않으며 [서울시 서울서체](https://www.seoul.go.kr/seoul/font.do)에서 직접 받아야 합니다. ONLYOFFICE 는 Ascensio System SIA 의 상표입니다.
+[GNU AGPLv3](LICENSE) + 업스트림의 추가 조건. 정보 화면에 원 개발자 표시, 수정본 표시, 라이선스 열람을 유지해야 합니다. 자세한 내용은 앱의 정보 화면과 [app/NOTICE.txt](app/NOTICE.txt) 를 보세요. 아이콘은 Phosphor Icons(MIT), 인터페이스 글꼴 고운돋움은 SIL OFL 1.1 로 함께 배포합니다(`assets/fonts/gowun-dodum/OFL.txt`). ONLYOFFICE 는 Ascensio System SIA 의 상표입니다.
 
 ## 문서
 

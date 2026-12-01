@@ -35,8 +35,8 @@ function applyUiFont(name) {
     const root = document.documentElement;
     if (!root) return false;
     const n = String(name || '').trim();
-    const css = arg('proto-fontcss'); // @font-face of the bundled Seoul Namsan (built by the shell from files it found itself)
-    if (css && n === 'Seoul Namsan' && !root.querySelector('style[data-dl-font]')) {
+    const css = arg('proto-fontcss'); // @font-face of the bundled Gowun Dodum (built by the shell from files it found itself)
+    if (css && n === 'Gowun Dodum' && !root.querySelector('style[data-dl-font]')) {
       const st = document.createElement('style'); st.setAttribute('data-dl-font', '1'); st.textContent = css; root.appendChild(st);
     }
     if (n && FONT_OK.test(n)) root.style.setProperty('--font-family-base-custom', '"' + n + '", system-ui, "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif', 'important');

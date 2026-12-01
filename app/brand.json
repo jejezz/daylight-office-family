@@ -16,6 +16,7 @@
   "update": { "server": "https://c-a3f19c04.rtc.zoomon.art/repos" },
   "credits": [
     "Icons designed by icons8.com",
+    "Gowun Dodum font, (c) 2021 The Gowun Dodum Project Authors, SIL Open Font License 1.1 (interface font)",
     "Phosphor Icons (Duotone), MIT License, (c) 2023 Phosphor Icons (icons of the start screen)",
     "Electron and Chromium (MIT / BSD and other licences, see the licence buttons)",
     "Hunspell dictionaries and spell engine of the upstream project (licences in the dictionaries folder)"

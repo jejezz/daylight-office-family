@@ -7,7 +7,7 @@
   const $ = (id) => document.getElementById(id);
   document.documentElement.setAttribute('data-bs-theme', o.dark ? 'dark' : 'light');
   if (o.lang) document.documentElement.lang = o.lang;
-  // interface font of the settings (CSS font-family value built by the shell) + the @font-face of the bundled Seoul Namsan
+  // interface font of the settings (CSS font-family value built by the shell) + the @font-face of the bundled Gowun Dodum
   if (o.fontCss) { const st = document.createElement('style'); st.textContent = o.fontCss; document.head.appendChild(st); }
   if (o.uiFont) document.documentElement.style.setProperty('--tblr-font-sans-serif', o.uiFont);
   $('dlg-title').textContent = o.title || '';

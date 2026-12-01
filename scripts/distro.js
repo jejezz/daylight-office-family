@@ -115,6 +115,13 @@ for (const f of ['LICENSE', 'LICENSES.chromium.html']) {
   if (!fs.existsSync(src)) fail('Electron licence file not found: ' + src);
   fs.copyFileSync(src, path.join(res, f));
 }
+// bundled interface font (Gowun Dodum, SIL OFL) + its licence: the branded tree has them; a stock tree gets them here
+{
+  const gd = path.join(C.ROOT, 'assets', 'fonts', 'gowun-dodum'), fd = path.join(res, 'office', 'fonts');
+  fs.mkdirSync(fd, { recursive: true });
+  if (!fs.existsSync(path.join(fd, 'GowunDodum-Regular.ttf'))) fs.copyFileSync(path.join(gd, 'GowunDodum-Regular.ttf'), path.join(fd, 'GowunDodum-Regular.ttf'));
+  fs.copyFileSync(path.join(gd, 'OFL.txt'), path.join(fd, 'GowunDodum-OFL.txt'));
+}
 for (const f of ['LICENSE.txt', '3DPARTYLICENSE.txt', 'daylight-user.css', 'BUILD-INFO.txt']) if (fs.existsSync(path.join(tree, f))) fs.copyFileSync(path.join(tree, f), path.join(res, 'office', f));
 // icon: app.ico (256 px PNG inside) -> daylight.icns; without it the app simply keeps Electron's icon name missing, so fail loudly
 {

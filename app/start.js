@@ -59,17 +59,17 @@ function listFonts(allFontsFile) {
 }
 // ---- font list of the settings ----
 // The list is made of the families Chromium can really apply: the installed system families (names from the OS, with the
-// Korean name where the font has one) plus the bundled Seoul Namsan. The names inside the editors' AllFonts.js are NOT used when
+// Korean name where the font has one) plus the bundled interface font (Gowun Dodum, SIL OFL: the same look on every OS). The names inside the editors' AllFonts.js are NOT used when
 // the system list is available: many of them are style names the page cannot select (e.g. "NanumGothicExtraBold").
-const NAMSAN = 'Seoul Namsan';
-const NAMSAN_FILES = [['seoul_namsan_regular.ttf', 400], ['seoul_namsan_bold.ttf', 700], ['seoul_namsan_extra_bold.ttf', 800]];
+const BUNDLED = 'Gowun Dodum'; // shipped in assets/fonts/gowun-dodum (SIL OFL). One weight: bold is synthesized by the browser
+const BUNDLED_FILES = [['GowunDodum-Regular.ttf', 400]];
 const FONT_SKIP = /symbol|wingdings|webdings|dingbats|marlett|mdl2|fluent|emoji|\bicons?\b|barcode|ocr/i;
-// @font-face rules for Seoul Namsan from the first folder that has all three files ('' when none has)
-function namsanCss(dirs) {
+// @font-face rules for the bundled font from the first folder that has its files ('' when none has)
+function bundledFontCss(dirs) {
   const { pathToFileURL } = require('url');
   for (const d of dirs || []) {
-    if (!d || !NAMSAN_FILES.every((f) => fs.existsSync(path.join(d, f[0])))) continue;
-    return NAMSAN_FILES.map((f) => '@font-face{font-family:"' + NAMSAN + '";font-weight:' + f[1] + ';src:url("' + pathToFileURL(path.join(d, f[0])).toString() + '")}').join('');
+    if (!d || !BUNDLED_FILES.every((f) => fs.existsSync(path.join(d, f[0])))) continue;
+    return BUNDLED_FILES.map((f) => '@font-face{font-family:"' + BUNDLED + '";font-weight:' + f[1] + ';src:url("' + pathToFileURL(path.join(d, f[0])).toString() + '")}').join('');
   }
   return '';
 }
@@ -87,11 +87,11 @@ function parseSystemFonts(text) {
   }
   return Array.from(seen.values()).sort((x, y) => x.v.localeCompare(y.v, 'en'));
 }
-// entries {v: value (what is stored and put into CSS), ko: Korean name or ''}; Seoul Namsan first when its files exist
-function buildFontList(system, editorNames, hasNamsan) {
-  let list = (system || []).filter((f) => f.v.toLowerCase() !== NAMSAN.toLowerCase());
+// entries {v: value (what is stored and put into CSS), ko: Korean name or ''}; the bundled font first when its files exist
+function buildFontList(system, editorNames, hasBundled) {
+  let list = (system || []).filter((f) => f.v.toLowerCase() !== BUNDLED.toLowerCase());
   if (!list.length) list = (editorNames || []).map((n) => ({ v: n, ko: '' })); // no system list (not Windows / dump failed)
-  return (hasNamsan ? [{ v: NAMSAN, ko: '서울남산체' }] : []).concat(list);
+  return (hasBundled ? [{ v: BUNDLED, ko: '고운돋움' }] : []).concat(list);
 }
 // ---- window size and position ----
 // saved = {x, y, width, height, maximized} read from a file the user could have edited: every number is checked. areas = work areas
@@ -293,4 +293,4 @@ function create(opts) {
   };
 }
 
-module.exports = { create, FORMAT, KINDS, ASSOC_EXTS, LANGS, THEMES, sdkDate, editorLang, hashCode, themeType, THEME_TYPES, sanitizeFont, fontStack, listFonts, NAMSAN, namsanCss, parseSystemFonts, buildFontList, fitBounds };
+module.exports = { create, FORMAT, KINDS, ASSOC_EXTS, LANGS, THEMES, sdkDate, editorLang, hashCode, themeType, THEME_TYPES, sanitizeFont, fontStack, listFonts, BUNDLED, bundledFontCss, parseSystemFonts, buildFontList, fitBounds };
