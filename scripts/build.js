@@ -78,7 +78,7 @@ C.step('environment');
 const pkg = JSON.parse(fs.readFileSync(path.join(C.APP, 'package.json'), 'utf8'));
 let commit = C.capture('git', ['-C', C.ROOT, 'rev-parse', '--short', 'HEAD']).out.trim();
 if (C.capture('git', ['-C', C.ROOT, 'status', '--porcelain', '--untracked-files=no']).out.trim()) commit += ' (with uncommitted changes)';
-console.log('  shell:  daylight-office-family2 ' + commit);
+console.log('  shell:  daylight-office-family ' + commit);
 console.log('  node:   ' + process.version + '   electron: ' + pkg.devDependencies.electron + '   os: ' + process.platform + '/' + process.arch);
 console.log('  editor: ' + (C.hasTree(C.brandedTree()) ? 'branded tree (build/app)' : C.hasTree(tree) ? 'stock tree only' : 'no editor tree yet'));
 console.log('\nBUILD OK. Next: npm run execute');

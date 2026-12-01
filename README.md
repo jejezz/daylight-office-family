@@ -65,8 +65,8 @@ brew install node git python
 ```
 
 ```bash
-git clone https://github.com/jejezz/daylight-office-family2
-cd daylight-office-family2
+git clone https://github.com/jejezz/daylight-office-family
+cd daylight-office-family
 npm run bootstrap
 npm run build
 npm run execute
@@ -100,7 +100,7 @@ Python 3(Pillow, numpy)과 git 이 필요합니다. 설치 파일도 이 트리�
 
 - Windows: 공식 설치본을 `upstream-windows-x64.txt` 에 적힌 크기·SHA-256·서명으로 확인한 뒤 현재 사용자 권한으로 임시 폴더에 무인 설치하고, 필요한 폴더만 복사한 다음 매니페스트로 검증하고 제거합니다.
 - macOS: `upstream-macos-arm64.txt` 의 dmg 를 크기·SHA-256 으로 확인하고 `hdiutil`·`ditto` 로 복사합니다.
-- 저장소를 너무 깊은 폴더에 클론하면 Windows 설치본이 경로 길이 제한으로 실패할 수 있습니다. 짧은 경로(예: `C:\work\daylight-office-family2`)에 클론하세요.
+- 저장소를 너무 깊은 폴더에 클론하면 Windows 설치본이 경로 길이 제한으로 실패할 수 있습니다. 짧은 경로(예: `C:\work\daylight-office-family`)에 클론하세요.
 
 ### 글꼴 목록
 

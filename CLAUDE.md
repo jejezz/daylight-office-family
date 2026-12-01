@@ -1,4 +1,4 @@
-# CLAUDE.md — daylight-office-family2
+# CLAUDE.md — daylight-office-family
 
 ## 목표
 이전 방식은 ONLYOFFICE Desktop Editors 공식 설치본에 패치·덮어쓰기를 얹는 오버레이였다(Qt/CEF 네이티브 껍데기). 이 저장소는 그 **껍데기를 Electron 으로 대체**할 수 있는지 검증하고, 가능하면 구현한다. 편집 엔진(sdkjs)과 UI(web-apps)는 그대로 재사용한다.
