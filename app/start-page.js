@@ -576,7 +576,9 @@
     $('zoneSub').textContent = S.zoneSub;
   }
   // the interface font of this page: one CSS variable on the root (the shell applies the same font to the other windows)
-  function applyFont(name) { const st = fontStack(name); if (st) document.documentElement.style.setProperty('--ui-font', st); else document.documentElement.style.removeProperty('--ui-font'); }
+  // '' (default) means the bundled font whenever the shell offers it (init.fonts), so the default looks the same on every OS
+  function effectiveFont(name) { return name || ((init && init.fonts || []).some((f) => (typeof f === 'string' ? f : f.v) === 'Gowun Dodum') ? 'Gowun Dodum' : ''); }
+  function applyFont(name) { name = effectiveFont(name); const st = fontStack(name); if (st) document.documentElement.style.setProperty('--ui-font', st); else document.documentElement.style.removeProperty('--ui-font'); }
   function applyTheme(type) { document.documentElement.setAttribute('data-theme', type === 'light' ? 'light' : 'dark'); }
 
   // ---------------------------------------------------------------- recent list
