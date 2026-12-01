@@ -30,6 +30,26 @@ function esc(s) {
   return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
+// Spreadsheet -> PDF (export and print): the editor sends each sheet's page options (spreadsheetLayout.sheetsProps[i], from
+// asc_CPageOptions.getJson), and the print area in there is a JSON copy of the defined name {name, ref, sheetId, ...}. x2t's engine
+// (asc_nativePrint -> setJson -> calcPagesPrint) cannot use that plain object: any sheet with a print area ends in
+// "TypeError: Cannot read property '0' of undefined", x2t exit 80, and the editor shows "cannot save or create this file".
+// Measured with v10.0.0.169 (stock and rebuilt engine alike). Without the key, calcPagesPrint takes the sheet's own Print_Area
+// from the document (Editor.bin + changes, so an area set in this session counts too): a test sheet with print area A1:C20 and
+// 200 rows gives 1 page, as it should (4 pages when the area is ignored). printArea === false ("this sheet has none") is kept.
+function fixJsonParams(json) {
+  let j;
+  try { j = JSON.parse(json); } catch (e) { return json; }
+  const sheets = j && j.spreadsheetLayout && j.spreadsheetLayout.sheetsProps;
+  if (!Array.isArray(sheets)) return json;
+  let changed = false;
+  for (const p of sheets) {
+    const ps = p && p.pageSetup;
+    if (ps && ps.printArea && typeof ps.printArea === 'object') { delete ps.printArea; changed = true; }
+  }
+  return changed ? JSON.stringify(j) : json;
+}
+
 // o: {from, to, format, upstream, fontsDir, tempDir, fromChanges, jsonParams, password, savePassword, timeoutMs (kills x2t, code 'TIMEOUT')}
 function buildParams(o) {
   const up = o.upstream || UPSTREAM_DEFAULT;
@@ -47,7 +67,7 @@ function buildParams(o) {
   x += '<m_bFromChanges>' + (o.fromChanges ? 'true' : 'false') + '</m_bFromChanges>';
   if (o.password) x += '<m_sPassword>' + esc(o.password) + '</m_sPassword>';
   if (o.savePassword) x += '<m_sSavePassword>' + esc(o.savePassword) + '</m_sSavePassword>';
-  x += '<m_sJsonParams>' + esc(o.jsonParams || '{}') + '</m_sJsonParams>';
+  x += '<m_sJsonParams>' + esc(fixJsonParams(o.jsonParams || '{}')) + '</m_sJsonParams>';
   x += '<m_nDoctParams>1</m_nDoctParams>'; // disable cache, as the native app does
   x += '</TaskQueueDataConvert>';
   return x;
@@ -72,4 +92,4 @@ function runX2t(o) {
   });
 }
 
-module.exports = { X2T_NAME, buildParams, runX2t, fontsDefault, dataDir, PACKAGED, UPSTREAM_DEFAULT, ROOT };
+module.exports = { X2T_NAME, buildParams, fixJsonParams, runX2t, fontsDefault, dataDir, PACKAGED, UPSTREAM_DEFAULT, ROOT };
