@@ -1,0 +1,106 @@
+diff --git a/editors/web-apps/apps/common/main/lib/component/AceEditor.js b/editors/web-apps/apps/common/main/lib/component/AceEditor.js
+index a09f939..feee29d 100644
+--- a/editors/web-apps/apps/common/main/lib/component/AceEditor.js
++++ b/editors/web-apps/apps/common/main/lib/component/AceEditor.js
+@@ -36,7 +36,7 @@
+ if (Common === undefined)
+     var Common = {};
+ 
+-define([], function () {
++define(['common/main/lib/component/BaseView'], function () {
+     'use strict';
+ 
+     Common.UI.AceEditor = Common.UI.BaseView.extend({
+diff --git a/editors/web-apps/apps/common/main/lib/component/ColorPaletteExt.js b/editors/web-apps/apps/common/main/lib/component/ColorPaletteExt.js
+index f8f0df4..35eb9cf 100644
+--- a/editors/web-apps/apps/common/main/lib/component/ColorPaletteExt.js
++++ b/editors/web-apps/apps/common/main/lib/component/ColorPaletteExt.js
+@@ -42,7 +42,7 @@
+ if (Common === undefined)
+     var Common = {};
+ 
+-define([], function () { 'use strict';
++define(['common/main/lib/component/BaseView'], function () { 'use strict';
+ 
+     Common.UI.ColorPaletteExt = Common.UI.BaseView.extend({
+         options: {
+diff --git a/editors/web-apps/apps/common/main/lib/component/ComboBoxDataView.js b/editors/web-apps/apps/common/main/lib/component/ComboBoxDataView.js
+index 496545c..05a2df9 100644
+--- a/editors/web-apps/apps/common/main/lib/component/ComboBoxDataView.js
++++ b/editors/web-apps/apps/common/main/lib/component/ComboBoxDataView.js
+@@ -42,8 +42,7 @@
+ if (Common === undefined)
+     var Common = {};
+ 
+-define([
+-], function () {
++define(['common/main/lib/component/BaseView'], function () {
+     'use strict';
+ 
+     Common.UI.ComboBoxDataView = Common.UI.BaseView.extend((function() {
+diff --git a/editors/web-apps/apps/common/main/lib/component/HSBColorPicker.js b/editors/web-apps/apps/common/main/lib/component/HSBColorPicker.js
+index 251deac..15f5a6b 100644
+--- a/editors/web-apps/apps/common/main/lib/component/HSBColorPicker.js
++++ b/editors/web-apps/apps/common/main/lib/component/HSBColorPicker.js
+@@ -35,7 +35,7 @@
+ if (Common === undefined)
+     var Common = {};
+ 
+-define([], function () {
++define(['common/main/lib/component/BaseView'], function () {
+     'use strict';
+ 
+     Common.UI.HSBColorPicker = Common.UI.BaseView.extend({
+diff --git a/editors/web-apps/apps/common/main/lib/component/MaskedField.js b/editors/web-apps/apps/common/main/lib/component/MaskedField.js
+index 2999fc6..882a87a 100644
+--- a/editors/web-apps/apps/common/main/lib/component/MaskedField.js
++++ b/editors/web-apps/apps/common/main/lib/component/MaskedField.js
+@@ -35,7 +35,7 @@
+ if (Common === undefined)
+     var Common = {};
+ 
+-define([], function () {
++define(['common/main/lib/component/BaseView'], function () {
+     'use strict';
+ 
+     Common.UI.MaskedField = Common.UI.BaseView.extend({
+diff --git a/editors/web-apps/apps/common/main/lib/component/MonacoEditor.js b/editors/web-apps/apps/common/main/lib/component/MonacoEditor.js
+index 0c562b7..2727927 100644
+--- a/editors/web-apps/apps/common/main/lib/component/MonacoEditor.js
++++ b/editors/web-apps/apps/common/main/lib/component/MonacoEditor.js
+@@ -36,7 +36,7 @@
+ if (Common === undefined)
+     var Common = {};
+ 
+-define([], function () {
++define(['common/main/lib/component/BaseView'], function () {
+     'use strict';
+ 
+     Common.UI.MonacoEditor = Common.UI.BaseView.extend({
+diff --git a/editors/web-apps/apps/common/main/lib/component/TableStyler.js b/editors/web-apps/apps/common/main/lib/component/TableStyler.js
+index 565dfa3..4a00453 100644
+--- a/editors/web-apps/apps/common/main/lib/component/TableStyler.js
++++ b/editors/web-apps/apps/common/main/lib/component/TableStyler.js
+@@ -42,8 +42,7 @@
+ if (Common === undefined)
+     var Common = {};
+ 
+-define([
+-], function () {
++define(['common/main/lib/component/BaseView'], function () {
+     'use strict';
+     Common.UI.CellBorder = function (options){
+         var me =this;
+diff --git a/editors/web-apps/apps/common/main/lib/component/TextareaField.js b/editors/web-apps/apps/common/main/lib/component/TextareaField.js
+index c507069..28ae189 100644
+--- a/editors/web-apps/apps/common/main/lib/component/TextareaField.js
++++ b/editors/web-apps/apps/common/main/lib/component/TextareaField.js
+@@ -42,7 +42,7 @@
+ if (Common === undefined)
+     var Common = {};
+ 
+-define([], function () { 'use strict';
++define(['common/main/lib/component/BaseView'], function () { 'use strict';
+     Common.UI.TextareaField = Common.UI.BaseView.extend((function() {
+         return {
+             options : {

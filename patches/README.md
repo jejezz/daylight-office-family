@@ -20,6 +20,7 @@
 | 0004 | `web-apps/0004-view-gridlines.patch` | 보기 탭 "눈금자" 아래에 "눈금선" 체크 항목(엔진 패치 `sdkjs/0002` 의 `put_ShowGridlines`, 설정 저장). 한국어는 `terms.json` `add` | 화면에서 확인 |
 | 0005 | `web-apps/0005-navigation-pages.patch` | 왼쪽 "탐색" 패널(제목 목록) 머리글에 "제목 / 페이지" 탭. 페이지 탭은 썸네일 목록(보이는 것만 한 장씩 그림, 클릭하면 그 쪽으로 이동, 현재 쪽 강조). 엔진 `sdkjs/0003` 의 `asc_getPageThumbnail` 사용. 한국어 "페이지"(`terms.json` `add`) | 화면에서 확인 |
 | 0006 | `web-apps/0006-data-subtotal.patch` | 데이터 탭 그룹/그룹 해제 옆에 "부분합" 단추와 대화상자(새 파일 `view/SubtotalDialog.js`, 처음 쓸 때 불러옴): 그룹화할 항목, 사용할 함수(SUBTOTAL 1~11), 부분합 계산 항목, 새로운 값으로 대치, 모두 제거. 엔진 `sdkjs/0006` 의 `asc_getSubtotal`/`asc_setSubtotal`/`asc_removeSubtotal` 사용(없으면 단추가 아무것도 안 함). 한국어는 `terms.json` `add` | `tools/subtotal-check.js` (빌드 5단계) |
+| 0007 | `web-apps/0007-component-baseview-deps.patch` | `common/main/lib/component` 의 8개 부품(TextareaField 등)이 `Common.UI.BaseView` 를 상속하면서 의존성을 `define([])` 로 비워 둬서, 편집기가 소스 파일을 하나씩 읽는 순서에 따라 BaseView 보다 먼저 실행되면 로딩 화면에서 멈춤(`reading 'extend'`). 의존성 `component/BaseView` 를 적어 넣음 | `node tools\component-deps-check.js` |
 
 ## 엔진(sdkjs) 패치: `patches/sdkjs/`
 - 설치 트리가 아니라 **엔진 소스**(`external/sdkjs`, 태그 v10.0.0.169)에 적용한다. 경로는 sdkjs 루트 기준(예: `word/Drawing/DrawingDocument.js`), `git apply -p1`.

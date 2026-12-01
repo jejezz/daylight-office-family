@@ -470,3 +470,9 @@
 - 원인: 그 파일이 Excel 에서 열려 있었다. Excel 은 파일을 쓰기 공유로 잡고 있고, x2t 는 입력을 다른 쓰기 공유 없이 열어서 실패한다(PowerShell 로 확인: 공유 Read 로 열기 실패, 공유 ReadWrite 로 열기 성공).
 - 수정(`app/main.js` `convertToBin`): 원본을 작업 폴더에 `source.<확장자>` 로 복사(Node 의 복사는 공유를 허용해 읽는다)한 뒤 그 복사본을 x2t 로 변환하고, 끝나면 복사본을 지운다.
 - 확인: Excel 이 연 상태의 파일을 Node 로 복사해 build\app 의 x2t 로 변환 -> exit 0. `npm run build` 통과. 앱 창에서 열어 본 것은 아니다. Excel 이 쥐고 있는 동안 같은 파일에 저장(덮어쓰기)하는 것은 여전히 실패한다(Excel 이 쓰기를 막는다).
+
+## 2026-12-01 - 스프레드시트가 로딩 화면에서 멈춤 (부품 의존성 누락, web-apps 0006)
+- 증상: 파일 변환은 성공(exit 0)했는데 편집기가 뼈대 화면에서 멈춘다. 로그: `TextareaField.js:46 Cannot read properties of undefined (reading 'extend')`. 같은 파일이 이전 실행에서는 열렸다.
+- 원인: 편집기(`app.js`)는 UI 소스 파일을 RequireJS 로 하나씩 읽는다. `common/main/lib/component` 의 8개 부품(AceEditor, ColorPaletteExt, ComboBoxDataView, HSBColorPicker, MaskedField, MonacoEditor, TableStyler, TextareaField)은 `Common.UI.BaseView` 를 상속하는데 의존성을 `define([])` 로 비워 둬서, 읽는 순서에 따라 BaseView 보다 먼저 실행되면 죽는다. 타이밍 문제라 가끔만 재현된다(업스트림 그대로의 결함).
+- 수정: `patches/web-apps/0006-component-baseview-deps.patch` 가 8개 파일에 의존성 `common/main/lib/component/BaseView` 를 적는다.
+- 확인: 새 시험 `node tools\component-deps-check.js` — 원본 트리는 8개 FAIL, `npm run build` 후 build\app 은 ALL PASS. 타이밍 문제라 앱 창에서 "이제 안 멈춘다" 를 재현으로 증명하지는 못했다.
