@@ -1048,7 +1048,9 @@ async function ensureFonts() {
   const fpFile = path.join(FONTS, 'fonts-fingerprint.txt');
   let fpOld = ''; try { fpOld = fs.readFileSync(fpFile, 'utf8'); } catch (e) { /* first start */ }
   const fp = fg.fingerprint();
-  if (fg.isCurrent(FONTS, UPSTREAM) && fpOld === fp) return;
+  const why = fg.staleReason(FONTS, UPSTREAM, fpOld, fp);
+  if (!why) return;
+  mainLog('fonts: regenerating - ' + why);
   // Splash with the name of the program, what is going on and a progress bar (the window is painted by its own process, so it stays
   // alive while the main process scans the fonts; the drawing of the previews reports its progress through font-thumbs.js)
   const tx = dialogText.textsFor(settingsLang());

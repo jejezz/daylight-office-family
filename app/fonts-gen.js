@@ -322,12 +322,24 @@ function isCurrent(outDir, upstream) {
     return fs.readFileSync(path.join(outDir, SOURCE_FILE), 'utf8').trim() === sourceTag(upstream);
   } catch (e) { return false; }
 }
-// cheap "did the installed fonts change?" test: name, entry count and modification time of each top-level font folder
+// "did the installed fonts change?" test: hash of the name and size of every font file. A folder's modification time is NOT used:
+// it moves without any font changing (install then remove, font cache refresh), which redid the list for nothing.
 function fingerprint() {
-  return systemFontDirs().map((d) => {
-    try { const st = fs.statSync(d.dir); return d.dir + '|' + fs.readdirSync(d.dir).length + '|' + Math.round(st.mtimeMs); } catch (e) { return d.dir + '|-'; }
-  }).join('\n');
+  const lines = [];
+  for (const d of systemFontDirs()) {
+    const files = []; scanDir(d.dir, files, d.recursive);
+    for (const f of files) { try { lines.push(f.toLowerCase() + '|' + fs.statSync(f).size); } catch (e) { /* vanished while scanning */ } }
+  }
+  lines.sort();
+  return 'v2:' + lines.length + ':' + require('crypto').createHash('sha1').update(lines.join('\n')).digest('hex');
+}
+// why the list has to be made again ('' = it does not); only for the log
+function staleReason(outDir, upstream, fpOld, fp) {
+  if (!fs.existsSync(path.join(outDir, 'AllFonts.js'))) return 'first start (no font list)';
+  if (!isCurrent(outDir, upstream)) return 'editor tree or generator version changed (' + sourceTag(upstream) + ')';
+  if (fpOld !== fp) return 'installed fonts changed (' + (fpOld.startsWith('v2:') ? 'fingerprint differs' : 'old fingerprint format, one-time') + ')';
+  return '';
 }
 const markCurrent = (outDir, upstream) => fs.writeFileSync(path.join(outDir, SOURCE_FILE), sourceTag(upstream) + '\n');
 
-module.exports = { generate, writeAllFonts, buildInto, isCurrent, markCurrent, sourceTag, fingerprint, readFile, systemFontDirs, scanDir };
+module.exports = { generate, writeAllFonts, buildInto, isCurrent, markCurrent, sourceTag, fingerprint, staleReason, readFile, systemFontDirs, scanDir };
