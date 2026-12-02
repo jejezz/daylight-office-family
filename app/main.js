@@ -1049,8 +1049,11 @@ async function ensureFonts() {
   let fpOld = ''; try { fpOld = fs.readFileSync(fpFile, 'utf8'); } catch (e) { /* first start */ }
   const fp = fg.fingerprint();
   const why = fg.staleReason(FONTS, UPSTREAM, fpOld, fp);
-  if (!why) return;
+  if (!why) { scheduleSheets(20000); return; } // list is current: only missing preview sheets (made in the background)
   mainLog('fonts: regenerating - ' + why);
+  // Only the preview sheet this run will ask for is drawn while the splash is up (language of the settings, scale of the screen);
+  // the other nine come later in the background (scheduleSheets) and a request for one that is not there yet gets the nearest.
+  const first = fg.neededSheet(settingsLang(), screen.getPrimaryDisplay().scaleFactor);
   // Splash with the name of the program, what is going on and a progress bar (the window is painted by its own process, so it stays
   // alive while the main process scans the fonts; the drawing of the previews reports its progress through font-thumbs.js)
   const tx = dialogText.textsFor(settingsLang());
@@ -1067,15 +1070,35 @@ async function ensureFonts() {
   try {
     const t0 = Date.now();
     fs.mkdirSync(FONTS, { recursive: true });
+    fg.clearSheets(FONTS); // sheets follow the order of the list: those of the old list are wrong now
     const r = fg.buildInto(FONTS, UPSTREAM);
     setP(6, tx.fontsDraw); // the scan takes a second or two, the previews are the long part
     mainLog('fonts: ' + r.files.length + ' files, ' + r.infos.length + ' families in ' + (Date.now() - t0) + ' ms; ' + r.bad.length + ' unreadable');
-    const t = await require('./font-thumbs.js').renderThumbs(FONTS, undefined, (pr) => setP(6 + 94 * pr.f, tx.fontsDraw));
+    const t = await require('./font-thumbs.js').renderThumbs(FONTS, undefined, (pr) => setP(6 + 94 * pr.f, tx.fontsDraw), [first]);
     setP(100, tx.fontsDraw);
-    mainLog('fonts: ' + t.sheets.length + ' preview sheets, ' + t.failed + ' fonts refused by Chromium, ' + (Date.now() - t0) + ' ms in all');
+    mainLog('fonts: ' + t.sheets.length + ' preview sheet(s) (' + t.sheets.join(', ') + '), ' + t.failed + ' fonts refused by Chromium, ' + (Date.now() - t0) + ' ms in all');
     fg.markCurrent(FONTS, UPSTREAM);
     fs.writeFileSync(fpFile, fp);
+    scheduleSheets(20000);
   } catch (e) { mainLog('fonts: generation failed: ' + (e && e.stack || e)); } finally { try { splash.destroy(); } catch (e) { /* closed */ } }
+}
+// Draws the preview sheets that are missing (one hidden window, one job at a time) a while after the start, so the work does not
+// compete with opening the first document. Also asked for by the sheet server when an editor wants a sheet that is not there yet.
+let sheetsTimer = null, sheetsBusy = false;
+function scheduleSheets(delayMs) {
+  if (!x2t.PACKAGED || arg('fonts', '') || sheetsTimer || sheetsBusy) return;
+  sheetsTimer = setTimeout(async () => {
+    sheetsTimer = null;
+    const fg = require('./fonts-gen.js');
+    const miss = fg.sheetsMissing(FONTS);
+    if (!miss.length || !fg.isCurrent(FONTS, UPSTREAM)) return; // nothing to do, or the list itself is not ready (never draw for a half-made list)
+    sheetsBusy = true;
+    try {
+      const t0 = Date.now();
+      const t = await require('./font-thumbs.js').renderThumbs(FONTS, undefined, undefined, miss);
+      mainLog('fonts: background sheets ' + t.sheets.join(', ') + ' in ' + (Date.now() - t0) + ' ms');
+    } catch (e) { mainLog('fonts: background sheets failed: ' + (e && e.stack || e)); } finally { sheetsBusy = false; }
+  }, delayMs);
 }
 // The window of a session is gone: its work folder is not needed any more (a crash never gets here, that is the point).
 // A save that is still running keeps using the folder, so wait for it.
@@ -1171,7 +1194,16 @@ app.whenReady().then(async () => {
     let p = decodeURIComponent(req.url.slice(prefix.length).split('?')[0]);
     // font-list sprites: ascdesktop://fonts/fonts_thumbnail[_ea][@2x].png(.bin) -> file in the fonts cache folder
     // (the native app keeps them next to AllFonts.js; they are generated together with it)
-    if (/^fonts_thumbnail[A-Za-z0-9_@.]*\.png(\.bin)?$/.test(p)) p = path.join(FONTS, p);
+    if (/^fonts_thumbnail[A-Za-z0-9_@.]*\.png(\.bin)?$/.test(p)) {
+      // a sheet that is not made yet (other language / screen scale than at the start): serve the nearest one, make the missing ones
+      if (!fs.existsSync(path.join(FONTS, p))) {
+        const alt = require('./fonts-gen.js').fallbackSheet(FONTS, p);
+        mainLog('fonts: sheet ' + p + ' not made yet, serving ' + (alt || 'nothing'));
+        if (alt) p = alt;
+        scheduleSheets(2000);
+      }
+      p = path.join(FONTS, p);
+    }
     if (!fontPathAllowed(p) || !fs.existsSync(p)) {
       mainLog('ascdesktop font refused/missing ' + p);
       return new Response('not found', { status: 404 });

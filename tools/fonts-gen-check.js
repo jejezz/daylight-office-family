@@ -49,5 +49,18 @@ const png = enc.encodePng(30, 12, px);
 const idat = (() => { let o = 8; while (o < png.length) { const n = png.readUInt32BE(o); if (png.toString('latin1', o + 4, o + 8) === 'IDAT') return png.subarray(o + 8, o + 8 + n); o += 12 + n; } })();
 const raw = idat && zlib.inflateSync(idat);
 expect('thumbnail .png: size and alpha of a pixel survive', png.readUInt32BE(16) === 30 && png.readUInt32BE(20) === 12 && !!raw && raw.length === (30 * 4 + 1) * 12 && raw[1 + 5 * 4 + 3] === px[5] && raw[(30 * 4 + 1) + 1 + 10 * 4 + 3] === px[40]);
+// preview sheets on demand (fonts-gen.js): which sheet is needed, what is missing, what is served instead
+const os = require('os'), fsx = require('fs');
+expect('neededSheet: scale nearest to the screen, _ea for zh / ja / ko', gen.neededSheet('ko-KR', 1) === 'fonts_thumbnail_ea.png' && gen.neededSheet('en-US', 1.5) === 'fonts_thumbnail@1.5x.png' && gen.neededSheet('ja', 2.5) === 'fonts_thumbnail_ea@2x.png' && gen.neededSheet('de-DE', 1.1) === 'fonts_thumbnail.png' && gen.neededSheet('zh_CN', 1.2) === 'fonts_thumbnail_ea@1.25x.png' && gen.neededSheet('en', 1.125) === 'fonts_thumbnail.png' /* a tie: the lower scale, as ComboBoxFonts.js */);
+expect('allSheets: ten names', gen.allSheets().length === 10 && new Set(gen.allSheets()).size === 10);
+const td = fsx.mkdtempSync(path.join(os.tmpdir(), 'dlsheets-'));
+const put = (n) => { fsx.writeFileSync(path.join(td, n), 'x'); fsx.writeFileSync(path.join(td, n + '.bin'), 'x'); };
+expect('sheetsMissing: all ten in an empty folder', gen.sheetsMissing(td).length === 10);
+put('fonts_thumbnail_ea@2x.png'); fsx.writeFileSync(path.join(td, 'fonts_thumbnail.png'), 'x'); // the second one has no .bin: not complete
+expect('sheetsMissing: a sheet needs both files', gen.sheetsMissing(td).length === 9 && gen.sheetsMissing(td).includes('fonts_thumbnail.png') && !gen.sheetsMissing(td).includes('fonts_thumbnail_ea@2x.png'));
+expect('fallbackSheet: same language first, keeps .bin, nothing -> empty', gen.fallbackSheet(td, 'fonts_thumbnail_ea@1.25x.png.bin') === 'fonts_thumbnail_ea@2x.png.bin' && gen.fallbackSheet(td, 'fonts_thumbnail@1.5x.png') === 'fonts_thumbnail_ea@2x.png' && gen.fallbackSheet(td, 'x.png') === '');
+gen.clearSheets(td);
+expect('clearSheets removes every sheet file', fsx.readdirSync(td).length === 0 && gen.fallbackSheet(td, 'fonts_thumbnail.png') === '');
+fsx.rmSync(td, { recursive: true, force: true });
 console.log(fail ? 'FAILED: ' + fail : 'ALL PASS');
 process.exit(fail ? 1 : 0);

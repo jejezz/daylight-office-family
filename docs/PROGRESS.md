@@ -500,3 +500,10 @@
 - 수정: `app/fonts-gen.js` 지문을 "글꼴 파일 이름+크기 목록의 sha1" 로 변경(`v2:` 접두). `staleReason()` 추가, `app/main.js` `ensureFonts` 가 다시 만들 때 이유(첫 실행 / 업데이트 / 글꼴 변경)를 로그(`fonts: regenerating - ...`)에 남김.
 - 참고: 지문 형식이 바뀌어서 이 버전으로 올린 뒤 첫 시작에 한 번은 다시 만든다(로그에 "old fingerprint format, one-time"). 그 뒤로는 파일이 실제로 바뀔 때만.
 - 확인: 지문이 같은 상태에서 두 번 계산하면 같은 값, `node --check app/main.js` 통과. 앱 창은 띄우지 않았다.
+
+## 2026-12-02 - 글꼴 준비 시간 줄이기: 미리보기 시트를 필요한 것만 먼저
+- 배경: 준비 창이 15.6초(로그)였다. 시트 10장(배율 5 x 일반/동아시아)을 다 그리는데, 편집기는 실행마다 1장(화면 배율에 가장 가까운 것, 한·중·일이면 `_ea`)만 읽는다. `web-apps` 의 `ComboBoxFonts.js` 만 시트를 쓴다(조사 결과, 다른 곳 없음).
+- 변경: `ensureFonts` 는 이번 실행에 필요한 시트 1장(`fonts-gen.js neededSheet(설정 언어, 화면 배율)`)만 그려 준비 창을 닫고, 나머지는 20초 뒤 백그라운드로 채운다(`scheduleSheets`, 한 번에 하나). 목록을 다시 만들 때는 옛 시트를 지운다(`clearSheets`, 글꼴 순서가 바뀌면 시트가 틀리므로). 시트가 아직 없을 때 편집기가 요청하면 가장 가까운 시트를 대신 주고(`fallbackSheet`) 보충을 예약한다. `isCurrent` 는 더 이상 시트를 요구하지 않는다(시트는 `sheetsMissing` 로 따로).
+- `font-thumbs.html/.js`: `only`(시트 이름 목록)로 일부만 그린다. 파일은 임시 파일 + rename, `.bin` 을 마지막에 쓴다(서빙 중 반쯤 쓴 파일을 주지 않으려고). 점검 도구(`tools/gen-thumbs.js`, 체크아웃 `scripts/run.js`)는 그대로 10장 전부.
+- 확인: `tools/fonts-gen-check.js`(시트 선택·누락·대체·삭제 시험 추가), `tools/splash-check.js` ALL PASS, `npm run build` BUILD OK.
+- 확인 못 한 것: 실제 창에서 `only` 로 그리기, 시간 단축 폭(1.5초 안팎은 추정), 배율이 다른 모니터로 옮겼을 때의 대체 시트 표시. 설치본을 만들어 첫 실행 로그(`fonts: ... preview sheet(s)`, `background sheets`)로 확인해야 한다.
