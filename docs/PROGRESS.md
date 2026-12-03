@@ -507,3 +507,9 @@
 - `font-thumbs.html/.js`: `only`(시트 이름 목록)로 일부만 그린다. 파일은 임시 파일 + rename, `.bin` 을 마지막에 쓴다(서빙 중 반쯤 쓴 파일을 주지 않으려고). 점검 도구(`tools/gen-thumbs.js`, 체크아웃 `scripts/run.js`)는 그대로 10장 전부.
 - 확인: `tools/fonts-gen-check.js`(시트 선택·누락·대체·삭제 시험 추가), `tools/splash-check.js` ALL PASS, `npm run build` BUILD OK.
 - 확인 못 한 것: 실제 창에서 `only` 로 그리기, 시간 단축 폭(1.5초 안팎은 추정), 배율이 다른 모니터로 옮겼을 때의 대체 시트 표시. 설치본을 만들어 첫 실행 로그(`fonts: ... preview sheet(s)`, `background sheets`)로 확인해야 한다.
+
+## 2026-12-03 - GitHub Actions 자동 패키지 빌드 + 릴리즈
+- `.github/workflows/release.yml` 추가. `v*` 태그를 push 하면: (1) 태그가 `app/package.json` 버전과 같은지 확인 → (2) Windows(`windows-latest`)·macOS arm64(`macos-14`)에서 `npm run bootstrap` + `npm run distro` → (3) 설치 파일(exe, dmg)과 SHA256SUMS.txt 를 GitHub Release 로 올림. 릴리즈 노트는 `release-notes/<버전>.txt` 가 있으면 그것, 없으면 커밋 제목(`scripts/release-notes.js`). `-` 가 붙은 태그(v1.0.0-beta.1)는 pre-release.
+- 수동 실행(workflow_dispatch)은 빌드만 하고 Actions 의 artifact 로 14일 보관, 릴리즈는 만들지 않는다(시험용).
+- `external/`(공식 편집기 설치본 300 MB)는 고정 파일 해시로 캐시.
+- 확인 못 한 것: 실제 러너에서의 실행. 첫 실행은 workflow_dispatch 로 해 보는 것이 안전하다. 앱의 자동 업데이트(`app/updater.js`)는 brand.json 의 업데이트 서버를 보며 GitHub Release 를 직접 읽지 않는다 - 서버가 이 릴리즈를 가져가게 할지는 따로 정해야 한다. macOS dmg 는 ad-hoc 서명(공증 없음).

@@ -112,6 +112,15 @@ Python 3(Pillow, numpy)과 git 이 필요합니다. 설치 파일도 이 트리�
 - macOS: `dist/DaylightOffice-<버전>-mac-arm64.dmg`. ad hoc 서명이며 공증은 아직 없습니다. 다른 Mac 에서는 우클릭 > 열기 로 엽니다.
 - 설치본에 들어가는 앱 이름·버전은 `app/package.json`, 정보 화면의 "수정 날짜"는 `app/brand.json` 에 있습니다. 배포 전에 갱신하세요.
 
+### GitHub 자동 릴리즈
+
+`app/package.json` 버전을 올려 main 에 반영한 뒤 같은 버전의 태그를 push 하면 `.github/workflows/release.yml` 이 Windows·macOS 설치 파일을 만들어 GitHub Release 로 올립니다(태그와 `package.json` 버전이 다르면 중단). 릴리즈 노트는 `release-notes/<버전>.txt` 가 있으면 그것을 씁니다. Actions 탭의 Run workflow 로 수동 실행하면 릴리즈 없이 빌드만 해 시험할 수 있습니다.
+
+```
+git tag v0.3.3
+git push origin v0.3.3
+```
+
 ## 폴더
 
 | 경로 | 내용 |

@@ -1,0 +1,117 @@
+# Release: push a tag vX.Y.Z -> build the Windows installer and the macOS dmg -> create a GitHub Release.
+#   git tag v0.3.3 && git push origin v0.3.3
+# The tag must match "version" in app/package.json (checked first). Manual run (Actions tab -> Run workflow)
+# builds both packages and keeps them as workflow artifacts only; no release is made.
+name: release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        shell: bash
+        run: |
+          ver=$(node -p "require('./app/package.json').version")
+          echo "version=$ver" >> "$GITHUB_OUTPUT"
+          if [ "${GITHUB_REF_TYPE}" = "tag" ] && [ "${GITHUB_REF_NAME}" != "v$ver" ]; then
+            echo "::error::tag ${GITHUB_REF_NAME} does not match app/package.json version $ver"
+            exit 1
+          fi
+
+  package:
+    needs: check
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - os: windows-latest
+            name: windows-x64
+            pattern: DaylightOffice-Setup-*.exe
+          - os: macos-14          # Apple Silicon (arm64)
+            name: macos-arm64
+            pattern: DaylightOffice-*-mac-arm64.dmg
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0          # release notes are made from the git history
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      # the pinned official editor tree (about 300 MB download, verified by SHA-256); cached by the pin files
+      - uses: actions/cache@v4
+        with:
+          path: external
+          key: external-${{ matrix.name }}-${{ hashFiles('upstream-windows-x64.txt', 'upstream-macos-arm64.txt', 'scripts/prepare-upstream.js') }}
+
+      - name: bootstrap
+        run: npm run bootstrap
+
+      - name: distro (build + headless checks + package)
+        run: npm run distro
+
+      - name: collect
+        shell: bash
+        run: |
+          mkdir out
+          cp dist/${{ needs.check.outputs.version }}/${{ matrix.pattern }} out/
+          ls -l out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-${{ matrix.name }}
+          path: out/*
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: [check, package]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: pkgs
+          pattern: package-*
+          merge-multiple: true
+
+      - name: notes + checksums
+        shell: bash
+        run: |
+          ver='${{ needs.check.outputs.version }}'
+          (cd pkgs && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          # release-notes/<version>.txt (hand-written) wins; otherwise the commit subjects since the previous version bump
+          node scripts/release-notes.js --version "$ver" --out notes.txt
+
+      - name: create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          pre=""; case "$tag" in *-*) pre="--prerelease";; esac
+          gh release create "$tag" pkgs/* --title "Daylight Office ${tag#v}" --notes-file notes.txt --verify-tag $pre
