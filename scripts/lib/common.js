@@ -59,6 +59,10 @@ function electronPath() {
   } catch (e) { return ''; }
 }
 
+// GitHub's Windows runners start us from PowerShell 7 and leave its PSModulePath in the environment; Windows PowerShell 5.1 (every
+// powershell.exe we spawn) then cannot load its own modules (Get-AuthenticodeSignature ...). Without the variable it uses its default.
+if (WIN) delete process.env.PSModulePath;
+
 function npmCmd() { return WIN ? 'npm.cmd' : 'npm'; }
 // run a command with inherited output; returns the exit code (-1 when it could not start)
 function run(cmd, args, o) {

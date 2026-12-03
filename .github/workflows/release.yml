@@ -38,7 +38,7 @@ jobs:
           - os: windows-latest
             name: windows-x64
             pattern: DaylightOffice-Setup-*.exe
-          - os: macos-14          # Apple Silicon (arm64)
+          - os: macos-15          # Apple Silicon (arm64)
             name: macos-arm64
             pattern: DaylightOffice-*-mac-arm64.dmg
     runs-on: ${{ matrix.os }}
