@@ -141,6 +141,7 @@ git push origin v0.3.3
 ## 문서
 
 - 작업 규칙: [CLAUDE.md](CLAUDE.md)
+- 릴리즈 방법: [docs/RELEASE.md](docs/RELEASE.md)
 - 진행 기록: [docs/PROGRESS.md](docs/PROGRESS.md)
 - 인수인계: [docs/HANDOVER.md](docs/HANDOVER.md)
 - 브리지 함수 목록: [docs/BRIDGE-INVENTORY.md](docs/BRIDGE-INVENTORY.md)
