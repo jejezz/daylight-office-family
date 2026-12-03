@@ -513,3 +513,7 @@
 - 수동 실행(workflow_dispatch)은 빌드만 하고 Actions 의 artifact 로 14일 보관, 릴리즈는 만들지 않는다(시험용).
 - `external/`(공식 편집기 설치본 300 MB)는 고정 파일 해시로 캐시.
 - 확인 못 한 것: 실제 러너에서의 실행. 첫 실행은 workflow_dispatch 로 해 보는 것이 안전하다. 앱의 자동 업데이트(`app/updater.js`)는 brand.json 의 업데이트 서버를 보며 GitHub Release 를 직접 읽지 않는다 - 서버가 이 릴리즈를 가져가게 할지는 따로 정해야 한다. macOS dmg 는 ad-hoc 서명(공증 없음).
+
+## 2026-12-03 - 0.3.3 릴리즈 준비
+- 버전 0.3.2 -> 0.3.3 (`app/package.json`, `app/package-lock.json`), 정보 화면 수정 날짜 2026-12-03(`app/brand.json`), 릴리즈 노트 `release-notes/0.3.3.txt`. 태그 `v0.3.3` push 로 `release.yml` 이 설치 파일을 만들어 Release 로 올린다.
+- 수동 실행 시험에서 고친 것: Windows 러너의 `PSModulePath`(PowerShell 7 값) 때문에 5.1 이 서명 확인 모듈을 못 불러오던 문제(`scripts/lib/common.js` 에서 제거), macOS 러너 `macos-14` 미지원 -> `macos-15`.
