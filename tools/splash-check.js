@@ -39,7 +39,7 @@ expect('settingsLang reads settings.json of the user data folder and falls back 
 
 // ---- progress from the preview page to main
 expect('font-thumbs.html reports progress (throttled, last one always) for loading the fonts and for every sheet', /thumbs:progress:/.test(thumbsHtml) && /t - lastSent > 80/.test(thumbsHtml) && /progress\(LOAD \* /.test(thumbsHtml) && /sheetsDone \+= W\[si\]/.test(thumbsHtml));
-expect('font-thumbs.js passes {f: 0..1} to onProgress and removes its listeners at the end', /function renderThumbs\(dir, timeoutMs, onProgress\)/.test(thumbsJs) && /Math\.max\(0, Math\.min\(1,/.test(thumbsJs) && /removeAllListeners\(progressChannel\)/.test(thumbsJs));
+expect('font-thumbs.js passes {f: 0..1} to onProgress and removes its listeners at the end', /function renderThumbs\(dir, timeoutMs, onProgress, only\)/.test(thumbsJs) && /Math\.max\(0, Math\.min\(1,/.test(thumbsJs) && /removeAllListeners\(progressChannel\)/.test(thumbsJs));
 // the weights of the page: loading 40 %, sheets 60 % weighted by size; the sum of the shares ends at 1
 const SCALES = ['', '@1.25x', '@1.5x', '@1.75x', '@2x'];
 const W = SCALES.map((s) => { const k = s ? parseFloat(s.slice(1)) : 1; return k * k; }), WSUM = 2 * W.reduce((a, b) => a + b, 0);

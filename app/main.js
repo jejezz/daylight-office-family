@@ -110,7 +110,15 @@ async function convertToBin(file) {
   let r;
   if (kind.raw) { // no conversion: the file itself is the document data
     try { fs.copyFileSync(file, bin); r = { code: 0, stdout: '', stderr: '' }; } catch (e) { r = { code: 1, stdout: '', stderr: String(e.message) }; }
-  } else r = await x2t.runX2t({ from: file, to: bin, format: kind.canvas, tempDir: path.join(work, 'tmp'), fontsDir: FONTS, upstream: UPSTREAM, timeoutMs: kind.hwp ? hwpTimeoutMs(file) : 0 });
+  } else {
+    // x2t converts a copy in the work folder, not the file itself: x2t opens its input without allowing other writers, so a file
+    // that is open in Excel / Word (they keep it open for writing) fails with exit 89. Node's copy reads with sharing allowed and
+    // works on such a file (measured on an xlsx open in Excel). The copy keeps the extension and is removed after the conversion.
+    const src = path.join(work, 'source.' + ext);
+    try { fs.copyFileSync(file, src); } catch (e) { mainLog('convert: cannot copy ' + file + ': ' + e.message); return { ok: false, work, bin, kind, ext, msg: String(e.message) }; }
+    r = await x2t.runX2t({ from: src, to: bin, format: kind.canvas, tempDir: path.join(work, 'tmp'), fontsDir: FONTS, upstream: UPSTREAM, timeoutMs: kind.hwp ? hwpTimeoutMs(file) : 0 });
+    try { fs.unlinkSync(src); } catch (e) { /* x2t still holding it after a timeout: the work folder goes later */ }
+  }
   const ok = r.code === 0 && fs.existsSync(bin);
   mainLog('convert ' + file + ' -> exit=' + r.code + ' bin=' + ok + (ok ? '' : ' ' + (r.stdout + r.stderr).slice(0, 300)));
   return { ok, work, bin, kind, ext, msg: ok ? '' : (kind.hwp ? dialogTexts().hwpFailedDetail + '\n\n' : '') + 'x2t exit ' + r.code };
@@ -323,6 +331,17 @@ function saveForClose(win, s) {
   });
 }
 
+// Turns the editor's "Saving..." overlay off (on=false) or back on, in the frame that asked to save.
+async function saveOverlay(e, on) {
+  const fr = e.senderFrame || (e.sender && e.sender.mainFrame);
+  if (!fr) return;
+  const fn = on ? 'sync_StartAction' : 'sync_EndAction';
+  try {
+    await fr.executeJavaScript('(function(){var a=window.Asc,ed=a&&(a.editor||a["editor"])||window.editor;' +
+      'if(ed&&ed.' + fn + ')ed.' + fn + '(a.c_oAscAsyncActionType.BlockInteraction,a.c_oAscAsyncAction.Save);})()');
+  } catch (err) { mainLog('save: overlay ' + (on ? 'on' : 'off') + ' failed: ' + err.message); }
+}
+
 async function protoSave(e, o) {
   const s = sessions.get(e.sender.id);
   if (!s) return { error: 2, msg: 'no session' };
@@ -341,10 +360,18 @@ async function protoSave(e, o) {
       const offered = forced ? list.filter((f) => f.code === forced) : list;
       const base = path.basename(s.source, path.extname(s.source));
       const startExt = (offered.find((f) => f.ext === s.ext) || offered[0] || { ext: s.ext }).ext;
-      const r = await dialog.showSaveDialog(BrowserWindow.fromWebContents(e.sender), {
-        defaultPath: path.join(s.isNew ? app.getPath('documents') : path.dirname(s.source), base + '.' + startExt),
-        filters: (offered.length ? offered : list).map((f) => ({ name: f.name, extensions: [f.ext] })),
-      });
+      // The editor starts its "Saving..." blocking action (sync_StartAction(BlockInteraction, Save), sdkjs */Local/api.js
+      // DesktopOfflineAppDocumentStartSave) BEFORE it asks us to save, so the overlay showed while the user was still choosing a
+      // file name. End it while the dialog is open and start it again afterwards (also on cancel: DesktopOfflineAppDocumentEndSave
+      // then ends it once, as the editor expects).
+      await saveOverlay(e, false);
+      let r;
+      try {
+        r = await dialog.showSaveDialog(BrowserWindow.fromWebContents(e.sender), {
+          defaultPath: path.join(s.isNew ? app.getPath('documents') : path.dirname(s.source), base + '.' + startExt),
+          filters: (offered.length ? offered : list).map((f) => ({ name: f.name, extensions: [f.ext] })),
+        });
+      } finally { await saveOverlay(e, true); }
       mainLog('save-dialog -> ' + (r.canceled ? 'canceled' : r.filePath));
       if (r.canceled || !r.filePath) return { error: CANCEL_SAVE, canceled: true };
       target = r.filePath;
@@ -390,6 +417,11 @@ async function protoSave(e, o) {
     }
     if (!ok) { try { fs.unlinkSync(part); } catch (e5) { /* ignore */ } }
     mainLog('save: x2t exit=' + r.code + ' ok=' + ok + ' ' + (ok ? '' : (r.stdout + r.stderr).slice(0, 300)));
+    // A document exported to PDF opens in the system's default PDF app, like "Open file after publishing" in Office
+    // (setting "openPdfAfterExport", on by default; a PDF saved from the PDF editor is the document itself and is not opened).
+    if (ok && fmt === 513 && s.kind.doctype !== 'pdf' && !(startSvc && startSvc.settings.openPdfAfterExport === false)) {
+      shell.openPath(target).then((err) => mainLog('save: open exported PDF -> ' + (err || 'ok')));
+    }
     let setSource = null;
     if (ok && (isSaveAs || forced || !canSaveCurrent || s.isNew)) {
       // the saved file becomes the document (a PDF is only an export: the editable document stays as it was)
@@ -1016,7 +1048,12 @@ async function ensureFonts() {
   const fpFile = path.join(FONTS, 'fonts-fingerprint.txt');
   let fpOld = ''; try { fpOld = fs.readFileSync(fpFile, 'utf8'); } catch (e) { /* first start */ }
   const fp = fg.fingerprint();
-  if (fg.isCurrent(FONTS, UPSTREAM) && fpOld === fp) return;
+  const why = fg.staleReason(FONTS, UPSTREAM, fpOld, fp);
+  if (!why) { scheduleSheets(20000); return; } // list is current: only missing preview sheets (made in the background)
+  mainLog('fonts: regenerating - ' + why);
+  // Only the preview sheet this run will ask for is drawn while the splash is up (language of the settings, scale of the screen);
+  // the other nine come later in the background (scheduleSheets) and a request for one that is not there yet gets the nearest.
+  const first = fg.neededSheet(settingsLang(), screen.getPrimaryDisplay().scaleFactor);
   // Splash with the name of the program, what is going on and a progress bar (the window is painted by its own process, so it stays
   // alive while the main process scans the fonts; the drawing of the previews reports its progress through font-thumbs.js)
   const tx = dialogText.textsFor(settingsLang());
@@ -1033,15 +1070,35 @@ async function ensureFonts() {
   try {
     const t0 = Date.now();
     fs.mkdirSync(FONTS, { recursive: true });
+    fg.clearSheets(FONTS); // sheets follow the order of the list: those of the old list are wrong now
     const r = fg.buildInto(FONTS, UPSTREAM);
     setP(6, tx.fontsDraw); // the scan takes a second or two, the previews are the long part
     mainLog('fonts: ' + r.files.length + ' files, ' + r.infos.length + ' families in ' + (Date.now() - t0) + ' ms; ' + r.bad.length + ' unreadable');
-    const t = await require('./font-thumbs.js').renderThumbs(FONTS, undefined, (pr) => setP(6 + 94 * pr.f, tx.fontsDraw));
+    const t = await require('./font-thumbs.js').renderThumbs(FONTS, undefined, (pr) => setP(6 + 94 * pr.f, tx.fontsDraw), [first]);
     setP(100, tx.fontsDraw);
-    mainLog('fonts: ' + t.sheets.length + ' preview sheets, ' + t.failed + ' fonts refused by Chromium, ' + (Date.now() - t0) + ' ms in all');
+    mainLog('fonts: ' + t.sheets.length + ' preview sheet(s) (' + t.sheets.join(', ') + '), ' + t.failed + ' fonts refused by Chromium, ' + (Date.now() - t0) + ' ms in all');
     fg.markCurrent(FONTS, UPSTREAM);
     fs.writeFileSync(fpFile, fp);
+    scheduleSheets(20000);
   } catch (e) { mainLog('fonts: generation failed: ' + (e && e.stack || e)); } finally { try { splash.destroy(); } catch (e) { /* closed */ } }
+}
+// Draws the preview sheets that are missing (one hidden window, one job at a time) a while after the start, so the work does not
+// compete with opening the first document. Also asked for by the sheet server when an editor wants a sheet that is not there yet.
+let sheetsTimer = null, sheetsBusy = false;
+function scheduleSheets(delayMs) {
+  if (!x2t.PACKAGED || arg('fonts', '') || sheetsTimer || sheetsBusy) return;
+  sheetsTimer = setTimeout(async () => {
+    sheetsTimer = null;
+    const fg = require('./fonts-gen.js');
+    const miss = fg.sheetsMissing(FONTS);
+    if (!miss.length || !fg.isCurrent(FONTS, UPSTREAM)) return; // nothing to do, or the list itself is not ready (never draw for a half-made list)
+    sheetsBusy = true;
+    try {
+      const t0 = Date.now();
+      const t = await require('./font-thumbs.js').renderThumbs(FONTS, undefined, undefined, miss);
+      mainLog('fonts: background sheets ' + t.sheets.join(', ') + ' in ' + (Date.now() - t0) + ' ms');
+    } catch (e) { mainLog('fonts: background sheets failed: ' + (e && e.stack || e)); } finally { sheetsBusy = false; }
+  }, delayMs);
 }
 // The window of a session is gone: its work folder is not needed any more (a crash never gets here, that is the point).
 // A save that is still running keeps using the folder, so wait for it.
@@ -1137,7 +1194,16 @@ app.whenReady().then(async () => {
     let p = decodeURIComponent(req.url.slice(prefix.length).split('?')[0]);
     // font-list sprites: ascdesktop://fonts/fonts_thumbnail[_ea][@2x].png(.bin) -> file in the fonts cache folder
     // (the native app keeps them next to AllFonts.js; they are generated together with it)
-    if (/^fonts_thumbnail[A-Za-z0-9_@.]*\.png(\.bin)?$/.test(p)) p = path.join(FONTS, p);
+    if (/^fonts_thumbnail[A-Za-z0-9_@.]*\.png(\.bin)?$/.test(p)) {
+      // a sheet that is not made yet (other language / screen scale than at the start): serve the nearest one, make the missing ones
+      if (!fs.existsSync(path.join(FONTS, p))) {
+        const alt = require('./fonts-gen.js').fallbackSheet(FONTS, p);
+        mainLog('fonts: sheet ' + p + ' not made yet, serving ' + (alt || 'nothing'));
+        if (alt) p = alt;
+        scheduleSheets(2000);
+      }
+      p = path.join(FONTS, p);
+    }
     if (!fontPathAllowed(p) || !fs.existsSync(p)) {
       mainLog('ascdesktop font refused/missing ' + p);
       return new Response('not found', { status: 404 });

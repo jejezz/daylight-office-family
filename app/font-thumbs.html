@@ -7,6 +7,8 @@ const Q = new URLSearchParams(location.search);
 const enc = require('./font-thumbs-enc.js');
 const dir = Q.get('dir');
 const TOKEN = Q.get('token');
+// only (optional, JSON array of sheet names): draw just these sheets; without it all ten
+const ONLY = Q.get('only') ? new Set(JSON.parse(Q.get('only'))) : null;
 const BASE_W = 300, BASE_H = 28, SCALES = ['', '@1.25x', '@1.5x', '@1.75x', '@2x'];
 const win = {};
 vm.runInNewContext(fs.readFileSync(path.join(dir, 'AllFonts.js'), 'utf8').replace(/^﻿/, ''), { window: win });
@@ -19,7 +21,9 @@ let lastSent = 0;
 const progress = (f) => { const t = performance.now(); if (f >= 1 || t - lastSent > 80) { lastSent = t; ipcRenderer.send('thumbs:progress:' + TOKEN, { f: Math.min(1, f) }); } };
 const LOAD = 0.4;                                   // share of the loading of the fonts
 const W = SCALES.map((s) => { const k = s ? parseFloat(s.slice(1)) : 1; return k * k; });  // cost of a sheet ~ its size
-const WSUM = 2 * W.reduce((a, b) => a + b, 0);
+const sheetOf = (ea, suf) => 'fonts_thumbnail' + (ea ? '_ea' : '') + suf + '.png';
+let WSUM = 0; for (const ea of [false, true]) SCALES.forEach((suf, si) => { if (!ONLY || ONLY.has(sheetOf(ea, suf))) WSUM += W[si]; });
+WSUM = WSUM || 1;
 
 async function main() {
   const t0 = performance.now();
@@ -40,6 +44,8 @@ async function main() {
   const report = { fonts: infos.length, failed, bad, sheets: [] };
   for (const ea of [false, true]) {
     for (const [si, suf] of SCALES.entries()) {
+      const name = sheetOf(ea, suf);
+      if (ONLY && !ONLY.has(name)) continue;
       const s = suf ? parseFloat(suf.slice(1)) : 1, w = Math.round(BASE_W * s), h = Math.round(BASE_H * s);
       const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
       const ctx = cv.getContext('2d', { willReadFrequently: true });
@@ -54,9 +60,10 @@ async function main() {
         for (let p = 0; p < w * h; p++) alpha[i * w * h + p] = d[p * 4 + 3];
         if (i % 20 === 0) progress(LOAD + (1 - LOAD) * (sheetsDone + (i + 1) / infos.length * W[si]) / WSUM);
       });
-      const name = 'fonts_thumbnail' + (ea ? '_ea' : '') + suf + '.png';
-      fs.writeFileSync(path.join(dir, name + '.bin'), enc.encodeBin(w, h, infos.length, alpha));
-      fs.writeFileSync(path.join(dir, name), enc.encodePng(w, h * infos.length, alpha));
+      // temp file + rename (the main process may serve a sheet while this runs); the .bin goes last: it is what the editor loads
+      const put = (f, data) => { fs.writeFileSync(path.join(dir, f + '.tmp'), data); fs.renameSync(path.join(dir, f + '.tmp'), path.join(dir, f)); };
+      put(name, enc.encodePng(w, h * infos.length, alpha));
+      put(name + '.bin', enc.encodeBin(w, h, infos.length, alpha));
       report.sheets.push(name);
       sheetsDone += W[si];
       progress(LOAD + (1 - LOAD) * sheetsDone / WSUM);

@@ -315,19 +315,64 @@ const SOURCE_FILE = 'fonts-source.txt';
 const GEN_VERSION = 3; // 3: weights of one family (Apple SD Gothic Neo ...) become their own families
 const sourceTag = (upstream) => upstream + '|gen' + GEN_VERSION;
 // true when outDir holds a complete, current font list for this editor tree
+// (the preview sheets are NOT part of this test: they are made on demand, see sheetsMissing / neededSheet below)
 function isCurrent(outDir, upstream) {
   try {
-    const need = ['AllFonts.js', 'font_selection.bin', 'fonts_thumbnail.png.bin', 'fonts_thumbnail_ea@2x.png.bin'];
+    const need = ['AllFonts.js', 'font_selection.bin'];
     if (!need.every((f) => fs.existsSync(path.join(outDir, f)))) return false;
     return fs.readFileSync(path.join(outDir, SOURCE_FILE), 'utf8').trim() === sourceTag(upstream);
   } catch (e) { return false; }
 }
-// cheap "did the installed fonts change?" test: name, entry count and modification time of each top-level font folder
+// "did the installed fonts change?" test: hash of the name and size of every font file. A folder's modification time is NOT used:
+// it moves without any font changing (install then remove, font cache refresh), which redid the list for nothing.
 function fingerprint() {
-  return systemFontDirs().map((d) => {
-    try { const st = fs.statSync(d.dir); return d.dir + '|' + fs.readdirSync(d.dir).length + '|' + Math.round(st.mtimeMs); } catch (e) { return d.dir + '|-'; }
-  }).join('\n');
+  const lines = [];
+  for (const d of systemFontDirs()) {
+    const files = []; scanDir(d.dir, files, d.recursive);
+    for (const f of files) { try { lines.push(f.toLowerCase() + '|' + fs.statSync(f).size); } catch (e) { /* vanished while scanning */ } }
+  }
+  lines.sort();
+  return 'v2:' + lines.length + ':' + require('crypto').createHash('sha1').update(lines.join('\n')).digest('hex');
+}
+// ---- preview sheets (fonts_thumbnail[_ea][@scale].png + .png.bin) ----
+// The editor reads ONE sheet per run: the scale nearest to its pixel ratio, and the _ea (East-Asian: zh / ja / ko, localized names) one
+// for those UI languages. So only that one is made before the program starts; the others are filled in later in the background.
+// A sheet is valid only for the list it was drawn for: it is deleted when the list is made again (clearSheets).
+const SHEET_SCALES = [1, 1.25, 1.5, 1.75, 2];
+const sheetName = (ea, scale) => 'fonts_thumbnail' + (ea ? '_ea' : '') + (scale === 1 ? '' : '@' + scale + 'x') + '.png';
+const allSheets = () => [false, true].flatMap((ea) => SHEET_SCALES.map((s) => sheetName(ea, s)));
+const isEaLang = (lang) => /^(zh|ja|ko)([-_]|$)/i.test(String(lang || ''));
+// sheet the editor will ask for: same choice as ComboBoxFonts.js (first nearest scale wins)
+function neededSheet(lang, ratio) {
+  let best = SHEET_SCALES[0];
+  for (const s of SHEET_SCALES) if (Math.abs(ratio - s) < Math.abs(ratio - best) - 0.0001) best = s;
+  return sheetName(isEaLang(lang), best);
+}
+const sheetExists = (dir, name) => fs.existsSync(path.join(dir, name)) && fs.existsSync(path.join(dir, name + '.bin'));
+const sheetsMissing = (dir) => allSheets().filter((n) => !sheetExists(dir, n));
+function clearSheets(dir) {
+  let ents = []; try { ents = fs.readdirSync(dir); } catch (e) { return; }
+  for (const f of ents) if (/^fonts_thumbnail[A-Za-z0-9_@.]*\.png(\.bin|\.tmp)?$/.test(f)) { try { fs.unlinkSync(path.join(dir, f)); } catch (e) { /* in use */ } }
+}
+// file name asked for (fonts_thumbnail_ea@2x.png[.bin]) -> an existing sheet to serve instead, or '' (none at all).
+// Same language first (nearest scale), else the other one: a sheet of another scale is only scaled by the browser.
+function fallbackSheet(dir, asked) {
+  const m = /^fonts_thumbnail(_ea)?(?:@([\d.]+)x)?\.png(\.bin)?$/.exec(asked);
+  if (!m) return '';
+  const want = m[2] ? parseFloat(m[2]) : 1, ext = m[3] || '';
+  for (const ea of [!!m[1], !m[1]]) {
+    const have = SHEET_SCALES.filter((s) => sheetExists(dir, sheetName(ea, s))).sort((a, b) => Math.abs(a - want) - Math.abs(b - want));
+    if (have.length) return sheetName(ea, have[0]) + ext;
+  }
+  return '';
+}
+// why the list has to be made again ('' = it does not); only for the log
+function staleReason(outDir, upstream, fpOld, fp) {
+  if (!fs.existsSync(path.join(outDir, 'AllFonts.js'))) return 'first start (no font list)';
+  if (!isCurrent(outDir, upstream)) return 'editor tree or generator version changed (' + sourceTag(upstream) + ')';
+  if (fpOld !== fp) return 'installed fonts changed (' + (fpOld.startsWith('v2:') ? 'fingerprint differs' : 'old fingerprint format, one-time') + ')';
+  return '';
 }
 const markCurrent = (outDir, upstream) => fs.writeFileSync(path.join(outDir, SOURCE_FILE), sourceTag(upstream) + '\n');
 
-module.exports = { generate, writeAllFonts, buildInto, isCurrent, markCurrent, sourceTag, fingerprint, readFile, systemFontDirs, scanDir };
+module.exports = { generate, writeAllFonts, buildInto, isCurrent, markCurrent, sourceTag, fingerprint, staleReason, SHEET_SCALES, sheetName, allSheets, neededSheet, sheetsMissing, clearSheets, fallbackSheet, readFile, systemFontDirs, scanDir };

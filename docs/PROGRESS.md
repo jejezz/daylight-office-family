@@ -449,6 +449,35 @@
 - 확인: `npm run build` BUILD OK(3단계 헤드리스 시험 전부 + 5단계 subtotal-check ALL PASS). subtotal-check 의 항목: 대화상자 기본값, 합계 결과(이름·수식·값), 행 전체 이동, 실행 취소 한 번에 원상복구, 다시 실행, 개수로 대치, 모두 제거, 데이터 탭 단추·대화상자 열림(열 3개, 마지막 열 체크, 모두 제거 단추)·취소, x2t 저장, 저장 파일의 윤곽 수준 `[0,2,2,1,2,2,2,1,2,1,0,-,0]` 과 SUBTOTAL 수식 4개.
 - 아직 안 한 것: 대화상자에서 "확인"을 눌러 적용하는 경로(엔진 호출은 시험됨, 단추 연결은 눈으로 확인 필요), 중첩 부분합(대치 끄기), 표·피벗 오류 메시지, "그룹 사이 페이지 나누기"·"요약을 데이터 위에 표시" 옵션(만들지 않음), Excel 에서 저장 파일 열어 보기. 앱 창은 띄우지 않았다.
 
+## 2026-12-01 - 스프레드시트 PDF 내보내기 실패 (인쇄 영역)
+- 증상: 인쇄 영역이 있는 xlsx 를 "PDF 로 저장" 하면 "이 파일을 저장하거나 생성할 수 없습니다" 경고. 같은 파일은 MS Office 에서 내보내진다. 로그: `save: x2t exit=80 TypeError: Cannot read property '0' of undefined`.
+- 원인: 편집기가 넘기는 인쇄 옵션(`spreadsheetLayout.sheetsProps[i].pageSetup.printArea`)에 인쇄 영역이 정의된 이름의 JSON 복사본(`{name, ref, sheetId, ...}`)으로 들어 있고, x2t 안의 엔진(`asc_nativePrint` -> `setJson` -> `calcPagesPrint`)이 이 평범한 객체를 다루지 못해 죽는다. 인쇄 영역이 있는 시트면 무조건 재현된다(받아 둔 upstream 엔진도, 다시 빌드한 엔진도 같다). 인쇄도 같은 경로라 같은 영향을 받는다.
+- 수정(`app/x2t.js` `fixJsonParams`): x2t 에 넘기기 전에 객체인 `printArea` 만 지운다. 그러면 엔진이 문서 자체의 Print_Area(편집 중 바꾼 것도 변경 내역으로 반영됨)를 쓴다. `printArea: false`(인쇄 영역 없음)는 그대로 둔다. 내보내기와 인쇄 둘 다 `buildParams` 를 거치므로 한 곳에서 고쳤다.
+- 확인: 새 시험 `node tools\print-area-check.js` (`tests\make-print-area-xlsx.py` 로 200행 + 인쇄 영역 A1:C20 문서를 만든다): 원래 옵션은 여전히 exit 80, 고친 옵션은 1쪽(인쇄 영역 유지), 인쇄 영역 무시면 4쪽. 사용자 파일(시트 3개)은 build\app 의 x2t 로 3쪽 PDF 가 나온다. 앱 창에서 직접 내보내 본 것은 아니다(편집기가 보내는 옵션 원문은 로그에서 잘려 비슷하게 재구성했다).
+
+## 2026-12-01 - Excel 에서 열려 있는 파일을 열지 못함 (x2t exit 89)
+- 증상: "파일을 열 수 없습니다 ... x2t exit 89". 같은 파일의 복사본은 열린다.
+- 원인: 그 파일이 Excel 에서 열려 있었다. Excel 은 파일을 쓰기 공유로 잡고 있고, x2t 는 입력을 다른 쓰기 공유 없이 열어서 실패한다(PowerShell 로 확인: 공유 Read 로 열기 실패, 공유 ReadWrite 로 열기 성공).
+- 수정(`app/main.js` `convertToBin`): 원본을 작업 폴더에 `source.<확장자>` 로 복사(Node 의 복사는 공유를 허용해 읽는다)한 뒤 그 복사본을 x2t 로 변환하고, 끝나면 복사본을 지운다.
+- 확인: Excel 이 연 상태의 파일을 Node 로 복사해 build\app 의 x2t 로 변환 -> exit 0. `npm run build` 통과. 앱 창에서 열어 본 것은 아니다. Excel 이 쥐고 있는 동안 같은 파일에 저장(덮어쓰기)하는 것은 여전히 실패한다(Excel 이 쓰기를 막는다).
+
+## 2026-12-01 - 스프레드시트가 로딩 화면에서 멈춤 (부품 의존성 누락, web-apps 0006)
+- 증상: 파일 변환은 성공(exit 0)했는데 편집기가 뼈대 화면에서 멈춘다. 로그: `TextareaField.js:46 Cannot read properties of undefined (reading 'extend')`. 같은 파일이 이전 실행에서는 열렸다.
+- 원인: 편집기(`app.js`)는 UI 소스 파일을 RequireJS 로 하나씩 읽는다. `common/main/lib/component` 의 8개 부품(AceEditor, ColorPaletteExt, ComboBoxDataView, HSBColorPicker, MaskedField, MonacoEditor, TableStyler, TextareaField)은 `Common.UI.BaseView` 를 상속하는데 의존성을 `define([])` 로 비워 둬서, 읽는 순서에 따라 BaseView 보다 먼저 실행되면 죽는다. 타이밍 문제라 가끔만 재현된다(업스트림 그대로의 결함).
+- 수정: `patches/web-apps/0006-component-baseview-deps.patch` 가 8개 파일에 의존성 `common/main/lib/component/BaseView` 를 적는다.
+- 확인: 새 시험 `node tools\component-deps-check.js` — 원본 트리는 8개 FAIL, `npm run build` 후 build\app 은 ALL PASS. 타이밍 문제라 앱 창에서 "이제 안 멈춘다" 를 재현으로 증명하지는 못했다.
+
+## 2026-12-01 - "다른 이름으로 저장" 창이 열린 동안 "저장 중" 표시가 뜸
+- 증상: PDF 로 저장(다른 이름으로 저장)을 고르면 파일 이름을 고르는 동안 이미 "스프레드시트 저장 중" 표시가 문서 위에 떠 있다.
+- 원인: 엔진(`sdkjs/*/Local/api.js` `DesktopOfflineAppDocumentStartSave`)이 저장을 요청하기 **전에** `sync_StartAction(BlockInteraction, Save)` 를 켠다. 셸은 그 요청 안에서 저장 창을 띄우므로 창이 열린 내내 표시가 남는다.
+- 수정(`app/main.js` `saveOverlay`): 저장 창을 띄우기 직전에 요청한 프레임에서 `sync_EndAction` 으로 끄고, 창이 닫히면(취소 포함) `sync_StartAction` 으로 다시 켠다. 끝나면 엔진의 `DesktopOfflineAppDocumentEndSave` 가 평소대로 한 번 끈다. 문서·스프레드시트·프레젠테이션·PDF 모두 같은 호출이다.
+- 확인: `node --check`, `npm run build` 통과. 앱 창에서 직접 본 것은 아니다(사용자 확인 필요).
+
+## 2026-12-01 - PDF 로 내보낸 뒤 바로 열기 (설정)
+- 요청: MS Office 의 "게시 후 파일 열기" 처럼, PDF 내보내기가 성공하면 그 PDF 를 곧바로 연다.
+- 구현: `app/main.js` `protoSave` 가 문서·스프레드시트·프레젠테이션을 PDF(513)로 저장하는 데 성공하면 `shell.openPath` 로 시스템 기본 PDF 앱에서 연다(PDF 편집기에서 저장한 PDF 는 그 문서 자체라 열지 않는다). 설정 `openPdfAfterExport`(기본 켜짐)를 `app/start.js` 에 저장하고, 설정 창(`start.html`/`start-page.js`)에 체크 상자 "내보낸 PDF 를 바로 열기 (기본 PDF 앱)" 를 8개 언어로 추가.
+- 확인: `tools/start-check.js` 에 기본값·끄기·유지 시험 추가, ALL PASS. `npm run build` 통과. 앱 창에서 직접 본 것은 아니다.
+
 ## 2026-12-02 - preparing the repository for public release
 - Added `LICENSE` (GNU AGPL v3, unmodified text from gnu.org); the upstream's additional terms stay in `app/NOTICE.txt` and the About window.
 - Seoul Namsan font files must not be redistributed: removed from the repo, `assets/fonts/seoul-namsan/README.md` keeps the link (https://www.seoul.go.kr/seoul/font.do), `*.ttf`/`*.otf` there are git-ignored. `npm run distro` / `tools/package.ps1` no longer copy it, `tools/theme/apply.py` uses the files only when a developer placed them, NOTICE and brand credits updated. The font list entry appears only when the files exist.
@@ -459,3 +488,28 @@
 - Seoul Namsan cannot be redistributed, so the interface font is now Gowun Dodum (`assets/fonts/gowun-dodum/`, OFL.txt next to it) for the same look on every OS. It is the default when its file is found (setting empty -> `effectiveUiFont()` in app/main.js); the settings list has "Gowun Dodum (Daylight default)" and "OS system font" (value `system-ui`). The branded editor tree (tools/theme/apply.py) puts it first in the editors' font stack and ships it in `fonts/`; `npm run distro` / tools/package.ps1 copy it (+ licence) into the package for a stock tree too.
 - One weight only: bold text is synthesized by the browser. Compare sheet of candidates: _fontcompare/font-compare.pdf (kept outside the repo).
 - Checked on macOS: `npm run build` ALL PASS with the new font (needs `npm run bootstrap` first for build/fonts-own). NOT checked in a window: how the start page, dialogs and editors look; Windows.
+
+## 2026-12-02 - 새 저장소(daylight-office-family)로 이전, 로컬 작업 합침
+- 새 origin `https://github.com/jejezz/daylight-office-family.git` 은 서울남산체를 이력에서 빼려고 다시 쓴 이력이라 옛 저장소와 공통 커밋이 없다. 그래서 병합 대신 로컬 `staging` 에만 있던 7개 커밋(인쇄 영역 PDF, Excel 이 연 파일, 부품 의존성 패치, 저장 중 표시, PDF 내보낸 뒤 열기, 0.3.2, pycache 제거)을 새 `main` 위에 cherry-pick 했다. 부품 의존성 패치는 이전 병합과 같이 `web-apps/0007` 번호. 옛 staging 은 로컬 `backup/staging-old` 로 남김.
+- 확인: 글꼴·PROGRESS 를 빼면 옛 staging 과의 차이가 새 origin 의 변경과 파일마다 같다. `npm run build` BUILD OK(헤드리스 시험 전부 + subtotal-check ALL PASS, 7 web-apps / 6 engine 패치), `tools/print-area-check.js`·`tools/component-deps-check.js` ALL PASS, build/app/fonts 에 고운돋움 있고 서울남산체 없음. 앱 창은 띄우지 않음.
+- 폴더 이름을 `daylight-office-family` 로 바꾸고 origin 을 새 주소로 바꿨다. npm 패키지 이름(`daylight-office-family2-proto`)은 Electron 사용자 데이터 폴더가 바뀌지 않게 그대로 둠.
+
+## 2026-12-02 - 글꼴 목록이 이유 없이 다시 만들어지던 문제
+- 증상: 설치 후 시작 때 글꼴 준비 창이 여러 번 뜸. 로그상 11-20 ~ 12-02 에 5번 생성했고 그중 몇 번은 글꼴 파일 목록이 같았다.
+- 원인: 지문(`fingerprint`)이 글꼴 폴더의 수정 시각(mtime)을 썼다. 글꼴을 설치했다 지우거나 Windows 글꼴 캐시가 갱신되면 파일이 같아도 mtime 이 움직인다. 생성기 버전·편집기 경로가 바뀔 때(업데이트)도 다시 만드는데, 이는 의도한 동작.
+- 수정: `app/fonts-gen.js` 지문을 "글꼴 파일 이름+크기 목록의 sha1" 로 변경(`v2:` 접두). `staleReason()` 추가, `app/main.js` `ensureFonts` 가 다시 만들 때 이유(첫 실행 / 업데이트 / 글꼴 변경)를 로그(`fonts: regenerating - ...`)에 남김.
+- 참고: 지문 형식이 바뀌어서 이 버전으로 올린 뒤 첫 시작에 한 번은 다시 만든다(로그에 "old fingerprint format, one-time"). 그 뒤로는 파일이 실제로 바뀔 때만.
+- 확인: 지문이 같은 상태에서 두 번 계산하면 같은 값, `node --check app/main.js` 통과. 앱 창은 띄우지 않았다.
+
+## 2026-12-02 - 글꼴 준비 시간 줄이기: 미리보기 시트를 필요한 것만 먼저
+- 배경: 준비 창이 15.6초(로그)였다. 시트 10장(배율 5 x 일반/동아시아)을 다 그리는데, 편집기는 실행마다 1장(화면 배율에 가장 가까운 것, 한·중·일이면 `_ea`)만 읽는다. `web-apps` 의 `ComboBoxFonts.js` 만 시트를 쓴다(조사 결과, 다른 곳 없음).
+- 변경: `ensureFonts` 는 이번 실행에 필요한 시트 1장(`fonts-gen.js neededSheet(설정 언어, 화면 배율)`)만 그려 준비 창을 닫고, 나머지는 20초 뒤 백그라운드로 채운다(`scheduleSheets`, 한 번에 하나). 목록을 다시 만들 때는 옛 시트를 지운다(`clearSheets`, 글꼴 순서가 바뀌면 시트가 틀리므로). 시트가 아직 없을 때 편집기가 요청하면 가장 가까운 시트를 대신 주고(`fallbackSheet`) 보충을 예약한다. `isCurrent` 는 더 이상 시트를 요구하지 않는다(시트는 `sheetsMissing` 로 따로).
+- `font-thumbs.html/.js`: `only`(시트 이름 목록)로 일부만 그린다. 파일은 임시 파일 + rename, `.bin` 을 마지막에 쓴다(서빙 중 반쯤 쓴 파일을 주지 않으려고). 점검 도구(`tools/gen-thumbs.js`, 체크아웃 `scripts/run.js`)는 그대로 10장 전부.
+- 확인: `tools/fonts-gen-check.js`(시트 선택·누락·대체·삭제 시험 추가), `tools/splash-check.js` ALL PASS, `npm run build` BUILD OK.
+- 확인 못 한 것: 실제 창에서 `only` 로 그리기, 시간 단축 폭(1.5초 안팎은 추정), 배율이 다른 모니터로 옮겼을 때의 대체 시트 표시. 설치본을 만들어 첫 실행 로그(`fonts: ... preview sheet(s)`, `background sheets`)로 확인해야 한다.
+
+## 2026-12-03 - GitHub Actions 자동 패키지 빌드 + 릴리즈
+- `.github/workflows/release.yml` 추가. `v*` 태그를 push 하면: (1) 태그가 `app/package.json` 버전과 같은지 확인 → (2) Windows(`windows-latest`)·macOS arm64(`macos-14`)에서 `npm run bootstrap` + `npm run distro` → (3) 설치 파일(exe, dmg)과 SHA256SUMS.txt 를 GitHub Release 로 올림. 릴리즈 노트는 `release-notes/<버전>.txt` 가 있으면 그것, 없으면 커밋 제목(`scripts/release-notes.js`). `-` 가 붙은 태그(v1.0.0-beta.1)는 pre-release.
+- 수동 실행(workflow_dispatch)은 빌드만 하고 Actions 의 artifact 로 14일 보관, 릴리즈는 만들지 않는다(시험용).
+- `external/`(공식 편집기 설치본 300 MB)는 고정 파일 해시로 캐시.
+- 확인 못 한 것: 실제 러너에서의 실행. 첫 실행은 workflow_dispatch 로 해 보는 것이 안전하다. 앱의 자동 업데이트(`app/updater.js`)는 brand.json 의 업데이트 서버를 보며 GitHub Release 를 직접 읽지 않는다 - 서버가 이 릴리즈를 가져가게 할지는 따로 정해야 한다. macOS dmg 는 ad-hoc 서명(공증 없음).

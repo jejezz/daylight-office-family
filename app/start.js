@@ -176,7 +176,7 @@ function create(opts) {
 
   let recents = readJson(recentsFile, []);
   if (!Array.isArray(recents)) recents = [];
-  const settings = Object.assign({ lang: 'ko-KR', theme: '', username: '', editorwindowmode: true, spellcheckdetect: 0, usegpu: false, uiFont: '' }, readJson(settingsFile, {}));
+  const settings = Object.assign({ lang: 'ko-KR', theme: '', username: '', editorwindowmode: true, spellcheckdetect: 0, usegpu: false, uiFont: '', openPdfAfterExport: true }, readJson(settingsFile, {}));
   settings.uiFont = sanitizeFont(settings.uiFont); // a hand-edited settings file must not inject anything
 
   const saveRecents = () => writeJson(recentsFile, recents);
@@ -226,6 +226,7 @@ function create(opts) {
       if (s.spellcheckdetect !== undefined) settings.spellcheckdetect = s.spellcheckdetect;
       if (s.usegpu !== undefined) settings.usegpu = !!s.usegpu;
       if (s.uifont !== undefined) settings.uiFont = sanitizeFont(s.uifont); // '' = back to the default
+      if (s.openpdf !== undefined) settings.openPdfAfterExport = !!s.openpdf; // open an exported PDF in the default PDF app
       writeJson(settingsFile, settings);
       return true;
     },
@@ -248,7 +249,7 @@ function create(opts) {
     initData(info) {
       return {
         product: info.product, version: info.version,
-        settings: { lang: settings.lang, theme: settings.theme || 'theme-system', username: userName(), uiFont: settings.uiFont },
+        settings: { lang: settings.lang, theme: settings.theme || 'theme-system', username: userName(), uiFont: settings.uiFont, openPdf: settings.openPdfAfterExport !== false },
         fonts: info.fonts || [],
         langs: Object.keys(LANGS).map((code) => ({ code, name: LANGS[code].name })),
         themes: THEMES,
