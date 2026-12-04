@@ -26,11 +26,19 @@ expect('no association is selected by default (unchecked) and the desktop icon t
 const reg = lines(section('Registry'));
 for (const e of exts) {
   const l = reg.filter((r) => r.includes('Software\\Classes\\.' + e + '\\OpenWithProgids'));
-  expect('.' + e + ': one "Open with" entry, written only when its own task is selected, removed again on uninstall', l.length === 1 && /Tasks: assoc\\\w+(\s|$)/.test(l[0]) && l[0].trim().endsWith('Tasks: assoc\\' + e) && /uninsdeletevalue/.test(l[0]), l.join(' | '));
+  expect('.' + e + ': one "Open with" entry (its own ProgID Daylight2.' + e + '), written only when its own task is selected, removed again on uninstall', l.length === 1 && l[0].includes('ValueName: "Daylight2.' + e + '"') && /Tasks: assoc\\\w+(\s|$)/.test(l[0]) && l[0].trim().endsWith('Tasks: assoc\\' + e) && /uninsdeletevalue/.test(l[0]), l.join(' | '));
+  // one ProgID per type: Explorer draws a file with the DefaultIcon of the ProgID that opens it, so a shared ProgID = one icon for all
+  const prog = reg.filter((r) => r.includes('Software\\Classes\\Daylight2.' + e + '"') || r.includes('Software\\Classes\\Daylight2.' + e + '\\'));
+  const icon = prog.find((r) => r.includes('\\DefaultIcon"'));
+  expect('.' + e + ': its own ProgID (type name, own icon, open command, app name), only with its own task, removed on uninstall',
+    prog.length === 4 && prog.every((r) => r.trim().endsWith('Tasks: assoc\\' + e)) && prog.some((r) => /uninsdeletekey/.test(r) && r.includes('{cm:Type' + e[0].toUpperCase() + e.slice(1) + '}')) &&
+    !!icon && icon.includes('ValueData: "{app}\\resources\\app\\assets\\filetypes\\' + e + '.ico"') && prog.some((r) => /shell\\open\\command"/.test(r)) && prog.some((r) => /FriendlyAppName/.test(r)), prog.length + ' lines');
+  expect('.' + e + ': the icon file exists (app/assets/filetypes, tools/gen-file-icons.py) and holds 16 to 256 px',
+    (() => { try { const b = fs.readFileSync(path.join(__dirname, '..', 'app', 'assets', 'filetypes', e + '.ico')); const n = b.readUInt16LE(4); const sz = []; for (let i = 0; i < n; i++) sz.push(b[6 + i * 16] || 256); return b.readUInt16LE(2) === 1 && [16, 32, 48, 256].every((s) => sz.includes(s)); } catch (err) { return false; } })());
 }
-const prog = reg.filter((r) => /Software\\Classes\\Daylight2\.Document/.test(r));
-expect('the ProgID (name, icon, open command) is written when ANY type is selected and removed on uninstall',
-  prog.length === 4 && prog.every((r) => exts.every((e) => r.includes('assoc\\' + e + ' ') || r.trim().endsWith('assoc\\' + e))) && prog.some((r) => /uninsdeletekey/.test(r)));
+expect('no ProgID is shared by all types any more (Daylight2.Document of 0.3.x); its old "Open with" values are removed after an upgrade',
+  !reg.some((r) => /Daylight2\.Document/.test(r)) && /ssPostInstall[\s\S]{0,40}RemoveOldOpenWith/.test(section('Code')) && exts.every((e) => section('Code').includes("RemoveOldOpenWithOf('" + e + "')")) && /RegDeleteValue\(HKA, 'Software\\Classes\\\.' \+ Ext \+ '\\OpenWithProgids', 'Daylight2\.Document'\)/.test(section('Code')));
+expect('Explorer is told that the associations changed (icons redrawn without a sign-out)', /^ChangesAssociations=yes$/m.test(iss));
 expect('only the "Open with" list is filled in: no default program (UserChoice) and no HKCR-wide overwrite', !/UserChoice/i.test(iss) && !reg.some((r) => /ValueName: ""|\(Default\)/.test(r) && /\.(docx|pdf)\\"/.test(r)));
 
 const msgs = lines(section('CustomMessages'));
@@ -43,7 +51,7 @@ const cap = reg.filter((r) => /Software\\\{#AppName\}\\Capabilities"/.test(r) &&
 expect('capabilities are declared (name + description) when any type is selected, removed on uninstall', cap.length === 2 && cap.some((r) => /ApplicationName/.test(r) && /uninsdeletekey/.test(r)) && cap.some((r) => /ApplicationDescription/.test(r)) && cap.every((r) => exts.every((e) => r.includes('assoc\\' + e))), cap.length + ' lines: ' + cap.map((r) => r.slice(0, 120)).join(' | '));
 for (const e of exts) {
   const l = reg.filter((r) => r.includes('Capabilities\\FileAssociations') && r.includes('ValueName: ".' + e + '"'));
-  expect('.' + e + ': listed in the capabilities only with its own task', l.length === 1 && /ValueData: "Daylight2\.Document"/.test(l[0]) && l[0].trim().endsWith('Tasks: assoc\\' + e) && /uninsdeletevalue/.test(l[0]));
+  expect('.' + e + ': listed in the capabilities (with its own ProgID) only with its own task', l.length === 1 && l[0].includes('ValueData: "Daylight2.' + e + '"') && l[0].trim().endsWith('Tasks: assoc\\' + e) && /uninsdeletevalue/.test(l[0]));
 }
 const ra = reg.filter((r) => r.includes('Software\\RegisteredApplications'));
 expect('RegisteredApplications points to the capabilities (any type selected; removed on uninstall)', ra.length === 1 && /ValueName: "\{#AppName\}"/.test(ra[0]) && /ValueData: "Software\\\{#AppName\}\\Capabilities"/.test(ra[0]) && /uninsdeletevalue/.test(ra[0]) && exts.every((e) => ra[0].includes('assoc\\' + e)));

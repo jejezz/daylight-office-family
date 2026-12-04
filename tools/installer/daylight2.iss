@@ -38,6 +38,8 @@ LicenseFile={#SourceDir}\resources\office\LICENSE.txt
 InfoBeforeFile={#SourceDir}\resources\app\NOTICE.txt
 WizardStyle=modern
 CloseApplications=yes
+; tells Explorer at the end of setup / uninstall that the associations changed, so the file icons are redrawn
+ChangesAssociations=yes
 
 [Languages]
 Name: "korean"; MessagesFile: "compiler:Languages\Korean.isl"
@@ -95,6 +97,34 @@ english.CapDescription=Editor for documents, spreadsheets, presentations and PDF
 korean.OpenDefaultApps=Windows 기본 앱 설정 열기 (고른 형식을 {#AppName}(으)로 열려면 필요합니다)
 english.OpenDefaultApps=Open the Windows default apps settings (needed to open the types you picked in {#AppName})
 
+; the type name Explorer shows in its "Type" column for a file opened by Daylight Office (default value of the ProgID)
+korean.TypeDocx=Word 문서
+english.TypeDocx=Word document
+korean.TypeDoc=Word 97-2003 문서
+english.TypeDoc=Word 97-2003 document
+korean.TypeOdt=OpenDocument 텍스트
+english.TypeOdt=OpenDocument text
+korean.TypeRtf=서식 있는 텍스트
+english.TypeRtf=Rich Text Format
+korean.TypeXlsx=Excel 통합 문서
+english.TypeXlsx=Excel workbook
+korean.TypeXls=Excel 97-2003 통합 문서
+english.TypeXls=Excel 97-2003 workbook
+korean.TypeOds=OpenDocument 스프레드시트
+english.TypeOds=OpenDocument spreadsheet
+korean.TypePptx=PowerPoint 프레젠테이션
+english.TypePptx=PowerPoint presentation
+korean.TypePpt=PowerPoint 97-2003 프레젠테이션
+english.TypePpt=PowerPoint 97-2003 presentation
+korean.TypeOdp=OpenDocument 프레젠테이션
+english.TypeOdp=OpenDocument presentation
+korean.TypePdf=PDF 문서
+english.TypePdf=PDF document
+korean.TypeHwp=한글 문서
+english.TypeHwp=Hangul document
+korean.TypeHwpx=한글 문서 (HWPX)
+english.TypeHwpx=Hangul document (HWPX)
+
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 ; One task per file type: each can be switched on or off by itself ("assoc" is the parent: it switches all of them). Only the
@@ -125,48 +155,98 @@ Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"; IconFilename: "{app}\re
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; IconFilename: "{app}\resources\app\assets\app.ico"; Tasks: desktopicon
 
 [Registry]
-; ProgID and "Open with" entries only; the default program stays the user's choice. The ProgID is written when at least one type
-; is selected, each type gets its own entry. Formats the shell opens: see KINDS in app\main.js.
-Root: HKA; Subkey: "Software\Classes\Daylight2.Document"; ValueType: string; ValueData: "{#AppName}"; Flags: uninsdeletekey; Tasks: assoc\docx assoc\doc assoc\odt assoc\rtf assoc\xlsx assoc\xls assoc\ods assoc\pptx assoc\ppt assoc\odp assoc\pdf assoc\hwp assoc\hwpx
-Root: HKA; Subkey: "Software\Classes\Daylight2.Document\DefaultIcon"; ValueType: string; ValueData: "{app}\resources\app\assets\app.ico"; Tasks: assoc\docx assoc\doc assoc\odt assoc\rtf assoc\xlsx assoc\xls assoc\ods assoc\pptx assoc\ppt assoc\odp assoc\pdf assoc\hwp assoc\hwpx
-Root: HKA; Subkey: "Software\Classes\Daylight2.Document\shell\open\command"; ValueType: string; ValueData: """{app}\{#AppExe}"" ""%1"""; Tasks: assoc\docx assoc\doc assoc\odt assoc\rtf assoc\xlsx assoc\xls assoc\ods assoc\pptx assoc\ppt assoc\odp assoc\pdf assoc\hwp assoc\hwpx
-; The name Windows shows in "Open with" / "Choose a default app": without these values it reads the file description of the exe
-; (which is still "Electron" until the exe is branded, see tools/package.ps1).
-Root: HKA; Subkey: "Software\Classes\Daylight2.Document\shell\open"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "{#AppName}"; Tasks: assoc\docx assoc\doc assoc\odt assoc\rtf assoc\xlsx assoc\xls assoc\ods assoc\pptx assoc\ppt assoc\odp assoc\pdf assoc\hwp assoc\hwpx
+; ProgID and "Open with" entries only; the default program stays the user's choice. Formats the shell opens: see KINDS in app\main.js.
+; One ProgID per extension (Daylight2.<ext>), each with its own type name and icon (app\assets\filetypes\<ext>.ico, made by
+; tools/gen-file-icons.py): Explorer draws a file with the DefaultIcon of the ProgID that opens it, so with the single ProgID of before
+; every document had the same icon. The icon shows as soon as Daylight Office is the default program of the type.
+; FriendlyAppName is the name Windows shows in "Open with" / "Choose a default app": without it, it reads the file description of the
+; exe (which is still "Electron" until the exe is branded, see tools/package.ps1).
+Root: HKA; Subkey: "Software\Classes\Daylight2.docx"; ValueType: string; ValueData: "{cm:TypeDocx}"; Flags: uninsdeletekey; Tasks: assoc\docx
+Root: HKA; Subkey: "Software\Classes\Daylight2.docx\DefaultIcon"; ValueType: string; ValueData: "{app}\resources\app\assets\filetypes\docx.ico"; Tasks: assoc\docx
+Root: HKA; Subkey: "Software\Classes\Daylight2.docx\shell\open"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "{#AppName}"; Tasks: assoc\docx
+Root: HKA; Subkey: "Software\Classes\Daylight2.docx\shell\open\command"; ValueType: string; ValueData: """{app}\{#AppExe}"" ""%1"""; Tasks: assoc\docx
+Root: HKA; Subkey: "Software\Classes\Daylight2.doc"; ValueType: string; ValueData: "{cm:TypeDoc}"; Flags: uninsdeletekey; Tasks: assoc\doc
+Root: HKA; Subkey: "Software\Classes\Daylight2.doc\DefaultIcon"; ValueType: string; ValueData: "{app}\resources\app\assets\filetypes\doc.ico"; Tasks: assoc\doc
+Root: HKA; Subkey: "Software\Classes\Daylight2.doc\shell\open"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "{#AppName}"; Tasks: assoc\doc
+Root: HKA; Subkey: "Software\Classes\Daylight2.doc\shell\open\command"; ValueType: string; ValueData: """{app}\{#AppExe}"" ""%1"""; Tasks: assoc\doc
+Root: HKA; Subkey: "Software\Classes\Daylight2.odt"; ValueType: string; ValueData: "{cm:TypeOdt}"; Flags: uninsdeletekey; Tasks: assoc\odt
+Root: HKA; Subkey: "Software\Classes\Daylight2.odt\DefaultIcon"; ValueType: string; ValueData: "{app}\resources\app\assets\filetypes\odt.ico"; Tasks: assoc\odt
+Root: HKA; Subkey: "Software\Classes\Daylight2.odt\shell\open"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "{#AppName}"; Tasks: assoc\odt
+Root: HKA; Subkey: "Software\Classes\Daylight2.odt\shell\open\command"; ValueType: string; ValueData: """{app}\{#AppExe}"" ""%1"""; Tasks: assoc\odt
+Root: HKA; Subkey: "Software\Classes\Daylight2.rtf"; ValueType: string; ValueData: "{cm:TypeRtf}"; Flags: uninsdeletekey; Tasks: assoc\rtf
+Root: HKA; Subkey: "Software\Classes\Daylight2.rtf\DefaultIcon"; ValueType: string; ValueData: "{app}\resources\app\assets\filetypes\rtf.ico"; Tasks: assoc\rtf
+Root: HKA; Subkey: "Software\Classes\Daylight2.rtf\shell\open"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "{#AppName}"; Tasks: assoc\rtf
+Root: HKA; Subkey: "Software\Classes\Daylight2.rtf\shell\open\command"; ValueType: string; ValueData: """{app}\{#AppExe}"" ""%1"""; Tasks: assoc\rtf
+Root: HKA; Subkey: "Software\Classes\Daylight2.xlsx"; ValueType: string; ValueData: "{cm:TypeXlsx}"; Flags: uninsdeletekey; Tasks: assoc\xlsx
+Root: HKA; Subkey: "Software\Classes\Daylight2.xlsx\DefaultIcon"; ValueType: string; ValueData: "{app}\resources\app\assets\filetypes\xlsx.ico"; Tasks: assoc\xlsx
+Root: HKA; Subkey: "Software\Classes\Daylight2.xlsx\shell\open"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "{#AppName}"; Tasks: assoc\xlsx
+Root: HKA; Subkey: "Software\Classes\Daylight2.xlsx\shell\open\command"; ValueType: string; ValueData: """{app}\{#AppExe}"" ""%1"""; Tasks: assoc\xlsx
+Root: HKA; Subkey: "Software\Classes\Daylight2.xls"; ValueType: string; ValueData: "{cm:TypeXls}"; Flags: uninsdeletekey; Tasks: assoc\xls
+Root: HKA; Subkey: "Software\Classes\Daylight2.xls\DefaultIcon"; ValueType: string; ValueData: "{app}\resources\app\assets\filetypes\xls.ico"; Tasks: assoc\xls
+Root: HKA; Subkey: "Software\Classes\Daylight2.xls\shell\open"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "{#AppName}"; Tasks: assoc\xls
+Root: HKA; Subkey: "Software\Classes\Daylight2.xls\shell\open\command"; ValueType: string; ValueData: """{app}\{#AppExe}"" ""%1"""; Tasks: assoc\xls
+Root: HKA; Subkey: "Software\Classes\Daylight2.ods"; ValueType: string; ValueData: "{cm:TypeOds}"; Flags: uninsdeletekey; Tasks: assoc\ods
+Root: HKA; Subkey: "Software\Classes\Daylight2.ods\DefaultIcon"; ValueType: string; ValueData: "{app}\resources\app\assets\filetypes\ods.ico"; Tasks: assoc\ods
+Root: HKA; Subkey: "Software\Classes\Daylight2.ods\shell\open"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "{#AppName}"; Tasks: assoc\ods
+Root: HKA; Subkey: "Software\Classes\Daylight2.ods\shell\open\command"; ValueType: string; ValueData: """{app}\{#AppExe}"" ""%1"""; Tasks: assoc\ods
+Root: HKA; Subkey: "Software\Classes\Daylight2.pptx"; ValueType: string; ValueData: "{cm:TypePptx}"; Flags: uninsdeletekey; Tasks: assoc\pptx
+Root: HKA; Subkey: "Software\Classes\Daylight2.pptx\DefaultIcon"; ValueType: string; ValueData: "{app}\resources\app\assets\filetypes\pptx.ico"; Tasks: assoc\pptx
+Root: HKA; Subkey: "Software\Classes\Daylight2.pptx\shell\open"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "{#AppName}"; Tasks: assoc\pptx
+Root: HKA; Subkey: "Software\Classes\Daylight2.pptx\shell\open\command"; ValueType: string; ValueData: """{app}\{#AppExe}"" ""%1"""; Tasks: assoc\pptx
+Root: HKA; Subkey: "Software\Classes\Daylight2.ppt"; ValueType: string; ValueData: "{cm:TypePpt}"; Flags: uninsdeletekey; Tasks: assoc\ppt
+Root: HKA; Subkey: "Software\Classes\Daylight2.ppt\DefaultIcon"; ValueType: string; ValueData: "{app}\resources\app\assets\filetypes\ppt.ico"; Tasks: assoc\ppt
+Root: HKA; Subkey: "Software\Classes\Daylight2.ppt\shell\open"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "{#AppName}"; Tasks: assoc\ppt
+Root: HKA; Subkey: "Software\Classes\Daylight2.ppt\shell\open\command"; ValueType: string; ValueData: """{app}\{#AppExe}"" ""%1"""; Tasks: assoc\ppt
+Root: HKA; Subkey: "Software\Classes\Daylight2.odp"; ValueType: string; ValueData: "{cm:TypeOdp}"; Flags: uninsdeletekey; Tasks: assoc\odp
+Root: HKA; Subkey: "Software\Classes\Daylight2.odp\DefaultIcon"; ValueType: string; ValueData: "{app}\resources\app\assets\filetypes\odp.ico"; Tasks: assoc\odp
+Root: HKA; Subkey: "Software\Classes\Daylight2.odp\shell\open"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "{#AppName}"; Tasks: assoc\odp
+Root: HKA; Subkey: "Software\Classes\Daylight2.odp\shell\open\command"; ValueType: string; ValueData: """{app}\{#AppExe}"" ""%1"""; Tasks: assoc\odp
+Root: HKA; Subkey: "Software\Classes\Daylight2.pdf"; ValueType: string; ValueData: "{cm:TypePdf}"; Flags: uninsdeletekey; Tasks: assoc\pdf
+Root: HKA; Subkey: "Software\Classes\Daylight2.pdf\DefaultIcon"; ValueType: string; ValueData: "{app}\resources\app\assets\filetypes\pdf.ico"; Tasks: assoc\pdf
+Root: HKA; Subkey: "Software\Classes\Daylight2.pdf\shell\open"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "{#AppName}"; Tasks: assoc\pdf
+Root: HKA; Subkey: "Software\Classes\Daylight2.pdf\shell\open\command"; ValueType: string; ValueData: """{app}\{#AppExe}"" ""%1"""; Tasks: assoc\pdf
+Root: HKA; Subkey: "Software\Classes\Daylight2.hwp"; ValueType: string; ValueData: "{cm:TypeHwp}"; Flags: uninsdeletekey; Tasks: assoc\hwp
+Root: HKA; Subkey: "Software\Classes\Daylight2.hwp\DefaultIcon"; ValueType: string; ValueData: "{app}\resources\app\assets\filetypes\hwp.ico"; Tasks: assoc\hwp
+Root: HKA; Subkey: "Software\Classes\Daylight2.hwp\shell\open"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "{#AppName}"; Tasks: assoc\hwp
+Root: HKA; Subkey: "Software\Classes\Daylight2.hwp\shell\open\command"; ValueType: string; ValueData: """{app}\{#AppExe}"" ""%1"""; Tasks: assoc\hwp
+Root: HKA; Subkey: "Software\Classes\Daylight2.hwpx"; ValueType: string; ValueData: "{cm:TypeHwpx}"; Flags: uninsdeletekey; Tasks: assoc\hwpx
+Root: HKA; Subkey: "Software\Classes\Daylight2.hwpx\DefaultIcon"; ValueType: string; ValueData: "{app}\resources\app\assets\filetypes\hwpx.ico"; Tasks: assoc\hwpx
+Root: HKA; Subkey: "Software\Classes\Daylight2.hwpx\shell\open"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "{#AppName}"; Tasks: assoc\hwpx
+Root: HKA; Subkey: "Software\Classes\Daylight2.hwpx\shell\open\command"; ValueType: string; ValueData: """{app}\{#AppExe}"" ""%1"""; Tasks: assoc\hwpx
 Root: HKA; Subkey: "Software\Classes\Applications\{#AppExe}"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "{#AppName}"; Flags: uninsdeletekey; Tasks: assoc\docx assoc\doc assoc\odt assoc\rtf assoc\xlsx assoc\xls assoc\ods assoc\pptx assoc\ppt assoc\odp assoc\pdf assoc\hwp assoc\hwpx
 Root: HKA; Subkey: "Software\Classes\Applications\{#AppExe}\shell\open\command"; ValueType: string; ValueData: """{app}\{#AppExe}"" ""%1"""; Tasks: assoc\docx assoc\doc assoc\odt assoc\rtf assoc\xlsx assoc\xls assoc\ods assoc\pptx assoc\ppt assoc\odp assoc\pdf assoc\hwp assoc\hwpx
-Root: HKA; Subkey: "Software\Classes\.docx\OpenWithProgids"; ValueType: string; ValueName: "Daylight2.Document"; ValueData: ""; Flags: uninsdeletevalue; Tasks: assoc\docx
-Root: HKA; Subkey: "Software\Classes\.doc\OpenWithProgids"; ValueType: string; ValueName: "Daylight2.Document"; ValueData: ""; Flags: uninsdeletevalue; Tasks: assoc\doc
-Root: HKA; Subkey: "Software\Classes\.odt\OpenWithProgids"; ValueType: string; ValueName: "Daylight2.Document"; ValueData: ""; Flags: uninsdeletevalue; Tasks: assoc\odt
-Root: HKA; Subkey: "Software\Classes\.rtf\OpenWithProgids"; ValueType: string; ValueName: "Daylight2.Document"; ValueData: ""; Flags: uninsdeletevalue; Tasks: assoc\rtf
-Root: HKA; Subkey: "Software\Classes\.xlsx\OpenWithProgids"; ValueType: string; ValueName: "Daylight2.Document"; ValueData: ""; Flags: uninsdeletevalue; Tasks: assoc\xlsx
-Root: HKA; Subkey: "Software\Classes\.xls\OpenWithProgids"; ValueType: string; ValueName: "Daylight2.Document"; ValueData: ""; Flags: uninsdeletevalue; Tasks: assoc\xls
-Root: HKA; Subkey: "Software\Classes\.ods\OpenWithProgids"; ValueType: string; ValueName: "Daylight2.Document"; ValueData: ""; Flags: uninsdeletevalue; Tasks: assoc\ods
-Root: HKA; Subkey: "Software\Classes\.pptx\OpenWithProgids"; ValueType: string; ValueName: "Daylight2.Document"; ValueData: ""; Flags: uninsdeletevalue; Tasks: assoc\pptx
-Root: HKA; Subkey: "Software\Classes\.ppt\OpenWithProgids"; ValueType: string; ValueName: "Daylight2.Document"; ValueData: ""; Flags: uninsdeletevalue; Tasks: assoc\ppt
-Root: HKA; Subkey: "Software\Classes\.odp\OpenWithProgids"; ValueType: string; ValueName: "Daylight2.Document"; ValueData: ""; Flags: uninsdeletevalue; Tasks: assoc\odp
-Root: HKA; Subkey: "Software\Classes\.pdf\OpenWithProgids"; ValueType: string; ValueName: "Daylight2.Document"; ValueData: ""; Flags: uninsdeletevalue; Tasks: assoc\pdf
-Root: HKA; Subkey: "Software\Classes\.hwp\OpenWithProgids"; ValueType: string; ValueName: "Daylight2.Document"; ValueData: ""; Flags: uninsdeletevalue; Tasks: assoc\hwp
-Root: HKA; Subkey: "Software\Classes\.hwpx\OpenWithProgids"; ValueType: string; ValueName: "Daylight2.Document"; ValueData: ""; Flags: uninsdeletevalue; Tasks: assoc\hwpx
+Root: HKA; Subkey: "Software\Classes\.docx\OpenWithProgids"; ValueType: string; ValueName: "Daylight2.docx"; ValueData: ""; Flags: uninsdeletevalue; Tasks: assoc\docx
+Root: HKA; Subkey: "Software\Classes\.doc\OpenWithProgids"; ValueType: string; ValueName: "Daylight2.doc"; ValueData: ""; Flags: uninsdeletevalue; Tasks: assoc\doc
+Root: HKA; Subkey: "Software\Classes\.odt\OpenWithProgids"; ValueType: string; ValueName: "Daylight2.odt"; ValueData: ""; Flags: uninsdeletevalue; Tasks: assoc\odt
+Root: HKA; Subkey: "Software\Classes\.rtf\OpenWithProgids"; ValueType: string; ValueName: "Daylight2.rtf"; ValueData: ""; Flags: uninsdeletevalue; Tasks: assoc\rtf
+Root: HKA; Subkey: "Software\Classes\.xlsx\OpenWithProgids"; ValueType: string; ValueName: "Daylight2.xlsx"; ValueData: ""; Flags: uninsdeletevalue; Tasks: assoc\xlsx
+Root: HKA; Subkey: "Software\Classes\.xls\OpenWithProgids"; ValueType: string; ValueName: "Daylight2.xls"; ValueData: ""; Flags: uninsdeletevalue; Tasks: assoc\xls
+Root: HKA; Subkey: "Software\Classes\.ods\OpenWithProgids"; ValueType: string; ValueName: "Daylight2.ods"; ValueData: ""; Flags: uninsdeletevalue; Tasks: assoc\ods
+Root: HKA; Subkey: "Software\Classes\.pptx\OpenWithProgids"; ValueType: string; ValueName: "Daylight2.pptx"; ValueData: ""; Flags: uninsdeletevalue; Tasks: assoc\pptx
+Root: HKA; Subkey: "Software\Classes\.ppt\OpenWithProgids"; ValueType: string; ValueName: "Daylight2.ppt"; ValueData: ""; Flags: uninsdeletevalue; Tasks: assoc\ppt
+Root: HKA; Subkey: "Software\Classes\.odp\OpenWithProgids"; ValueType: string; ValueName: "Daylight2.odp"; ValueData: ""; Flags: uninsdeletevalue; Tasks: assoc\odp
+Root: HKA; Subkey: "Software\Classes\.pdf\OpenWithProgids"; ValueType: string; ValueName: "Daylight2.pdf"; ValueData: ""; Flags: uninsdeletevalue; Tasks: assoc\pdf
+Root: HKA; Subkey: "Software\Classes\.hwp\OpenWithProgids"; ValueType: string; ValueName: "Daylight2.hwp"; ValueData: ""; Flags: uninsdeletevalue; Tasks: assoc\hwp
+Root: HKA; Subkey: "Software\Classes\.hwpx\OpenWithProgids"; ValueType: string; ValueName: "Daylight2.hwpx"; ValueData: ""; Flags: uninsdeletevalue; Tasks: assoc\hwpx
 ; Windows Settings > Apps > Default apps shows a page of a program only when it declares its capabilities: the key below lists the
 ; types the user selected, RegisteredApplications points to it. That page is where the user sets the default program (Windows does
 ; not let an installer do that). The name "{#AppName}" is also what the settings link on the finish page and in the program uses.
 Root: HKA; Subkey: "Software\{#AppName}"; Flags: uninsdeletekeyifempty; Tasks: assoc\docx assoc\doc assoc\odt assoc\rtf assoc\xlsx assoc\xls assoc\ods assoc\pptx assoc\ppt assoc\odp assoc\pdf assoc\hwp assoc\hwpx
 Root: HKA; Subkey: "Software\{#AppName}\Capabilities"; ValueType: string; ValueName: "ApplicationName"; ValueData: "{#AppName}"; Flags: uninsdeletekey; Tasks: assoc\docx assoc\doc assoc\odt assoc\rtf assoc\xlsx assoc\xls assoc\ods assoc\pptx assoc\ppt assoc\odp assoc\pdf assoc\hwp assoc\hwpx
 Root: HKA; Subkey: "Software\{#AppName}\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "{cm:CapDescription}"; Tasks: assoc\docx assoc\doc assoc\odt assoc\rtf assoc\xlsx assoc\xls assoc\ods assoc\pptx assoc\ppt assoc\odp assoc\pdf assoc\hwp assoc\hwpx
-Root: HKA; Subkey: "Software\{#AppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".docx"; ValueData: "Daylight2.Document"; Flags: uninsdeletevalue; Tasks: assoc\docx
-Root: HKA; Subkey: "Software\{#AppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".doc"; ValueData: "Daylight2.Document"; Flags: uninsdeletevalue; Tasks: assoc\doc
-Root: HKA; Subkey: "Software\{#AppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".odt"; ValueData: "Daylight2.Document"; Flags: uninsdeletevalue; Tasks: assoc\odt
-Root: HKA; Subkey: "Software\{#AppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".rtf"; ValueData: "Daylight2.Document"; Flags: uninsdeletevalue; Tasks: assoc\rtf
-Root: HKA; Subkey: "Software\{#AppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".xlsx"; ValueData: "Daylight2.Document"; Flags: uninsdeletevalue; Tasks: assoc\xlsx
-Root: HKA; Subkey: "Software\{#AppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".xls"; ValueData: "Daylight2.Document"; Flags: uninsdeletevalue; Tasks: assoc\xls
-Root: HKA; Subkey: "Software\{#AppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".ods"; ValueData: "Daylight2.Document"; Flags: uninsdeletevalue; Tasks: assoc\ods
-Root: HKA; Subkey: "Software\{#AppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".pptx"; ValueData: "Daylight2.Document"; Flags: uninsdeletevalue; Tasks: assoc\pptx
-Root: HKA; Subkey: "Software\{#AppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".ppt"; ValueData: "Daylight2.Document"; Flags: uninsdeletevalue; Tasks: assoc\ppt
-Root: HKA; Subkey: "Software\{#AppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".odp"; ValueData: "Daylight2.Document"; Flags: uninsdeletevalue; Tasks: assoc\odp
-Root: HKA; Subkey: "Software\{#AppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".pdf"; ValueData: "Daylight2.Document"; Flags: uninsdeletevalue; Tasks: assoc\pdf
-Root: HKA; Subkey: "Software\{#AppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".hwp"; ValueData: "Daylight2.Document"; Flags: uninsdeletevalue; Tasks: assoc\hwp
-Root: HKA; Subkey: "Software\{#AppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".hwpx"; ValueData: "Daylight2.Document"; Flags: uninsdeletevalue; Tasks: assoc\hwpx
+Root: HKA; Subkey: "Software\{#AppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".docx"; ValueData: "Daylight2.docx"; Flags: uninsdeletevalue; Tasks: assoc\docx
+Root: HKA; Subkey: "Software\{#AppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".doc"; ValueData: "Daylight2.doc"; Flags: uninsdeletevalue; Tasks: assoc\doc
+Root: HKA; Subkey: "Software\{#AppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".odt"; ValueData: "Daylight2.odt"; Flags: uninsdeletevalue; Tasks: assoc\odt
+Root: HKA; Subkey: "Software\{#AppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".rtf"; ValueData: "Daylight2.rtf"; Flags: uninsdeletevalue; Tasks: assoc\rtf
+Root: HKA; Subkey: "Software\{#AppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".xlsx"; ValueData: "Daylight2.xlsx"; Flags: uninsdeletevalue; Tasks: assoc\xlsx
+Root: HKA; Subkey: "Software\{#AppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".xls"; ValueData: "Daylight2.xls"; Flags: uninsdeletevalue; Tasks: assoc\xls
+Root: HKA; Subkey: "Software\{#AppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".ods"; ValueData: "Daylight2.ods"; Flags: uninsdeletevalue; Tasks: assoc\ods
+Root: HKA; Subkey: "Software\{#AppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".pptx"; ValueData: "Daylight2.pptx"; Flags: uninsdeletevalue; Tasks: assoc\pptx
+Root: HKA; Subkey: "Software\{#AppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".ppt"; ValueData: "Daylight2.ppt"; Flags: uninsdeletevalue; Tasks: assoc\ppt
+Root: HKA; Subkey: "Software\{#AppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".odp"; ValueData: "Daylight2.odp"; Flags: uninsdeletevalue; Tasks: assoc\odp
+Root: HKA; Subkey: "Software\{#AppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".pdf"; ValueData: "Daylight2.pdf"; Flags: uninsdeletevalue; Tasks: assoc\pdf
+Root: HKA; Subkey: "Software\{#AppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".hwp"; ValueData: "Daylight2.hwp"; Flags: uninsdeletevalue; Tasks: assoc\hwp
+Root: HKA; Subkey: "Software\{#AppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".hwpx"; ValueData: "Daylight2.hwpx"; Flags: uninsdeletevalue; Tasks: assoc\hwpx
 Root: HKA; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "{#AppName}"; ValueData: "Software\{#AppName}\Capabilities"; Flags: uninsdeletevalue; Tasks: assoc\docx assoc\doc assoc\odt assoc\rtf assoc\xlsx assoc\xls assoc\ods assoc\pptx assoc\ppt assoc\odp assoc\pdf assoc\hwp assoc\hwpx
 
 [Run]
@@ -196,6 +276,29 @@ end;
 function ShouldSkipPage(PageID: Integer): Boolean;
 begin
   Result := (PageID = DefaultsPage.ID) and (not AnyTypeSelected);
+end;
+
+{ Upgrade from 0.3.x and older: those had one ProgID (Daylight2.Document) for every type. Its "Open with" values are removed, otherwise
+  the program is listed twice. The ProgID itself stays: a type whose default program the user had already set to it keeps opening
+  (Windows protects that choice, an installer cannot move it to the new ProgID); the uninstall log of the old version still removes
+  it on uninstall. Choosing the default again in Windows Settings switches the type to the new ProgID and its own icon. }
+procedure RemoveOldOpenWithOf(Ext: String);
+begin
+  RegDeleteValue(HKA, 'Software\Classes\.' + Ext + '\OpenWithProgids', 'Daylight2.Document');
+end;
+
+procedure RemoveOldOpenWith;
+begin
+  RemoveOldOpenWithOf('docx'); RemoveOldOpenWithOf('doc'); RemoveOldOpenWithOf('odt'); RemoveOldOpenWithOf('rtf');
+  RemoveOldOpenWithOf('xlsx'); RemoveOldOpenWithOf('xls'); RemoveOldOpenWithOf('ods');
+  RemoveOldOpenWithOf('pptx'); RemoveOldOpenWithOf('ppt'); RemoveOldOpenWithOf('odp');
+  RemoveOldOpenWithOf('pdf'); RemoveOldOpenWithOf('hwp'); RemoveOldOpenWithOf('hwpx');
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssPostInstall then
+    RemoveOldOpenWith;
 end;
 
 { per-user installs register under HKCU (registeredAppUser), all-users installs under HKLM (registeredAppMachine) }

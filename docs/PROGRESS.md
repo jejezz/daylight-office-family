@@ -517,3 +517,11 @@
 ## 2026-12-03 - 0.3.3 릴리즈 준비
 - 버전 0.3.2 -> 0.3.3 (`app/package.json`, `app/package-lock.json`), 정보 화면 수정 날짜 2026-12-03(`app/brand.json`), 릴리즈 노트 `release-notes/0.3.3.txt`. 태그 `v0.3.3` push 로 `release.yml` 이 설치 파일을 만들어 Release 로 올린다.
 - 수동 실행 시험에서 고친 것: Windows 러너의 `PSModulePath`(PowerShell 7 값) 때문에 5.1 이 서명 확인 모듈을 못 불러오던 문제(`scripts/lib/common.js` 에서 제거), macOS 러너 `macos-14` 미지원 -> `macos-15`.
+
+## 2026-12-04 - 탐색기에서 문서 형식마다 다른 아이콘
+- 원인: 설치 프로그램이 13개 형식을 모두 ProgID 하나(`Daylight2.Document`, DefaultIcon = 앱 아이콘)에 연결했다. 탐색기는 파일을 "그 형식을 여는 ProgID 의 DefaultIcon" 으로 그리므로, 기본 프로그램으로 고르면 Word·Excel·PowerPoint·ODT 가 모두 같은 고양이 아이콘이 됐다.
+- 변경: 확장자마다 ProgID 를 따로 둔다(`Daylight2.docx` ... `Daylight2.hwpx`). 각각 형식 이름(탐색기 "유형" 열, `{cm:TypeDocx}` 등 한/영), 아이콘 `app/assets/filetypes/<ext>.ico`, 열기 명령, FriendlyAppName. "연결 프로그램" 목록과 Capabilities\FileAssociations 도 새 ProgID 를 가리킨다. `ChangesAssociations=yes` 로 설치/제거 끝에 탐색기에 알린다. 설정에서 기본 프로그램을 고르는 즉시 아이콘이 바뀐다(따로 고를 것 없음).
+- 아이콘: `tools/gen-file-icons.py`(Pillow, 저장소의 Gowun Dodum)가 만든다. 흰 종이 + 접힌 모서리 + 계열 기호(문서=줄, 시트=표, 프레젠테이션=차트 슬라이드, PDF, 한글=「한」) + 아래 색 띠에 확장자. 색은 `palette.json` light 제목 줄 색(한글은 #1C8FBF). 16/24/32 px 는 띠에 글자 없이 따로 그린다. 결과 .ico(16~256 px)는 커밋한다(빌드는 `app/` 을 복사만 함). 모양을 바꿀 때만 다시 돌린다.
+- 0.3.x 에서 올리는 경우: 설치 후(`ssPostInstall`) 옛 `Daylight2.Document` 의 "연결 프로그램" 값을 지운다(두 번 보이지 않게). ProgID 자체는 남긴다 - 이미 그것을 기본 프로그램으로 고른 형식이 계속 열리도록(Windows 가 UserChoice 를 보호해 설치 프로그램이 옮길 수 없다). 그런 형식은 설정에서 기본값을 한 번 다시 고르면 새 아이콘이 된다. 옛 ProgID 는 옛 제거 기록이 제거 때 지운다.
+- 확인: `tools/installer-check.js` ALL PASS(73, 형식마다 ProgID 4줄·아이콘 파일 16/32/48/256 px·옛 값 정리·ChangesAssociations 시험 추가), ISCC 로 가짜 트리에 컴파일 성공.
+- 확인 못 한 것: 실제 설치·업그레이드 후 탐색기 아이콘(설치는 돌리지 않음). macOS 의 문서 아이콘(Info.plist CFBundleDocumentTypes)은 손대지 않았다.
