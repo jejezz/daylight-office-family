@@ -531,3 +531,7 @@
 - 아이콘: `tools/gen-file-icons.py` 가 Windows .ico 와 같은 그림으로 `assets/brand/filetypes/<ext>.icns` 도 만든다(커밋, 13개 1.1 MB). `app/` 이 아닌 곳에 둬서 Windows 패키지에 들어가지 않는다. Pillow 의 ICNS 쓰기는 1x 16/32 px 칸(icp4/icp5)을 빼먹어서 직접 쓴다(icns 헤더 + 칸마다 PNG, iconutil 과 같은 10칸). 16/32 px 은 간단한 그림. sips/iconutil 이 필요 없어 어느 OS 에서든 만든다.
 - 확인: `tools/installer-check.js` ALL PASS(86, macOS 문서 형식 13개 = KINDS, .icns 마다 칸 확인 추가), `node --check scripts/distro.js`, plutil 에 넘길 JSON 모양 확인.
 - 확인 못 한 것: Mac 에서의 `npm run distro` 실행(plutil 반영, 서명), Finder 표시. hwp/hwpx 는 시스템 UTI 가 없어 확장자로만 선언 - macOS 가 동적 UTI 에 아이콘을 붙이는지 확인 필요.
+
+## 2026-12-04 - 0.3.4 릴리즈 준비
+- 버전 0.3.3 -> 0.3.4 (`app/package.json`, `app/package-lock.json`), 정보 화면 수정 날짜 2026-12-04(`app/brand.json`), 릴리즈 노트 `release-notes/0.3.4.txt`(형식별 문서 아이콘, Windows/macOS, 이미 기본 앱이었던 형식은 한 번 다시 고르기).
+- 참고: `release-notes/0.3.3.txt` 는 커밋되지 않은 채 v0.3.3 태그가 달려, 0.3.3 Release 본문은 커밋 제목으로 만들어졌다.
