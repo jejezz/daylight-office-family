@@ -72,5 +72,20 @@ expect('the explanation says what is registered (both lists), that Windows does 
 const startData = require('../app/start.js');
 expect('the types of the start page help (start.js ASSOC_EXTS) are exactly the types of the installer', JSON.stringify(startData.ASSOC_EXTS.slice().sort()) === JSON.stringify(exts.map((e) => '.' + e).sort()), startData.ASSOC_EXTS.join(' '));
 expect('both installer languages are listed', /Name: "korean"/.test(iss) && /Name: "english"/.test(iss));
+// ---- macOS (scripts/distro.js): the same types as document types of the .app, each with its own .icns
+const distro = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'distro.js'), 'utf8');
+const dt = /const DOC_TYPES = \[([\s\S]*?)\r?\n\];/.exec(distro);
+const macExts = dt ? [...dt[1].matchAll(/^\s*\['(\w+)'/gm)].map((m) => m[1]) : [];
+expect('macOS: one document type per format the shell opens, each with its own icon file', JSON.stringify(macExts.slice().sort()) === JSON.stringify(exts.slice().sort()) && /CFBundleTypeIconFile: ext \+ '\.icns'/.test(distro), macExts.join(' '));
+for (const e of exts) {
+  expect('macOS .' + e + ': assets/brand/filetypes/' + e + '.icns exists with 16 to 1024 px (tools/gen-file-icons.py)', (() => {
+    try {
+      const b = fs.readFileSync(path.join(__dirname, '..', 'assets', 'brand', 'filetypes', e + '.icns'));
+      if (b.toString('latin1', 0, 4) !== 'icns' || b.readUInt32BE(4) !== b.length) return false;
+      const types = []; for (let o = 8; o < b.length; o += b.readUInt32BE(o + 4)) types.push(b.toString('latin1', o, o + 4));
+      return ['icp4', 'icp5', 'ic07', 'ic08', 'ic09', 'ic10'].every((t) => types.includes(t));
+    } catch (err) { return false; }
+  })());
+}
 console.log(bad ? 'FAILED: ' + bad : 'ALL PASS');
 process.exit(bad ? 1 : 0);

@@ -524,4 +524,10 @@
 - 아이콘: `tools/gen-file-icons.py`(Pillow, 저장소의 Gowun Dodum)가 만든다. 흰 종이 + 접힌 모서리 + 계열 기호(문서=줄, 시트=표, 프레젠테이션=차트 슬라이드, PDF, 한글=「한」) + 아래 색 띠에 확장자. 색은 `palette.json` light 제목 줄 색(한글은 #1C8FBF). 16/24/32 px 는 띠에 글자 없이 따로 그린다. 결과 .ico(16~256 px)는 커밋한다(빌드는 `app/` 을 복사만 함). 모양을 바꿀 때만 다시 돌린다.
 - 0.3.x 에서 올리는 경우: 설치 후(`ssPostInstall`) 옛 `Daylight2.Document` 의 "연결 프로그램" 값을 지운다(두 번 보이지 않게). ProgID 자체는 남긴다 - 이미 그것을 기본 프로그램으로 고른 형식이 계속 열리도록(Windows 가 UserChoice 를 보호해 설치 프로그램이 옮길 수 없다). 그런 형식은 설정에서 기본값을 한 번 다시 고르면 새 아이콘이 된다. 옛 ProgID 는 옛 제거 기록이 제거 때 지운다.
 - 확인: `tools/installer-check.js` ALL PASS(73, 형식마다 ProgID 4줄·아이콘 파일 16/32/48/256 px·옛 값 정리·ChangesAssociations 시험 추가), ISCC 로 가짜 트리에 컴파일 성공.
-- 확인 못 한 것: 실제 설치·업그레이드 후 탐색기 아이콘(설치는 돌리지 않음). macOS 의 문서 아이콘(Info.plist CFBundleDocumentTypes)은 손대지 않았다.
+- 확인 못 한 것: 실제 설치·업그레이드 후 탐색기 아이콘(설치는 돌리지 않음).
+
+## 2026-12-04 - macOS Finder 문서 아이콘도 형식별로
+- `scripts/distro.js`: `CFBundleDocumentTypes` 를 계열 5개(아이콘 없음)에서 확장자 13개(`DOC_TYPES`)로 나누고, 각각 `CFBundleTypeIconFile: <ext>.icns`. Finder 는 파일을 "기본 응용 프로그램의 해당 문서 형식 아이콘" 으로 그리므로, Daylight Office 를 그 형식의 기본 앱으로 고르면(정보 가져오기 > 다음으로 열기 > 모두 변경) 바로 형식별 아이콘이 된다. `LSHandlerRank Alternate`(기본 앱을 빼앗지 않음), UTI 는 그대로. .icns 를 `Contents/Resources` 에 복사하고 4단계 점검 목록에 넣었다.
+- 아이콘: `tools/gen-file-icons.py` 가 Windows .ico 와 같은 그림으로 `assets/brand/filetypes/<ext>.icns` 도 만든다(커밋, 13개 1.1 MB). `app/` 이 아닌 곳에 둬서 Windows 패키지에 들어가지 않는다. Pillow 의 ICNS 쓰기는 1x 16/32 px 칸(icp4/icp5)을 빼먹어서 직접 쓴다(icns 헤더 + 칸마다 PNG, iconutil 과 같은 10칸). 16/32 px 은 간단한 그림. sips/iconutil 이 필요 없어 어느 OS 에서든 만든다.
+- 확인: `tools/installer-check.js` ALL PASS(86, macOS 문서 형식 13개 = KINDS, .icns 마다 칸 확인 추가), `node --check scripts/distro.js`, plutil 에 넘길 JSON 모양 확인.
+- 확인 못 한 것: Mac 에서의 `npm run distro` 실행(plutil 반영, 서명), Finder 표시. hwp/hwpx 는 시스템 UTI 가 없어 확장자로만 선언 - macOS 가 동적 UTI 에 아이콘을 붙이는지 확인 필요.

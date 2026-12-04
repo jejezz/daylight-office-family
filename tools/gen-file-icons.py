@@ -1,4 +1,6 @@
-"""Explorer icons of the document types: one .ico per extension the shell opens -> app/assets/filetypes/<ext>.ico
+"""Document icons of the file types: one icon per extension the shell opens
+  Windows: app/assets/filetypes/<ext>.ico     (Explorer; DefaultIcon of the ProgID Daylight2.<ext>, tools/installer/daylight2.iss)
+  macOS:   assets/brand/filetypes/<ext>.icns  (Finder; CFBundleTypeIconFile of the document type, scripts/distro.js)
 
 Why: Windows shows a file with the DefaultIcon of the ProgID its type is opened with. With one ProgID for every type, every document
 looked the same (the app icon). The installer (tools/installer/daylight2.iss) now gives each extension its own ProgID and points its
@@ -7,12 +9,16 @@ DefaultIcon at the file made here, so the icon changes as soon as Daylight Offic
 Look: a white page with a folded corner, a symbol of the family in its colour (lines = text, grid = sheet, slide with a chart =
 presentation, "PDF", "한"), and a band at the bottom with the extension. The family colours are the light title bar colours of
 tools/theme/palette.json. 16/24/32 px get a simpler drawing (no label: unreadable there) rendered separately, not just scaled down.
-The output is committed (the build only copies app/), so this runs only when the look changes. Needs Pillow.
-Usage: python tools/gen-file-icons.py [--out app/assets/filetypes] [--preview preview.png]
+Finder uses the .icns the same way: it shows it once Daylight Office is the default application of the type. The .icns go to
+assets/brand (not app/, which is copied into the Windows package as well); Pillow writes them on any OS, no iconutil needed.
+The output is committed (the build only copies it), so this runs only when the look changes. Needs Pillow.
+Usage: python tools/gen-file-icons.py [--out app/assets/filetypes] [--mac-out assets/brand/filetypes] [--preview preview.png]
 """
 import argparse
+import io
 import json
 import os
+import struct
 
 from PIL import Image, ImageDraw, ImageFont
 
@@ -121,6 +127,23 @@ def draw(ext, small):
     return im
 
 
+# .icns slots: type -> pixel size. PNG data in every slot (macOS 10.7+); the same set iconutil writes. Pillow's own writer leaves out
+# the 1x 16 and 32 px slots, so the file is written here.
+ICNS_SLOTS = [('icp4', 16), ('icp5', 32), ('ic11', 32), ('ic12', 64), ('ic07', 128), ('ic13', 256), ('ic08', 256),
+              ('ic14', 512), ('ic09', 512), ('ic10', 1024)]
+
+
+def write_icns(path, big, small):
+    body = b''
+    for typ, px in ICNS_SLOTS:
+        buf = io.BytesIO()
+        (small if px <= SMALL else big).resize((px, px), Image.LANCZOS).save(buf, format='PNG', optimize=True)
+        data = buf.getvalue()
+        body += typ.encode('ascii') + struct.pack('>I', 8 + len(data)) + data
+    with open(path, 'wb') as f:
+        f.write(b'icns' + struct.pack('>I', 8 + len(body)) + body)
+
+
 def build(ext):
     big = draw(ext, False)
     small = draw(ext, True)
@@ -129,9 +152,11 @@ def build(ext):
 
 ap = argparse.ArgumentParser()
 ap.add_argument('--out', default=os.path.join(ROOT, 'app', 'assets', 'filetypes'))
+ap.add_argument('--mac-out', default=os.path.join(ROOT, 'assets', 'brand', 'filetypes'))
 ap.add_argument('--preview', default=None, help='also write one PNG with every icon at every size (for a look, not committed)')
 args = ap.parse_args()
 os.makedirs(args.out, exist_ok=True)
+os.makedirs(args.mac_out, exist_ok=True)
 rows = []
 for ext in FAMILY:
     imgs = build(ext)
@@ -140,6 +165,10 @@ for ext in FAMILY:
     imgs[-1].save(out, format='ICO', sizes=[(s, s) for s in SIZES], append_images=imgs[:-1])
     rows.append(imgs)
     print('wrote', os.path.relpath(out, ROOT))
+    # .icns: 16 .. 1024 px (Retina pairs); 16 and 32 px use the simple drawing like the .ico
+    mac = os.path.join(args.mac_out, ext + '.icns')
+    write_icns(mac, draw(ext, False), draw(ext, True))
+    print('wrote', os.path.relpath(mac, ROOT))
 if args.preview:
     pad = 12
     W = sum(SIZES) + pad * (len(SIZES) + 1)

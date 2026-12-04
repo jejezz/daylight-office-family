@@ -89,15 +89,29 @@ setP('CFBundleIdentifier', 'com.daylight.office2'); setP('CFBundleShortVersionSt
 setP('CFBundleIconFile', 'daylight.icns');
 // Document types: Finder offers the program for these files (double click, "Open With") and sends them to it as an 'open-file' event
 // (app/main.js). LSHandlerRank Alternate = offered, but never takes over the default application of a type. Same list as KINDS in main.js.
+// One entry per extension, each with its own document icon (Contents/Resources/<ext>.icns from assets/brand/filetypes, made by
+// tools/gen-file-icons.py): Finder draws a file with the icon of the entry of its default application, so with one entry per family
+// and no icon every document looked alike. The icon shows once Daylight Office is the default application of the type.
+const DOC_TYPES = [
+  // [extension, name, role, system type (UTI) or '' for none]
+  ['docx', 'Word document', 'Editor', 'org.openxmlformats.wordprocessingml.document'],
+  ['doc', 'Word 97-2003 document', 'Editor', 'com.microsoft.word.doc'],
+  ['odt', 'OpenDocument text', 'Editor', 'org.oasis-open.opendocument.text'],
+  ['rtf', 'Rich Text Format', 'Editor', 'public.rtf'],
+  ['xlsx', 'Excel workbook', 'Editor', 'org.openxmlformats.spreadsheetml.sheet'],
+  ['xls', 'Excel 97-2003 workbook', 'Editor', 'com.microsoft.excel.xls'],
+  ['ods', 'OpenDocument spreadsheet', 'Editor', 'org.oasis-open.opendocument.spreadsheet'],
+  ['pptx', 'PowerPoint presentation', 'Editor', 'org.openxmlformats.presentationml.presentation'],
+  ['ppt', 'PowerPoint 97-2003 presentation', 'Editor', 'com.microsoft.powerpoint.ppt'],
+  ['odp', 'OpenDocument presentation', 'Editor', 'org.oasis-open.opendocument.presentation'],
+  ['pdf', 'PDF document', 'Viewer', 'com.adobe.pdf'],
+  ['hwp', 'Hangul document', 'Viewer', ''], // import only; no system type, so by extension
+  ['hwpx', 'Hangul document (HWPX)', 'Viewer', ''],
+];
 {
-  const T = (name, role, utis, exts) => ({ CFBundleTypeName: name, CFBundleTypeRole: role, LSHandlerRank: 'Alternate', LSItemContentTypes: utis, CFBundleTypeExtensions: exts });
-  const docTypes = [
-    T('Word', 'Editor', ['org.openxmlformats.wordprocessingml.document', 'com.microsoft.word.doc', 'org.oasis-open.opendocument.text', 'public.rtf'], ['docx', 'doc', 'odt', 'rtf']),
-    T('Excel', 'Editor', ['org.openxmlformats.spreadsheetml.sheet', 'com.microsoft.excel.xls', 'org.oasis-open.opendocument.spreadsheet'], ['xlsx', 'xls', 'ods']),
-    T('PowerPoint', 'Editor', ['org.openxmlformats.presentationml.presentation', 'com.microsoft.powerpoint.ppt', 'org.oasis-open.opendocument.presentation'], ['pptx', 'ppt', 'odp']),
-    T('PDF', 'Viewer', ['com.adobe.pdf'], ['pdf']),
-    T('HWP', 'Viewer', [], ['hwp', 'hwpx']), // import only; no system type, so by extension
-  ];
+  const docTypes = DOC_TYPES.map(([ext, name, role, uti]) => Object.assign(
+    { CFBundleTypeName: name, CFBundleTypeRole: role, LSHandlerRank: 'Alternate', CFBundleTypeIconFile: ext + '.icns', CFBundleTypeExtensions: [ext] },
+    uti ? { LSItemContentTypes: [uti] } : {}));
   must(C.capture('plutil', ['-replace', 'CFBundleDocumentTypes', '-json', JSON.stringify(docTypes), plist]), 'plutil CFBundleDocumentTypes');
 }
 C.say('resources/app (the shell)');
@@ -139,6 +153,12 @@ for (const f of ['LICENSE.txt', '3DPARTYLICENSE.txt', 'daylight-user.css', 'BUIL
   must(C.capture('iconutil', ['-c', 'icns', tmp, '-o', path.join(res, 'daylight.icns')]), 'iconutil');
   fs.rmSync(tmp, { recursive: true, force: true }); fs.rmSync(png);
 }
+// document icons named by CFBundleTypeIconFile above (committed .icns, no sips/iconutil needed)
+for (const [ext] of DOC_TYPES) {
+  const src = path.join(C.ROOT, 'assets', 'brand', 'filetypes', ext + '.icns');
+  if (!fs.existsSync(src)) fail('document icon missing: ' + src + ' (python3 tools/gen-file-icons.py)');
+  fs.copyFileSync(src, path.join(res, ext + '.icns'));
+}
 const commit = C.capture('git', ['-C', C.ROOT, 'rev-parse', '--short', 'HEAD']).out.trim();
 fs.writeFileSync(path.join(res, 'BUILD-INFO.txt'), ['Daylight Office ' + version, 'built ' + new Date().toISOString(), 'shell commit ' + commit, 'editor tree ' + tree, ''].join('\n'));
 // changing Info.plist broke Electron's signature; Apple Silicon refuses unsigned code, so sign ad hoc (a real identity / notarization comes later)
@@ -150,6 +170,7 @@ must(C.capture('codesign', ['--verify', '--deep', '--strict', appDir]), 'codesig
 C.step('4. check');
 const need = ['Contents/MacOS/' + APP_NAME, 'Contents/Resources/app/main.js', 'Contents/Resources/app/package.json', 'Contents/Resources/daylight.icns',
   'Contents/Resources/office/editors/web-apps', 'Contents/Resources/office/converter/x2t', 'Contents/Resources/office/dictionaries'];
+for (const [ext] of DOC_TYPES) need.push('Contents/Resources/' + ext + '.icns');
 const miss = need.filter((p) => !fs.existsSync(path.join(appDir, p)));
 if (fs.existsSync(path.join(res, 'app', 'node_modules'))) miss.push('app/node_modules must not be shipped');
 if (miss.length) fail('package check: ' + miss.join(', '));
