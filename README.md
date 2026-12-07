@@ -109,7 +109,7 @@ Python 3(Pillow, numpy)과 git 이 필요합니다. 설치 파일도 이 트리�
 ### 설치 파일
 
 - Windows: `dist/DaylightOffice-Setup-<버전>.exe`. `tools/distro.ps1` 이 `tools/package.ps1` 로 배치 폴더를 만들고 Inno Setup 으로 묶습니다. Inno Setup 은 없으면 `external/innosetup` 에 내려받습니다. 설치 폴더에는 아무것도 쓰지 않고, 설정·기록·글꼴 목록은 `%APPDATA%\Daylight Office` 에 저장합니다.
-- macOS: `dist/DaylightOffice-<버전>-mac-arm64.dmg`. ad hoc 서명이며 공증은 아직 없습니다. 다른 Mac 에서는 우클릭 > 열기 로 엽니다.
+- macOS: `dist/DaylightOffice-<버전>-mac-arm64.dmg`. Developer ID 서명과 Apple 공증을 합니다(준비는 `docs/RELEASE.md` 의 "macOS 서명과 공증"). 인증서나 자격 증명이 없으면 경고하고 공증 없이 만들며, 그 dmg 는 다른 Mac 에서 시스템 설정 > 개인정보 보호 및 보안 > 그래도 열기 로 열어야 합니다.
 - 설치본에 들어가는 앱 이름·버전은 `app/package.json`, 정보 화면의 "수정 날짜"는 `app/brand.json` 에 있습니다. 배포 전에 갱신하세요.
 
 ### GitHub 자동 릴리즈

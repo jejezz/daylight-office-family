@@ -1,7 +1,7 @@
 'use strict';
 // Make the installable package.
 //   Windows : dist/DaylightOffice-Setup-<version>.exe   (tools/distro.ps1 -> tools/package.ps1 -> Inno Setup)
-//   macOS   : dist/DaylightOffice-<version>-mac-arm64.dmg with "Daylight Office.app" (ad-hoc signed; no notarization yet)
+//   macOS   : dist/DaylightOffice-<version>-mac-arm64.dmg with "Daylight Office.app" (Developer ID signed + notarized, see lib/mac-sign.js)
 // Usage: npm run distro -- [--version 0.2.0] [--check-only] [--skip-tests] [--stage-only] [--keep-stage] [--office-tree <dir>]
 //        Windows only: --zip (portable zip)
 // No application window is opened. Takes minutes (copies the 1 GB editor tree).
@@ -9,6 +9,7 @@ const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
 const C = require('./lib/common.js');
+const sign = require('./lib/mac-sign.js');
 
 const a = C.parseArgs(process.argv.slice(2), ['version', 'office-tree']);
 const fail = (m) => { console.error('FAIL: ' + m); process.exit(1); };
@@ -161,10 +162,10 @@ for (const [ext] of DOC_TYPES) {
 }
 const commit = C.capture('git', ['-C', C.ROOT, 'rev-parse', '--short', 'HEAD']).out.trim();
 fs.writeFileSync(path.join(res, 'BUILD-INFO.txt'), ['Daylight Office ' + version, 'built ' + new Date().toISOString(), 'shell commit ' + commit, 'editor tree ' + tree, ''].join('\n'));
-// changing Info.plist broke Electron's signature; Apple Silicon refuses unsigned code, so sign ad hoc (a real identity / notarization comes later)
-C.say('codesign (ad hoc)');
-must(C.capture('codesign', ['--force', '--deep', '--sign', '-', appDir]), 'codesign');
-must(C.capture('codesign', ['--verify', '--deep', '--strict', appDir]), 'codesign verify');
+// changing Info.plist broke Electron's signature; Apple Silicon refuses unsigned code, so everything is signed again
+const signId = sign.identity();
+C.say('codesign (' + (signId === '-' ? 'ad hoc: no Developer ID certificate, Gatekeeper will block a downloaded copy' : signId) + ')');
+try { C.ok(sign.signApp(appDir, signId) + ' items signed'); } catch (e) { fail(e.message); }
 
 // ---- 4. check ----
 C.step('4. check');
@@ -225,10 +226,19 @@ try {
   for (let i = 0; i < 5; i++) { if (C.capture('hdiutil', ['detach', mnt]).code === 0) break; C.capture('sleep', ['2']); if (i === 3) C.capture('hdiutil', ['detach', '-force', mnt]); }
 }
 must(C.capture('hdiutil', ['convert', rw, '-quiet', '-format', 'UDZO', '-imagekey', 'zlib-level=9', '-ov', '-o', dmg]), 'hdiutil convert');
+let notarized = false;
+if (signId !== '-') {
+  const auth = sign.notaryAuth();
+  if (auth) {
+    C.step('6. notarize (Apple answers in a few minutes)');
+    try { sign.notarize(dmg, signId, auth); notarized = true; C.ok('accepted by Apple, ticket stapled'); } catch (e) { fail(e.message); }
+  }
+}
 const h = crypto.createHash('sha256').update(fs.readFileSync(dmg)).digest('hex');
 if (!a.flags.has('keep-stage')) { fs.rmSync(stage, { recursive: true, force: true }); C.say('(dist/stage deleted; --keep-stage keeps it)'); }
 C.step('done in ' + ((Date.now() - t0) / 60000).toFixed(1) + ' min');
 console.log('dmg:    ' + dmg + '  (' + (fs.statSync(dmg).size / 1048576).toFixed(1) + ' MB)');
 console.log('sha256: ' + h);
-console.log('Not notarized: on another Mac, open it with right-click > Open. Try it first: copy to Applications, start, open a document and a PDF.');
+if (!notarized) console.log('WARNING: NOT NOTARIZED, macOS blocks a downloaded copy. See "macOS 서명과 공증" in docs/RELEASE.md.');
+console.log('Try it first: copy to Applications, start, open a document and a PDF.');
 finish(0);

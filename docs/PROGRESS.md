@@ -535,3 +535,13 @@
 ## 2026-12-04 - 0.3.4 릴리즈 준비
 - 버전 0.3.3 -> 0.3.4 (`app/package.json`, `app/package-lock.json`), 정보 화면 수정 날짜 2026-12-04(`app/brand.json`), 릴리즈 노트 `release-notes/0.3.4.txt`(형식별 문서 아이콘, Windows/macOS, 이미 기본 앱이었던 형식은 한 번 다시 고르기).
 - 참고: `release-notes/0.3.3.txt` 는 커밋되지 않은 채 v0.3.3 태그가 달려, 0.3.3 Release 본문은 커밋 제목으로 만들어졌다.
+
+## 2026-12-07 - macOS: 설치 후 "악성 코드가 없음을 확인할 수 없음" 차단 (서명·공증)
+- 원인: `scripts/distro.js` 가 ad-hoc 서명만 하고 공증을 하지 않았다.
+- 수정: `scripts/lib/mac-sign.js`(+ `mac-entitlements.plist`). 키체인의 Developer ID 로 앱 안의 실행 코드를 안쪽부터 서명(하드닝 런타임; `--deep` 은 `Resources` 안의 x2t 를 서명하지 않는다), 자격 증명이 있으면 dmg 공증 + 확인표 붙이기. CI 는 인증서를 가져오고, 태그 빌드에서 secret 이 없으면 실패한다. 준비 방법은 `docs/RELEASE.md`.
+- 확인: `npm run distro -- --stage-only` 에서 33개 항목 서명, `codesign --verify --deep --strict` 통과, 서명된 묶음의 x2t 로 `pdf-password-check`·`frozen-check` 통과, Electron 실행 파일을 node 모드로 실행.
+- 아직 안 한 것: **실제 공증(이 Mac 에 자격 증명 없음)**, dmg 생성 경로, 서명된 앱의 창 실행, GitHub secret 등록과 CI 실행.
+
+## 2026-12-07 - macOS: 한글 조합 끊김 재발 (관찰 중)
+- v0.3.4 의 첫 문서 창에서 낱자모(`분ㅕㅇ`)가 남았고, 이후 창과 다시 설치한 뒤에는 재현되지 않았다. 원인 미확정, 코드 변경 없음.
+- 사용자 PC 에 `ime-log.flag` 를 켜 두었다. 재발하면 bridge-log 의 `IME` 줄부터 본다. 해결 뒤 flag 삭제.
